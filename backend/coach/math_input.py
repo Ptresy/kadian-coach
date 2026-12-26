@@ -59,6 +59,9 @@ def compact_matrix(text, direction=''):
     """Translate [a b; c d] and, for vector tasks, (a,b) or (a,b)^T."""
     from .engine import parse_value
     text = text.strip().replace('；', ';').replace('、', ',')
+    text = text.replace('\r\n','\n').replace('\r','\n')
+    if re.search(r'(?:^|[;\n\t[(]) *\t|\t *(?:$|[;\n\])])', text):
+        return None
     transpose = text.endswith('.T')
     if transpose:
         text = text[:-2].rstrip()
@@ -74,9 +77,14 @@ def compact_matrix(text, direction=''):
         return None
     if not text or '[' in text or ']' in text:
         return None
+    multiline = '\n' in text
+    if multiline:
+        text = re.sub(r';[ \t]*\n',';',text).replace('\n',';')
     if ';' in text:
         rows = [_row(s) for s in text.split(';')]
         if not (2 <= len(rows) <= 6 and rows[0] and all(len(r)==len(rows[0]) for r in rows)):
+            return None
+        if multiline and not wrapped and len(rows[0])==1:
             return None
     elif direction and (',' in text or wrapped):
         cells = _row(text)
@@ -111,11 +119,78 @@ def _assemble(spec, parts):
     return spec['target'] + '=' + _matrix([vals] if spec['mode'] == 'spectrum' else [[v] for v in vals])
 
 
+def _coordinates(spec, text):
+    """Allow x, y, z in that order only for exercises asking for a solution x."""
+    if not spec or spec['mode'] not in ('solution', 'least-squares') or spec['target'] != 'x':
+        return None
+    count = len(spec['matrices']['A'][0])
+    if not 2 <= count <= 4:
+        return None
+    names = 'xyzw'[:count]
+    left, sep, right = text.partition('=')
+    if not sep:
+        return None
+    symbol = re.sub(r'\s+', '', left)
+    if symbol.startswith('(') and symbol.endswith(')'):
+        coords = symbol[1:-1].split(',')
+        numbered = [f'x{i+1}' for i in range(count)]
+        if coords not in (list(names), numbered):
+            return None
+        vector = compact_matrix(right.strip(), 'column')
+        return 'x=' + vector if vector else None
+    parts = re.split(r'[,、;；]\s*|\s+(?=[xyzw]\s*=)', text.strip())
+    if len(parts) != count:
+        return None
+    entries = []
+    for part in parts:
+        key, sep, raw = part.partition('=')
+        key, raw = key.strip(), raw.strip()
+        if len(key) != 1 or key not in names or not sep or not _number(raw):
+            return None
+        entries.append((names.index(key)+1,raw))
+    return _assemble(spec, entries)
+
+
+def collect_rows(ex, lines):
+    """Join the final contiguous rows without changing indices or inferring a missing row."""
+    from .engine import normalize
+    spec = ex.get('_check')
+    if len(lines)<2:
+        return {}
+    goal=normalize(ex['goal'])
+    allow_table = ex['kind'] in ('row', 'product') or (spec and (
+        spec['mode'] in ('basis','diagonalizer') or
+        spec.get('task') in ('quadratic_matrix2','quadratic_matrix3','quadratic_congruence')
+    ))
+    if not allow_table:
+        return {}
+    for start in range(max(0,len(lines)-6),len(lines)-1):
+        raw = '\n'.join(lines[start:])
+        if len(raw)>800:
+            continue
+        if '=' in raw:
+            name, raw = raw.split('=',1)
+            if '\n' in name or name.replace(' ','')!=goal or '=' in raw or not raw.split('\n',1)[0].strip():
+                continue
+        # For unbracketed rows, do not combine multiple independent scalar steps.
+        matrix=compact_matrix(raw)
+        if matrix:
+            return {**dict.fromkeys(range(start,len(lines)-1)),len(lines)-1:goal+'='+matrix}
+    return {}
+
+
 def collect_components(spec, lines):
     """Only join a complete contiguous run of explicitly numbered entries."""
     grouped = {}
     if not spec or spec['mode'] not in _COLUMNS | {'spectrum'}:
         return grouped
+    if spec['target'] == 'x' and len(lines)>1:
+        start=len(lines)
+        while start and re.fullmatch(r'[xyzw]\s*=[^=]+',lines[start-1]):
+            start-=1
+        if start < len(lines)-1 and (linked:=_coordinates(spec,';'.join(lines[start:]))):
+            grouped.update(dict.fromkeys(range(start,len(lines)-1)))
+            grouped[len(lines)-1]=linked
     parts = []
     for end, text in enumerate([*lines, '']):
         entry = _component(spec, text)
@@ -132,6 +207,8 @@ def collect_components(spec, lines):
 def expand_notation(spec, text):
     """Return a reading, never a correctness decision."""
     direction = orientation(spec)
+    if coordinates := _coordinates(spec, text):
+        return coordinates
     if spec and spec['mode'] in _COLUMNS | {'spectrum'}:
         text = text.replace(r'\lambda', 'λ')
         if text.count('=') >= 2:
@@ -141,7 +218,7 @@ def expand_notation(spec, text):
                 return linked
         if spec['mode'] == 'spectrum':
             text = re.sub(r'^(?:特征值(?:为|是|[:：=])|λ\s*=)\s*', spec['target']+'=', text)
-    if direction or ';' in text or '；' in text:
+    if direction or ';' in text or '；' in text or '\n' in text:
         sides = text.split('=')
         return '='.join(compact_matrix(part, direction) or part.strip() for part in sides)
     return text

@@ -198,7 +198,9 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
             result.append(item)
             continue
         if reading.anchor:
-            item.update(status='narration', channel='narration', confidence=0, reason='这一行写明要计算的量，下一行接着核对。')
+            item.update(status='narration', channel='narration', confidence=0,
+                        reason='这一行和后面的矩阵行一起核对，结果见最后一行。' if reading.component
+                        else '这一行写明要计算的量，下一行接着核对。')
             result.append(item)
             continue
         compact = re.sub(r'\s+', '', line)

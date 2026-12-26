@@ -167,6 +167,7 @@ export default function App() {
   const [mathFailed, setMathFailed] = useState(false);
   const variantDrafts = useRef(new Map<string,string>());
   const variantEdit = useRef<DraftEdit<string> | null>(null);
+  const variantBox = useRef<HTMLTextAreaElement>(null);
   const ink = useRef<Stroke[]>([]);
   const uploadedInk = useRef<Stroke[]>([]);
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
@@ -212,6 +213,7 @@ export default function App() {
   const [confirmed, setConfirmed] = useState(false);
   const [citation, setCitation] = useState<Citation | null>(null);
   const [activeVariant, setActiveVariant] = useState<Variant | null>(null);
+  const variantExercise = activeVariant ? exercises.find(ex => ex.id === activeVariant.exercise_id) : undefined;
   const [answer, setAnswer] = useState("");
   const [answerResult, setAnswerResult] = useState<{
     correct: boolean;
@@ -664,6 +666,16 @@ export default function App() {
         await refresh();
       }
     });
+  function editVariantAnswer(value: string) {
+    if (!activeVariant || activeVariant.completed || busy) return;
+    setAnswer(value);
+    setAnswerResult(null);
+    const result = variantEdit.current?.save(value || undefined);
+    if (result === "unavailable") variantDrafts.current.set(activeVariant.id,value);
+    else variantDrafts.current.delete(activeVariant.id);
+    setVariantSaved(result === "conflict" ? "其他页面已更改答案，本页暂未保存"
+      : result !== "saved" ? "草稿未保存，请勿离开" : value ? "已自动保存到本机" : "");
+  }
   const submitAnswer = (event: FormEvent) => {
     event.preventDefault();
     void run("answer", async () => {
@@ -1393,7 +1405,8 @@ export default function App() {
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
                           // An implicit target may depend on which line is last.
-                          const valid = (!dirty || !result?.interpreted_as) && (changedAt === -1 || index < changedAt) && result?.text === step;
+                          const valid = (!dirty || (!result?.interpreted_as && result?.status !== "narration")) &&
+                            (changedAt === -1 || index < changedAt) && result?.text === step;
                           const state = valid ? result.status : "";
                           const last = !dirty && session?.diagnosis.final_check?.index === index
                             ? session.diagnosis.final_check : undefined;
@@ -1825,10 +1838,12 @@ export default function App() {
                         </div> : <form onSubmit={submitAnswer}>
                           <label htmlFor="variant-answer">你的答案</label>
                           <p id="variant-format" className="variant-format">
-                            {independentHint(exercises.find(e=>e.id===activeVariant.exercise_id))}
+                            {independentHint(variantExercise)}
                           </p>
-                          <input
+                          <textarea
                             id="variant-answer"
+                            ref={variantBox}
+                            rows={2}
                             autoComplete="off"
                             autoCapitalize="off"
                             spellCheck={false}
@@ -1836,19 +1851,19 @@ export default function App() {
                             aria-invalid={answerResult?.format || undefined}
                             value={answer}
                             maxLength={800}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              setAnswer(value);
-                              setAnswerResult(null);
-                              const result = variantEdit.current?.save(value || undefined);
-                              if (result === "unavailable") variantDrafts.current.set(activeVariant.id,value);
-                              else variantDrafts.current.delete(activeVariant.id);
-                              setVariantSaved(result === "conflict" ? "其他页面已更改答案，本页暂未保存"
-                                : result !== "saved" ? "草稿未保存，请勿离开" : value ? "已自动保存到本机" : "");
+                            onChange={(e) => editVariantAnswer(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                if (answer.trim()) e.currentTarget.form?.requestSubmit();
+                              }
                             }}
-                            placeholder="在这里填最终结果"
+                            placeholder="填最终结果，回车可换行"
                             disabled={activeVariant.completed || !!busy}
                           />
+                          {!activeVariant.completed && variantExercise?.kind !== "assumption" && (
+                            <MathKeys compact field={() => variantBox.current} onEdit={editVariantAnswer} disabled={!!busy}/>
+                          )}
                           {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
                           {answerResult?.format && <div className="answer-result" id="variant-response" role="alert">
                             <CircleDashed size={20} />

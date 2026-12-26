@@ -40,7 +40,7 @@ export function MathKeys({ field, onEdit, disabled, prefix, compact }: Props) {
     }
   }
   return (
-    <div className="math-keys" aria-label="常用数学符号" role="group">
+    <div className="math-keys" data-compact={compact || undefined} aria-label="常用数学符号" role="group">
       {keys.map(([label, symbol]) => (
         <button
           type="button"

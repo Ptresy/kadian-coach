@@ -35,22 +35,23 @@ def clean(text: str) -> tuple[str, bool]:
         value = value[1:-1].strip()
     if value.startswith(r'\(') and value.endswith(r'\)'):
         value = value[2:-2].strip()
-    if value.startswith(r'\boxed{') and value.endswith('}'):
-        body = value[7:-1]
+    box = re.fullmatch(r'([^=\n]{1,70}=\s*)?\\boxed\{(.+)}', value, re.S)
+    if box:
+        body = box[2]
         depth = 0
         for ch in body:
             depth += (ch == '{') - (ch == '}')
             if depth < 0:
                 break
         if not depth:
-            value = body.strip()
+            value = (box[1] or '') + body.strip()
     return normalize(value), bool(caption)
 
 
 def _aliases(ex):
     # Only formulas that denote this precise target are interchangeable.
     if ex['kind'] == 'det':
-        return {'detA', 'Det(A)', 'DetA', '行列式', '行列式的值'}
+        return {'detA', 'Det(A)', 'DetA', 'D', '行列式', '行列式的值'}
     if ex['kind'] == 'rank':
         return {'r(A)', 'R(A)', 'r', '秩', 'A的秩', '矩阵A的秩', 'Rank(A)'}
     if ex['kind'] == 'course':
@@ -82,7 +83,7 @@ def _numeric(value: str) -> bool:
 def read_steps(ex, steps):
     """Infer a label only at an answer position or a recognizable expansion."""
     from .course_exercises import SAMPLE_PREFIX
-    from .math_input import collect_components, expand_notation
+    from .math_input import collect_components, collect_rows, expand_notation
     from .process_coach import _expansion
 
     kind = ex['kind']
@@ -90,7 +91,8 @@ def read_steps(ex, steps):
     aliases = _aliases(ex)
     spec = ex.get('_check')
     cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s) for s in steps]
-    grouped = collect_components(spec, [text for text, _ in cleaned])
+    lines = [text for text, _ in cleaned]
+    grouped = collect_components(spec, lines) or collect_rows(ex, lines)
     result = []
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw

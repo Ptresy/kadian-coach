@@ -340,10 +340,13 @@ def _make_exercise(concept, number, q=1):
         help_text = '按列向量的分量顺序填数，用逗号隔开。也可以写成带转置符号的向量。'
         if mode in {'solution', 'nonzero-null', 'eigenvector', 'least-squares'}:
             help_text += f'分行写时用 {target}₁=…、{target}₂=…，每项写一次。'
+        if target == 'x' and mode in {'solution', 'least-squares'}:
+            names = 'xyzw'[:len(matrices['A'][0])]
+            help_text = '按分量顺序填数，用逗号隔开。也可写 ' + '，'.join(s+'=…' for s in names) + '，或用 x₁、x₂ 等编号。'
     elif orientation(check) == 'row':
         help_text = '按题目要求的顺序写一行数，用逗号隔开。'
     elif mode in {'basis', 'diagonalizer'} or task in {'quadratic_matrix2', 'quadratic_matrix3', 'quadratic_congruence'}:
-        help_text = '矩阵用方括号，同行用空格、换行用分号。' + ('每个向量写成一列。' if mode in {'basis', 'diagonalizer'} else '')
+        help_text = '矩阵用方括号，空格分列，分号或回车分行。' + ('每个向量写成一列。' if mode in {'basis', 'diagonalizer'} else '')
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
     return {
@@ -452,7 +455,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             continue
         if reading.anchor:
             item.update(status='narration', channel='narration', confidence=0,
-                        reason='这一项和后面连续编号的各项一起核对，结果见最后一项。' if reading.component
+                        reason='这一行和后面的分量或矩阵行一起核对，结果见最后一行。' if reading.component
                         else '这一行写明要计算的量，下一行接着核对。')
             result.append(item)
             continue

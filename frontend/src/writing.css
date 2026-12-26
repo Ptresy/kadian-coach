@@ -91,8 +91,13 @@
 }
 .practice-paper .variant-format {margin:0 0 10px;color:#465e67;font-size:14px;line-height:1.65;}
 .practice-paper form #variant-answer {
-  width:100%;font-size:16px;line-height:1.45;min-height:48px;padding:12px;outline-offset:3px;
+  display:block;width:100%;font-size:16px;line-height:1.55;min-height:76px;padding:12px;outline-offset:3px;
+  font-family:Consolas,"Microsoft YaHei",monospace;resize:vertical;color:#163842;
+  background:#fff;border:1px solid #85a7a6;border-radius:10px;
 }
+.practice-paper form #variant-answer:focus {border-color:#067969;outline:3px solid #149b8124;outline-offset:0;}
+.practice-paper form #variant-answer::placeholder {font-size:14px;color:#547077;}
+.practice-paper form #variant-answer+.math-keys {max-width:390px;margin-top:6px;}
 .practice-paper form #variant-answer[aria-invalid=true] {border-color:#9e571d;background:#fffaf1;}
 .practice-paper #variant-response {margin-top:12px;padding:12px;gap:9px;color:#754008;}
 .practice-paper #variant-response.correct {color:#075748;}
@@ -104,7 +109,7 @@
 .practice-layout .practice-paper > p {font-size:15px;line-height:1.7;color:#294752;}
 .math-keys {display:flex; align-items:stretch; gap:5px; flex-wrap:wrap; padding:2px 0;}
 .math-keys button {
-  flex:1 0 34px; min-height:40px; padding:3px; color:#213f49; font:600 17px 'Consolas',monospace;
+  flex:1 0 40px; min-height:44px; padding:3px; color:#213f49; font:600 17px 'Consolas',monospace;
   border:1px solid #d4e3df; border-radius:8px; background:#f5f9f8; touch-action:manipulation;
 }
 .math-keys button.formula-key {flex-basis:auto; padding:0 8px; white-space:nowrap; font-size:15px; background:#e7f5f0; border-color:#baded3; color:#005b4d;}
@@ -154,15 +159,15 @@
   .writing-hint {margin:0;}
   .answer-sheet .step-item textarea {resize:none; field-sizing:content;}
   .answer-sheet .step-item textarea[rows="2"] {min-height:70px;}
-  .math-keys {gap:4px;}
-  .math-keys button {flex-basis:30px;}
+  .math-keys {display:grid;grid-template-columns:minmax(44px,max-content) repeat(3,minmax(0,1fr));gap:4px;}
+  .math-keys[data-compact] {grid-template-columns:repeat(6,minmax(0,1fr));}
 }
 @media (max-width:360px) {
   .workspace .answer-sheet {padding:10px;}
   .writing-hint {font-size:14px;}
   .writing-hint button {font-size:13px;}
   .answer-sheet .segmented button {font-size:14px;gap:4px;}
-  .math-keys {display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px;}
+  .math-keys[data-compact] {grid-template-columns:repeat(3,minmax(0,1fr));}
   .math-keys button {flex-basis:28px; padding:1px;}
   .math-keys button.formula-key {padding:0 4px; font-size:14px;}
   .workspace .problem-title select {font-size:15px; padding-left:5px;}
