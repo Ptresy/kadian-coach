@@ -1200,6 +1200,8 @@ dialog.tutor-window[data-compact='true'] {
 .site-check .katex-display {margin:4px 0;}
 .site-check .site-answer {margin:8px 0 14px; padding:12px 14px; border-radius:12px; background:#ecf8f4;}
 .site-answer h3 {color:#006453; font-size:16px;}
+.site-check .site-answer.issue {background:#fff6e8; box-shadow:inset 3px 0 #ac560f;}
+.site-answer.issue h3, .tutor-window .site-answer.issue .site-answer-label button {color:#904206;}
 .site-answer p,.site-walk p {font-size:14px; line-height:1.65;}
 .site-answer .eigen-pick {
   display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; border-top:1px solid #bfded3;

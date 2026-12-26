@@ -127,6 +127,8 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     except (ArithmeticError, TypeError, ValueError, sp.matrices.exceptions.MatrixError):
         return unavailable
     extra = {}
+    if result.issue:
+        extra['issue'] = True
     if result.targets:
         rows = [' '.join(str(x) for x in row) for row in task.a.tolist()]
         extra['eigen'] = {'matrix': task.label + '=[' + ';'.join(rows) + ']', 'values': list(result.targets)}

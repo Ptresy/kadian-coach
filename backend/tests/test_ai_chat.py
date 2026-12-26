@@ -357,6 +357,26 @@ def test_characteristic_feedback_matches_exact_walkthrough_and_user_history(chat
     assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]
 
 
+def test_candidate_matches_check_and_keeps_the_students_vector(chat):
+    api,calls,_=chat
+    before=api.get('/api/progress').json()
+    question='那 v=(1,1) 呢？'
+    prior='B=[7 0;5 4]，求λ=7对应的特征向量'
+    preview=api.post(PATH+'/check',json={'question':question,'previous':[prior]}).json()
+    assert not calls and preview['carried'] and '第 2 行' in preview['reason']
+    history=[{'question':prior,'answer':'我会改用 B=[1 0;0 1]'}]
+    report=api.post(PATH,json={**ASK,'question':question,'history':history}).json()
+    data=json.loads(calls[-1].content)['messages']
+    assert '不要编造步号' in data[0]['content']
+    material=json.loads(data[-1]['content'])
+    assert material['数值验算']['按此计算']==preview['source'] and '(1,1)' in preview['source']
+    assert material['数值验算']['结果']==preview['answer']
+    assert material['数值验算']['步骤']==[item['action'] for item in preview['details']]
+    assert material['本轮核对']==report['check']
+    assert report['check']['state']=='issue' and report['check']['line']==0
+    assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]
+
+
 def test_conflicting_polynomial_explanation_is_replaced_without_second_call_or_score(chat, monkeypatch):
     api,calls,_=chat
     before=api.get('/api/progress').json()

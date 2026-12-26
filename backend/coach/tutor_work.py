@@ -28,6 +28,7 @@ class Work:
     coefficients: tuple[str, ...] = ()
     reverse: bool = False
     targets: tuple[str, ...] = ()
+    issue: bool = False
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -35,7 +36,7 @@ class Work:
         if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
             context += r'\[' + self.source + r'\]'
         return {
-            'state': 'ok',
+            'state': 'issue' if self.issue else 'ok',
             'line': 0,
             'title': self.title,
             'detail': context + r'\[' + self.answer + r'\]' + self.reason,

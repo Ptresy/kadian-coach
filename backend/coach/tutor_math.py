@@ -113,6 +113,9 @@ def evaluate(task: Task, record=None):
         return None
     if op == 'eigenspace':
         return at_eigenvalue(task, record)
+    if op == 'candidate':
+        from .tutor_candidate import verify_vector
+        return verify_vector(task)
     if op in ('characteristic', 'characteristic_equation'):
         return characteristic(task, source)
     if op == 'trace':

@@ -9,6 +9,7 @@ type Frame = Detail & { rows: string[][]; changed: number[] };
 type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
+  issue?: boolean;
   eigen?: { matrix: string; values: string[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
@@ -85,12 +86,12 @@ function Walk({ result, calculate }: { result: MathWork; calculate: Props['calcu
       <div className="site-source">
         <span>{unknowns
           ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
-          : result.carried ? inputs.length === 2 ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
+          : result.carried ? isPair(result) ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
           {inputs.map((expr, i) => <MathBlock key={i} value={expr} />)}
         </div>
       </div>
-      <section className="site-answer">
+      <section className={result.issue ? 'site-answer issue' : 'site-answer'}>
         <div className="site-answer-label">
           <h3>{result.title}</h3>
           {item && <button type="button" onClick={() => {
@@ -131,11 +132,16 @@ function Walk({ result, calculate }: { result: MathWork; calculate: Props['calcu
   );
 }
 
+function isPair(result: MathWork) {
+  return /,\\quad [AB]=/.test(result.source);
+}
+
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
   '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]',
   'A=[1 2 3;2 4 6]，求 Ax=0 的基础解系',
   '求 [2 1;0 2] 的特征值与特征向量',
+  'B=[7 0;5 4]，λ=7，v=(3,5) 对吗？',
   '求 [1 1 0;0 2 1;0 0 3] 的特征多项式',
   '求 [2 1;1 2] 的相似对角化',
   'A=[1 2;0 1]，B=[2 0;1 3]，求 2A−B',
@@ -201,7 +207,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
       <h3><Calculator size={18} />{free ? '本站验算' : '本站核对草稿'}</h3>
       <p className="site-note">由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。</p>
       {canReselect && <button type="button" className="matrix-return" onClick={() => calculate()}>
-        <ChevronLeft size={15} />{result?.kind === 'math' && result.source.includes(',\\quad ') ? '用这两个矩阵，换个运算' : '同一矩阵，换个运算'}
+        <ChevronLeft size={15} />{result?.kind === 'math' && isPair(result) ? '用这两个矩阵，换个运算' : '同一矩阵，换个运算'}
       </button>}
       {blank ? (
         <div className="site-examples">

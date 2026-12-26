@@ -305,7 +305,7 @@ def _equations(text):
     return Task('system', *coefficients(lines))
 
 
-def _plain(question):
+def _plain(question, *, numeric_tuple=False):
     # A complete diagonalizability question has an exact answer. Keep the
     # normal exclusions for all other predicates and for hint-only requests.
     if isinstance(question, str) and len(question) <= 800:
@@ -340,7 +340,7 @@ def _plain(question):
     if re.search(r'[0-9.]\s*\\frac', value):
         return ''
     value = re.sub(r'\\frac([0-9])([0-9])(?![0-9.])', r'\\frac{\1}{\2}', value)
-    if '[' in value or re.search(r'\\begin\{[pb]?matrix}', value) or re.search(r'λ|\\lambda|特征[值根]', value):
+    if numeric_tuple or '[' in value or re.search(r'\\begin\{[pb]?matrix}', value) or re.search(r'λ|\\lambda|特征[值根]', value):
         value = re.sub(r'\\frac\{(-?\d+)\}\{(\d+)\}', r'\1/\2', value)
     value = clean(value.replace('⁻¹', '^-1'))[0].strip()
     value = re.sub(r'^请(?:给出|写出)', '求', value)
@@ -358,6 +358,9 @@ def _plain(question):
 def read_task(question, previous=()):
     """An unrecognized clause vetoes the whole calculation, never just the clause."""
     try:
+        from .tutor_candidate import read_candidate
+        if candidate := read_candidate(question, previous):
+            return candidate
         text = _plain(question)
         if not text:
             return None
@@ -379,10 +382,10 @@ def read_task(question, previous=()):
                     return None
                 pair = _pair_task(prior.label[0] + '=@,' + prior.label[1] + '=~,' + expr, prior.a, prior.b)
                 return replace(pair, carried=True) if pair else None
-            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace')):
+            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace', 'candidate')):
                 marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
-                if prior.operation == 'eigenspace' and _FIXED_VALUE.fullmatch(
+                if prior.operation in ('eigenspace', 'candidate') and _FIXED_VALUE.fullmatch(
                     _eigen_text(re.sub(r'呢?[?？。]?$', '', marker.strip()).strip())
                 ):
                     marker += '对应的特征向量'
