@@ -156,7 +156,8 @@ def test_repeated_and_nonreal_roots_with_exact_residuals():
 
 
 def test_fractions_in_system_and_rank_deficiency():
-    assert calculation('解 x/2+y=1,x-y=2') is None  # do not discard an unparsed divisor
+    assert calculation('解 x/2+y=1,x-y=2').answer == r'x=2,\quad y=0'
+    assert calculation('解 x/0+y=1,x-y=2') is None
     assert 'x=2' in calculation('解 1/2x+y=1,x-y=2').answer
     assert '无穷' in calculation('x+y+z=3,y+z=2').title
     assert '乘积未定义' in calculation('计算 [1 2] × [1 2]').title

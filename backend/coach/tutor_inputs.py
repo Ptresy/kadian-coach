@@ -6,6 +6,7 @@ import re
 import sympy as sp
 
 from .short_steps import clean
+from .tutor_equations import coefficients
 
 
 @dataclass(frozen=True)
@@ -20,10 +21,9 @@ class Task:
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
 _NUM = r'(?:[0-9]{1,5}(?:\.[0-9]{1,4})?|\.[0-9]{1,4})(?:/[0-9]{1,5})?'
-_TERM = re.compile(rf'([+-]?)((?:{_NUM})?)(\*?)(x[1-4]|[xyzw])?')
 _ARRAY = re.compile(r'\[\s*\[[^\[\]]+\](?:\s*,\s*\[[^\[\]]+\])*\s*\]|\[[^\[\]]+\]|\([^()\[\]]*;[^()\[\]]+\)')
 _OMIT = re.compile(
-    r'请问|帮我|如何计算|计算一下|怎么求|如何求|求一下|计算|求出|求解|请|求|已知|给定|是多少|等于多少|怎么算|多少|算一下|的|呢|[\s。？?，,：:!！]'
+    r'请问|帮我|如何计算|计算一下|怎么求|如何求|求一下|计算|求出|求解|请|求|已知|给定|是多少|等于多少|为多少|怎么算|多少|算一下|的|呢|[\s。？?，,：:!！]'
 )
 _OPS = {
     'det': '行列式(?:的值)?|det',
@@ -32,7 +32,7 @@ _OPS = {
     'transpose': r'转置|transpose|\.T',
     'trace': '迹|trace|tr',
     'spectrum': '所有特征值|特征值|特征根',
-    'rref': '化为行最简形|行最简形|最简行阶梯形|rref',
+    'rref': '化为行最简形|行最简形|行最简阶梯形|最简行阶梯形|rref',
 }
 
 
@@ -50,11 +50,16 @@ def _scalar(literal):
 
 
 def _array(s):
-    body = s[1:-1].strip().replace('；', ';')
+    body = s[1:-1].replace('\r\n', '\n').replace('\r', '\n').replace('；', ';')
+    if re.search(r'(?:^|[;\n\t]) *\t|\t *(?:$|[;\n])', body):
+        raise ValueError
+    body = body.strip()
     if body.startswith('[') and body.endswith(']'):
         lines = re.split(r'\]\s*,\s*\[', body[1:-1])
+        if any('\n' in line.strip() for line in lines):
+            raise ValueError
     else:
-        lines = body.split(';')
+        lines = re.split(r';[ \t]*\n|[;\n]', body)
     if not 1 <= len(lines) <= 4:
         raise ValueError
     rows = []
@@ -119,41 +124,29 @@ def _matrices(text):
 
 
 def _equations(text):
-    text = re.sub(r'^(?:请|帮我)?(?:求解|解|计算|求)?(?:下列|这个)?(?:线性)?(?:方程组)?\s*[:：]?\s*', '', text)
-    text = re.sub(r'\s*[,，]?(?:怎么解|求解|求通解|求x和y|求x,y)?[?？。]?\s*$', '', text)
-    text = text.replace(r'\begin{cases}', '').replace(r'\end{cases}', '').replace(r'\\', ';')
+    text = re.sub(
+        r'^(?:请|帮我)?(?:求解|解一下|解|计算|算一下|求)?(?:下列|下面的|这个)?(?:线性)?(?:方程组)?\s*[:：]?\s*',
+        '',
+        text,
+    )
+    text = re.sub(
+        r'\s*[,，]?\s*(?:的解|怎么解|求解|求通解|求\s*x\s*[,和]\s*y(?:\s*的值)?)?[?？。]?\s*$',
+        '',
+        text,
+    )
+    if text.startswith(r'\{') and text.endswith('.'):
+        text = text[2:-1].strip()
+    env = re.fullmatch(r'\\begin\{(cases|aligned|array)}(.*)\\end\{\1}', text, re.S)
+    if env:
+        text = re.sub(r'&\s*=', '=', env[2])
+        if env[1] == 'array':
+            text = re.sub(r'^\s*\{[lcr]{1,2}}', '', text)
+    text = text.replace(r'\\', ';').replace('·', '*')
     text = re.sub(r'x_\{([1-4])\}|x_([1-4])', lambda m: 'x' + (m[1] or m[2]), text)
-    if re.search(r'\d[ \t]+\d', text):
-        return None
-    lines = [re.sub(r'[ \t]+', '', line) for line in re.split(r'[,;；]\s*|\r?\n+', text.strip())]
+    lines = re.split(r'[,;；]\s*|\r?\n+', text.strip())
     if not 2 <= len(lines) <= 4 or any(s.count('=') != 1 for s in lines):
         return None
-    found = set(re.findall(r'x[1-4]|[xyzw]', text))
-    names = ('x1', 'x2', 'x3', 'x4') if 'x1' in found else ('x', 'y', 'z', 'w')
-    if not found or set(names[: len(found)]) != found:
-        return None
-    names = names[: len(found)]
-    rows = []
-    for line in lines:
-        vector = [sp.Integer(0)] * (len(names) + 1)
-        for side, sign in zip(line.split('='), (1, -1)):
-            terms = re.findall(r'[+-]?[^+-]+', side)
-            if not terms or len(terms) > 10 or ''.join(terms) != side:
-                return None
-            for term in terms:
-                m = _TERM.fullmatch(term)
-                if not m or (m[3] and not (m[2] and m[4])):
-                    return None
-                factor = sign * (-1 if m[1] == '-' else 1) * _scalar(m[2] or '1')
-                if m[4]:
-                    vector[names.index(m[4])] += factor
-                else:
-                    vector[-1] -= factor
-        rows.append(vector)
-    aug = sp.Matrix(rows)
-    if any(abs(x.p) > 10000 or x.q > 10000 for x in aug):
-        return None
-    return Task('system', aug[:, :-1], aug[:, -1], tuple(re.sub(r'x(\d)', r'x_\1', n) for n in names))
+    return Task('system', *coefficients(lines))
 
 
 def _plain(question):
@@ -169,12 +162,31 @@ def _plain(question):
         r'\\begin\{vmatrix\}(.*?)\\end\{vmatrix\}', r'det(\\begin{matrix}\1\\end{matrix})', value, flags=re.S
     )
     value = re.sub(r'(?<!\|)\|([ +.,0-9/\-]+(?:[;；][ +.,0-9/\-]+)+)\|(?!\|)', r'det([\1])', value)
-    value = re.sub(r'\\(?:d?frac|tfrac)\{(-?\d+)\}\{(\d+)\}', r'\1/\2', value)
-    value = value.replace(r'\(', '').replace(r'\)', '').replace(r'\[', '').replace(r'\]', '')
-    # Leave literal delimiters intact. Only strip matched math fences.
-    if value.count('$') == 2:
-        value = value.replace('$', '')
-    return clean(value)[0].strip()
+    # Paired fences only. A missing end must not turn into an apparent solution.
+    value = re.sub(
+        r'\\\((.+?)\\\)|\\\[(.+?)\\\]|\$\$(.+?)\$\$|\$([^$\n]+)\$',
+        lambda m: ' ' + next(x for x in m.groups() if x) + ' ',
+        value,
+        flags=re.S,
+    )
+    value = re.sub(r'\\\\\[\d{1,2}(?:pt|px)]', r'\\\\', value)
+    value = value.replace(r'\dfrac', r'\frac').replace(r'\tfrac', r'\frac')
+    if re.search(r'[0-9.]\s*\\frac', value):
+        return ''
+    value = re.sub(r'\\frac([0-9])([0-9])(?![0-9.])', r'\\frac{\1}{\2}', value)
+    if '[' in value or re.search(r'\\begin\{[pb]?matrix}', value):
+        value = re.sub(r'\\frac\{(-?\d+)\}\{(\d+)\}', r'\1/\2', value)
+    value = clean(value.replace('⁻¹', '^-1'))[0].strip()
+    value = re.sub(r'^请(?:给出|写出)', '求', value)
+    value = re.sub(r'\s*=\s*[?？]$', '', value)
+    # Only remove explicit requests about the style of an explanation.
+    # Extra mathematical conditions always veto a calculation.
+    value = re.sub(
+        r'\s*(?:(?:,\s*并?|并)(?:请)?(?:给出|写出)?(?:详细步骤|详细解答|详细过程|消元过程|消元步骤|求解过程|解题过程)|\(用初等行变换\))[。?？]?$',
+        '',
+        value,
+    )
+    return value.strip()
 
 
 def read_task(question, previous=()):
@@ -183,7 +195,7 @@ def read_task(question, previous=()):
         text = _plain(question)
         if not text:
             return None
-        if '[' in text or ('(' in text and (';' in text or '；' in text)):
+        if '[' in text or re.search(r'\([^()=]*[;；][^()=]*\)', text):
             return _matrices(text)
         if '=' in text:
             return _equations(text)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { api } from './api';
 import type { DraftCheck } from './aiChat';
 import { MathBlock } from './components';
@@ -36,7 +36,10 @@ function RowBoard({ frame, split }: { frame: Frame; split: number }) {
 
 function Walk({ result }: { result: MathWork }) {
   const [index, setIndex] = useState(0);
+  const panel = useRef<HTMLElement>(null);
   const frames = result.frames;
+  const inputs = result.source.split(',\\quad ');
+  const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
   const steps = frames.length ? frames : result.details;
   const item = steps[index];
   const title = frames.length
@@ -45,16 +48,26 @@ function Walk({ result }: { result: MathWork }) {
   return (
     <>
       <div className="site-source">
-        <span>{result.carried ? '沿用上一问的矩阵' : '按下面的数据验算'}</span>
-        <MathBlock value={result.source} />
+        <span>{unknowns
+          ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
+          : result.carried ? '沿用上一问的矩阵' : '按下面的数据验算'}</span>
+        <div className="site-givens">
+          {inputs.map((expr, i) => <MathBlock key={i} value={expr} />)}
+        </div>
       </div>
       <section className="site-answer">
-        <h3>{result.title}</h3>
+        <div className="site-answer-label">
+          <h3>{result.title}</h3>
+          {item && <button type="button" onClick={() => {
+            panel.current?.focus({ preventScroll: true });
+            panel.current?.scrollIntoView({ block: 'center' });
+          }}>看演算<ChevronDown size={16} /></button>}
+        </div>
         <MathBlock value={result.answer} />
         <p>{result.reason}</p>
       </section>
       {item && (
-        <section className="site-walk" aria-label="验算过程">
+        <section ref={panel} tabIndex={-1} className="site-walk" aria-label="验算过程">
           <div className="site-walk-nav">
             <button type="button" aria-label="上一步验算" disabled={!index} onClick={() => setIndex(index - 1)}>
               <ChevronLeft size={18} />上一步
@@ -74,7 +87,10 @@ function Walk({ result }: { result: MathWork }) {
   );
 }
 
-const samples = ['解方程组 x+y=3，2x+3y=8', '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]'];
+const samples = [
+  '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
+  '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]',
+];
 
 export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (s: string) => void }) {
   const [result, setResult] = useState<Result>();
@@ -100,7 +116,7 @@ export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (
       {blank ? (
         <div className="site-examples">
           <strong>先填一道数值题</strong>
-          <p>例题只放入输入框，可以先改数字。矩阵中空格分列，分号分行。</p>
+          <p>选例题后可以先改数字。矩阵用空格分列，分号或回车分行。分式可写成 x/2 或 (x+y)/2。</p>
           {samples.map(text => (
             <button key={text} type="button" onClick={() => sample(text)}>{text}<ChevronRight size={16}/></button>
           ))}
