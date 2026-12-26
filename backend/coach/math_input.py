@@ -210,6 +210,9 @@ def collect_components(spec, lines):
 def expand_notation(spec, text):
     """Return a reading, never a correctness decision."""
     from .vector_notation import multiplicities, vectors
+    from .named_answers import expanded_output
+    if output := expanded_output(spec,text):
+        return output
     if spec and spec['mode'] in ('basis', 'diagonalizer'):
         if grouped := vectors(spec, text):
             return grouped
@@ -249,22 +252,25 @@ def variant_expression(payload, submitted):
         return text
     goal = normalize(ex['goal'])
     raw, _ = clean(submitted)
-    if isinstance(payload.get('answer'),dict):
+    spec = ex.get('_check')
+    if isinstance(payload.get('answer'), dict):
         from .parameter_answers import parse_family
+        spec = payload['answer']
         # Keep all coefficients and restrictions for the actual generated
         # instance. A single representative cannot replace the submission.
-        if parse_family(payload['answer'],raw):
+        if parse_family(spec, raw):
             return submitted
-    text = expand_notation(ex.get('_check'), raw)
+    text = expand_notation(spec, raw)
     if text == raw:
+        from .named_answers import output_hint
         from .parameter_answers import family_hint
-        if hint := family_hint(ex.get('_check'),raw):
+        if hint := output_hint(spec, raw) or family_hint(spec, raw):
             raise FormatIssue(hint)
-    if ex.get('_check', {}).get('mode') in ('basis','diagonalizer'):
+    if spec and spec['mode'] in ('basis','diagonalizer'):
         from .vector_notation import notation_hint
-        if hint := notation_hint(ex['_check'], text):
+        if hint := notation_hint(spec, text):
             raise FormatIssue(hint)
-    if ex.get('_check', {}).get('mode') in _COLUMNS | {'spectrum'}:
+    if spec and spec['mode'] in _COLUMNS | {'spectrum'}:
         indices = re.findall(r'(?:[xcvbpλ])_?\{?([1-6])\}?\s*=', text)
         if len(indices) != len(set(indices)):
             raise FormatIssue('同一个下标写了多次。每个分量只写一次，编号从 1 开始。')

@@ -181,6 +181,9 @@ def notation_hint(spec, text):
     if not spec:
         return ''
     from .parameter_answers import family_hint
+    from .named_answers import output_hint
+    if hint := output_hint(spec,text):
+        return hint
     if hint := family_hint(spec,text):
         return hint
     plain = _plain(text)

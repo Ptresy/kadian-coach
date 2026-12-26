@@ -109,3 +109,15 @@ test('只在非零方向题上按学生使用的参数名提供限制条件键',
   assert.equal(notationKeys(basis,'x=s(').some(([name])=>name.startsWith('v')),false);
   assert.equal(notationKeys(basis,'v1=(1,2)').some(([name])=>name==='t'),false);
 })
+
+
+test('多个输出的名称按题目给出，不预填数值', () => {
+  const task=(id,draft='')=>notationKeys({kind:'course',goal:'m',concept_id:'positive-definite',id},draft).map(x=>x[1]);
+  assert.deepEqual(task('linear-systems-03'),['r(A)=','r([A|b])=']);
+  assert.deepEqual(task('positive-definite-01'),['Δ₁=','Δ₂=']);
+  assert.deepEqual(task('positive-definite-02'),['正=','负=','零=']);
+  assert.deepEqual(task('positive-definite-03'),['正=','负=','零=']);
+  assert.deepEqual(task('positive-definite-04'),['正定','非正定']);
+  assert.deepEqual(task('positive-definite-04','p = '),['1','0']);
+  assert.deepEqual(task('positive-definite-04','非正定'),[]);
+})

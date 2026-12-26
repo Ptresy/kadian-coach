@@ -186,6 +186,8 @@ def explain(ex, diagnosis):
                 steps[i]['reason'] = hint
     else:
         label, detail = '还差一步', diagnosis['summary']
+        if steps[-1].get('named_check'):
+            label, detail = '已核对部分结果', steps[-1]['reason']
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)
     probe = _probe(ex)
     if probe and (status == 'verified' or status == 'needs_revision' and kind != 'unclassified'):

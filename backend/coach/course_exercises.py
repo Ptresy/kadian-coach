@@ -351,7 +351,15 @@ def _make_exercise(concept, number, q=1):
             help_text = '每个向量写成一列。也可分步写 v1=(…)、v2=(…)，按编号组列。'
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
-    if mode in ('eigenvector', 'nonzero-null'):
+    if task == 'leading_minors':
+        help_text += ' 也可以分行写 Δ₁=…、Δ₂=…，标明序号后顺序不限。'
+    elif task == 'system_inconsistent':
+        help_text += ' 也可以写 r(A)=…、r([A|b])=…，标明对象后顺序不限。'
+    elif task in ('inertia_semidefinite','inertia_indefinite'):
+        help_text += ' 或标明正、负、零三类的个数，例如 正=…，负=…，零=…。'
+    elif task == 'positive_flag':
+        help_text = '可以直接写“正定”或“非正定”，也可填 1 或 0。'
+    elif mode in ('eigenvector', 'nonzero-null'):
         help_text += ' 带参数时可写 t(…)ᵀ，t≠0。'
     elif mode == 'basis' and check['parameters']['space'] in ('kernel','eigenspace'):
         help_text += ' 也可以写 s(…)ᵀ+t(…)ᵀ，按各参数的系数向量取列。'
@@ -463,6 +471,18 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             item['interpreted_as'] = reading.display
         if failed:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
+            result.append(item)
+            continue
+        if reading.repeated_labels:
+            item.update(reason='同一项出现多次，请只保留你要核对的一项。')
+            result.append(item)
+            continue
+        if reading.outputs:
+            ok, reason = reading.outputs.verify(check)
+            item.update(status='verified' if ok else 'incorrect', reason=reason, named_check=True,
+                        confidence=0.99, channel='symbolic')
+            reached_goal = reached_goal or (ok and reading.target)
+            failed = not ok
             result.append(item)
             continue
         if reading.family:

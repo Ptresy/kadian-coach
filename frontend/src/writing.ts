@@ -89,6 +89,17 @@ export function readbackMatrix(reading: string) {
 export function notationKeys(exercise: WritingExercise | undefined, draft: string): [string, string][] {
   if (!exercise || exercise.kind !== 'course') return [];
   const { goal, concept_id } = exercise;
+  switch (exercise.id) {
+    case 'linear-systems-03': return [['r(A)=','r(A)='], ['r([A|b])=','r([A|b])=']];
+    case 'positive-definite-01': return [['Δ₁=','Δ₁='], ['Δ₂=','Δ₂=']];
+    case 'positive-definite-02':
+    case 'positive-definite-03': return [['正=','正='], ['负=','负='], ['零=','零=']];
+    case 'positive-definite-04': {
+      if (!draft.trim()) return [['正定','正定'], ['非正定','非正定']];
+      if (/^\s*p\s*[=＝]\s*$/.test(draft)) return [['正定 (1)','1'], ['非正定 (0)','0']];
+      return [];
+    }
+  }
   if ((goal === 'v' && ['eigenvectors','homogeneous-systems'].includes(concept_id)) ||
       exercise.id === 'linear-independence-02') {
     const parameter = draft.match(/(?:^|[^A-Za-zαβ])([kstαβ](?:[1-4]|[₁-₄])?)(?![a-zA-Z\d_])/)?.[1] || 't';

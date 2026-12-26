@@ -23,11 +23,15 @@ export function MathKeys({ field, onEdit, disabled, prefix, compact, notation }:
   function insert(symbol: string) {
     const box = field();
     if (!box || box.disabled || box.readOnly) return;
+    const start = box.selectionStart ?? 0;
+    const end = box.selectionEnd ?? 0;
+    const label = /^(?:r\(A\)|r\(\[A\|b\]\)|Δ[₁₂]|[正负零])=$/.test(symbol);
+    const separate = label && start === end && /[0-9０-９)]\s*$/.test(box.value.slice(0,start));
     const next = insertSymbol(
       box.value,
-      box.selectionStart ?? 0,
-      box.selectionEnd ?? 0,
-      symbol,
+      start,
+      end,
+      separate ? ',' + symbol : symbol,
       box.maxLength > 0 ? box.maxLength : 800,
     );
     box.focus({ preventScroll: true });
@@ -46,7 +50,7 @@ export function MathKeys({ field, onEdit, disabled, prefix, compact, notation }:
         <div className="notation-keys">
           {notation.map(([label, symbol]) => (
             <button
-              key={symbol.endsWith('=') || symbol.endsWith('=(') ? 'index' : symbol}
+              key={symbol}
               type="button"
               disabled={disabled}
               aria-label={'插入 ' + (symbol === ',' ? '逗号' : label)}

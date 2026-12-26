@@ -91,7 +91,7 @@ def verified_condition(exercise, diagnosis):
     if diagnosis.get('status') != 'verified':
         return {}
     last = next((s for s in reversed(diagnosis.get('steps', [])) if s.get('status')=='verified'), None)
-    if last and last.get('parameter_check'):
+    if last and (last.get('parameter_check') or last.get('named_check')):
         return {'等价性核对':last['reason']}
     check = exercise.get('_check') or {}
     mode = check.get('mode')

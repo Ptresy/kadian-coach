@@ -11,6 +11,7 @@ from .engine import normalize, parse_value
 
 if TYPE_CHECKING:
     from .parameter_answers import Family
+    from .named_answers import Outputs
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,8 @@ class Reading:
     row_result: bool = False
     display: str = ''
     family: 'Family | None' = None
+    outputs: 'Outputs | None' = None
+    repeated_labels: bool = False
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -91,6 +94,7 @@ def read_steps(ex, steps):
     from .math_input import collect_components, collect_rows, expand_notation
     from .process_coach import _expansion
     from .parameter_answers import parse_family, collect_family
+    from .named_answers import collect_outputs
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
@@ -100,10 +104,19 @@ def read_steps(ex, steps):
     lines = [text for text, _ in cleaned]
     grouped = collect_components(spec, lines) or collect_rows(ex, lines)
     families = collect_family(spec,lines)
+    labels = collect_outputs(spec, lines)
     result = []
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
         value, caption = cleaned[i]
+        if i in labels:
+            outputs = labels[i]
+            if outputs is None:
+                result.append(Reading(value, repeated_labels=True))
+                continue
+            view = outputs.expression(spec)
+            result.append(Reading(view or value, target=bool(view), display=view, outputs=outputs))
+            continue
         if i in families and families[i] is None:
             result.append(Reading(value, anchor=True, component=True))
             continue
