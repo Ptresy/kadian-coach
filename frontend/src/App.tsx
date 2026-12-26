@@ -52,6 +52,7 @@ import {
 import {
   api,
   APIError,
+  loadStudyState,
   backend,
   bundledApp,
   cloudBackend,
@@ -331,19 +332,18 @@ export default function App() {
       if (viewport.matches) document.querySelector<HTMLButtonElement>(".mobile-menu")?.focus({preventScroll:true});
     };
   }, [sidebar]);
+  const refreshVersion = useRef(0);
   const refresh = useCallback(async () => {
-    const [progress, sessions, practice, docs] = await Promise.all([
-      api<Progress>("/progress"),
-      api<Session[]>("/sessions"),
-      api<Variant[]>("/variants"),
-      api<Document[]>("/documents"),
-    ]);
+    const version = ++refreshVersion.current;
+    const { progress, sessions, variants: practice, documents: docs } = await loadStudyState();
+    if (version !== refreshVersion.current) return;
     setStats(progress);
     setRecords(sessions);
     setVariants(practice);
     setDocuments(docs);
   }, []);
   useEffect(() => watchIdentityChanges(() => {
+    refreshVersion.current += 1;
     workVersion.current += 1;
     drafts.clean(true);
     setAnalysis(undefined);

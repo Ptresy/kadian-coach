@@ -380,6 +380,40 @@ export async function api<T>(
     clearTimeout(timeout);
   }
 }
+type StudyState = {
+  progress: Progress;
+  sessions: Session[];
+  variants: Variant[];
+  documents: Document[];
+};
+
+export async function loadStudyState(): Promise<StudyState> {
+  const source = connection();
+  let state: StudyState;
+  try {
+    state = await api<StudyState>("/study-state");
+  } catch (error) {
+    // Only older supported servers need the four independent endpoints.
+    // Retrying temporary failures or rate limits here would amplify them.
+    if (!(error instanceof APIError) || ![404, 405].includes(error.status)) throw error;
+    assertConnection(source);
+    const [progress, sessions, variants, documents] = await Promise.all([
+      api<Progress>("/progress"),
+      api<Session[]>("/sessions"),
+      api<Variant[]>("/variants"),
+      api<Document[]>("/documents"),
+    ]);
+    state = { progress, sessions, variants, documents };
+  }
+  assertConnection(source);
+  if (!Number.isInteger(state?.progress?.sessions) ||
+      !Array.isArray(state.progress.concepts) || !Array.isArray(state.progress.week) ||
+      !Array.isArray(state.sessions) || !Array.isArray(state.variants) || !Array.isArray(state.documents)) {
+    throw new Error("学习记录不完整，请稍后刷新。");
+  }
+  return state;
+}
+
 export async function privateFile(path: string): Promise<string> {
   const current = connection();
   const response = await fetch((current.server || defaultBase) + "/api" + path, {

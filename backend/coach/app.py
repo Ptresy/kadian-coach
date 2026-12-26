@@ -22,6 +22,7 @@ from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import defer
 
 from . import __version__
 from .curriculum import KNOWLEDGE, get_exercise, list_exercises
@@ -548,9 +549,26 @@ def create_app(data_dir=None, testing=False):
         db.commit()
         return session_json(session)
 
+    history_limit = 200
+
+    def history_rows(db, owner, *, with_progress=False):
+        model = LearningSession
+        query = (select(model).where(model.owner_id == owner)
+                 .options(defer(model.steps), defer(model.appeals))
+                 .order_by(model.updated_at.desc(), model.id.desc()))
+        if with_progress:
+            # Progress covers every independent exercise. Only load teaching
+            # examples that could appear in the first page of history.
+            recent = (select(model.id).where(model.owner_id == owner)
+                      .order_by(model.updated_at.desc(), model.id.desc()).limit(history_limit))
+            query = query.where((model.input_mode != 'sample') | model.id.in_(recent))
+        else:
+            query = query.limit(history_limit)
+        return db.scalars(query)
+
     @app.get('/api/sessions')
     def sessions(user=Depends(current_user), db=Depends(db_session)):
-        return [session_json(s, False) for s in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id).order_by(LearningSession.updated_at.desc()).limit(200))]
+        return [session_json(row, False) for row in history_rows(db, user.id)]
 
     @app.get('/api/sessions/{session_id}')
     def session(session_id: str, user=Depends(current_user), db=Depends(db_session)):
@@ -664,13 +682,18 @@ def create_app(data_dir=None, testing=False):
         if row.diagnosis['status'] != 'verified': raise HTTPException(409, '请先修正并完成当前题目的核验。')
         return {**variant_json(make_variant(db, user, row)), 'teaching_example': row.input_mode == 'sample'}
 
+    def variant_rows(db, owner):
+        return db.execute(select(Variant, LearningSession.input_mode).options(defer(Variant.submissions))
+                          .join(LearningSession, LearningSession.id == Variant.session_id)
+                          .where(Variant.owner_id == owner, LearningSession.owner_id == owner)
+                          .order_by(Variant.created_at.desc(), Variant.id.desc()))
+
+    def public_variants(items):
+        return [{**variant_json(row), 'teaching_example': mode == 'sample'} for row, mode in items]
+
     @app.get('/api/variants')
     def variants(user=Depends(current_user), db=Depends(db_session)):
-        items = db.execute(select(Variant, LearningSession.input_mode)
-                           .join(LearningSession, LearningSession.id == Variant.session_id)
-                           .where(Variant.owner_id == user.id, LearningSession.owner_id == user.id)
-                           .order_by(Variant.created_at.desc()))
-        return [{**variant_json(row), 'teaching_example': mode == 'sample'} for row, mode in items]
+        return public_variants(variant_rows(db, user.id))
 
     @app.post('/api/variants/{variant_id}/answer')
     def answer(variant_id: str, body: AnswerBody, user=Depends(current_user), db=Depends(db_session)):
@@ -713,7 +736,9 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/progress')
     def progress(user=Depends(current_user), db=Depends(db_session)):
-        rows, all_variants = exam.records_for(db, user.id)
+        return progress_summary(*exam.records_for(db, user.id))
+
+    def progress_summary(rows, all_variants):
         initial = [v for v in all_variants if not v.is_retest]
         retests = [v for v in all_variants if v.is_retest]
         concepts = []
@@ -763,6 +788,20 @@ def create_app(data_dir=None, testing=False):
     @app.get('/api/documents')
     def documents(user=Depends(current_user), db=Depends(db_session)):
         return [{'id': d.id, 'name': d.name, 'pages': len(d.pages), 'created_at': stamp(d.created_at)} for d in db.scalars(select(Document).where(Document.owner_id == user.id))]
+
+    @app.get('/api/study-state')
+    def study_state(user=Depends(current_user), db=Depends(db_session)):
+        """One authenticated refresh, sharing the rows used by all four views."""
+        history = list(history_rows(db, user.id, with_progress=True))
+        practice = list(variant_rows(db, user.id))
+        independent = [row for row in history if row.input_mode != 'sample']
+        session_ids = {row.id for row in independent}
+        return {
+            'progress': progress_summary(independent, [row for row, _ in practice if row.session_id in session_ids]),
+            'sessions': [session_json(row, False) for row in history[:history_limit]],
+            'variants': public_variants(practice),
+            'documents': documents(user, db),
+        }
 
     @app.get('/api/documents/{document_id}/file')
     def document_file(document_id: str, user=Depends(current_user), db=Depends(db_session)):

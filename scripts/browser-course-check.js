@@ -62,8 +62,17 @@ async(page,base='http://127.0.0.1:8769')=>{
   await page.getByRole('textbox',{name:'第 1 步',exact:true}).fill('v=[[3],[3]]');
   await page.getByRole('button',{name:'找到我的卡点',exact:true}).click();
   await page.getByRole('button',{name:'进入独立检验',exact:true}).waitFor();
+  const generated=page.waitForResponse(r=>r.url().endsWith('/variant')&&r.request().method()==='POST'&&r.ok());
   await page.getByRole('button',{name:'进入独立检验',exact:true}).click();
-  await page.getByLabel('你的答案',{exact:true}).fill('[[-2],[-2]]');
+  // Solve the generated problem from the visible matrix. The new direction
+  // need not be a multiple of the one used by the original exercise.
+  const task=await (await generated).json();
+  const values=task.latex.match(/-?\d+/g)?.map(Number);
+  if(values?.length!==5||'answer' in task)throw Error('Expected a public 2x2 eigenvector problem');
+  const [a,b,c,d,lambda]=values;
+  const [x,y]=a!==lambda||b!==0 ? [b,lambda-a] : [lambda-d,c];
+  if(!(x||y)||a*x+b*y!==lambda*x||c*x+d*y!==lambda*y)throw Error('Invalid generated eigendirection');
+  await page.getByLabel('你的答案',{exact:true}).fill(JSON.stringify([[-2*x],[-2*y]]));
   await page.getByRole('button',{name:'提交我的答案',exact:true}).click();
   await page.getByText('首答正确',{exact:false}).first().waitFor();
   await nav('期末复习');await page.getByRole('button',{name:'制定我的复习计划',exact:true}).click();
