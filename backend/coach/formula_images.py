@@ -227,13 +227,19 @@ def _incomplete_groups(text):
     return bool(stack)
 
 
+def review_result(review):
+    """Keep the text-only confirmation path independent of the image models."""
+    return {'text': '', 'steps': [], 'raw_text': '', 'lines': [], 'alternatives': [],
+            'engine': 'RapidOCR (review)', 'needs_confirmation': True, 'review': review,
+            'note': review['prompt'], 'preprocessing': {'review_only': True}, 'warnings': []}
+
+
 def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
     from .formula_photo import correct_lighting
     if text_reader is not None and min(image.size) >= 60:
         try:
             from .formula_handwriting import handwritten_line, separated_sum
-            from .formula_review import review_result
             from .formula_pen import pen_layout
             from .pen_expressions import ink_expressions
             from .equation_rows import equation_rows
@@ -259,11 +265,9 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
     corrected = correct_lighting(image)
     result = _recognize(model, corrected, text_reader, isolated)
     if not result.get('review') and _incomplete_groups(result.get('text') or ''):
-        from .formula_review import review_result
         result = review_result(dict(kind='handwriting',
             prompt='公式结构没有读完整。请框选完整的一行，保留括号、分数线和上下标，或手动填写。'))
     elif _runaway_decode(image,result):
-        from .formula_review import review_result
         result=review_result(dict(kind='handwriting',
             prompt='公式输出有大量重复符号。请重新框选单行，保留分母和上下标，或直接手动填写。'))
     if corrected is not image:

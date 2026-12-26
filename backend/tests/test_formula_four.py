@@ -1,10 +1,13 @@
+from importlib.util import find_spec
 from pathlib import Path
 import pytest
 from PIL import Image,ImageDraw
 
+requires_cv = pytest.mark.skipif(find_spec('cv2') is None, reason='Image analysis requires optional OCR.')
 ROOT=Path(__file__).resolve().parents[2]
 
 
+@requires_cv
 def test_original_tiny_digit_has_two_pixel_preserving_reads():
     from coach.formula_evidence import source_digit
     crop=Image.open(ROOT/'evaluation/formula-ocr/images/complex-quadratic-y-tiny.png').crop((114,30,117,37))
@@ -17,6 +20,7 @@ def test_original_tiny_digit_has_two_pixel_preserving_reads():
 
 
 @pytest.mark.parametrize('readings',[[('1',.99),('2',.99)],[('1',.93)],[('I',.99)],[('11',.99)],[('1',float('nan'))],[('1',1.01)]])
+@requires_cv
 def test_source_digit_never_guesses_from_disagreement_or_non_digit(readings):
     from coach.formula_evidence import source_digit
     crop=Image.open(ROOT/'evaluation/formula-ocr/images/complex-quadratic-y-tiny.png').crop((114,30,117,37))
@@ -24,6 +28,7 @@ def test_source_digit_never_guesses_from_disagreement_or_non_digit(readings):
     assert source_digit(crop,lambda im,det:[next(values)]) is None
 
 
+@requires_cv
 def test_source_digit_cannot_flatten_two_digits_or_dangling_mark():
     from coach.formula_evidence import source_digit
     image=Image.new('RGB',(15,12),'white');d=ImageDraw.Draw(image)
@@ -63,6 +68,7 @@ def ambiguous_fixture(name='complex-letters-ambiguous-clean'):
     return Image.open(ROOT/'evaluation/formula-ocr/images'/f'{name}.png').convert('RGB')
 
 
+@requires_cv
 def test_ambiguous_matrix_requires_cell_row_and_context_agreement():
     from coach.formula_evidence import ambiguous_matrix
     values=iter(['0','0','0','0','I','I','1','1','OI','OI','01','01','00','00','I1','I1'])
@@ -71,6 +77,7 @@ def test_ambiguous_matrix_requires_cell_row_and_context_agreement():
 
 
 @pytest.mark.parametrize('changed',['0I','O1','OO','OI1','01'])
+@requires_cv
 def test_context_cannot_change_anchor_or_invent_cell(changed):
     from coach.formula_evidence import ambiguous_matrix
     values=iter(['0','0','0','0','I','I','1','1',changed,changed])
@@ -78,11 +85,13 @@ def test_context_cannot_change_anchor_or_invent_cell(changed):
 
 
 @pytest.mark.parametrize('name',['tiny-zero-letter-clean','tiny-zero-letter-small'])
+@requires_cv
 def test_no_real_letter_anchor_no_ambiguous_matrix_promotion(name):
     from coach.formula_evidence import ambiguous_matrix
     assert ambiguous_matrix(ambiguous_fixture(name),lambda im: {},lambda im,det:[('0',.99)]) is None
 
 
+@requires_cv
 def test_source_components_separate_abutting_y_and_index_without_splitting_a_glyph():
     from coach.formula_evidence import source_columns
     crop=Image.open(ROOT/'evaluation/formula-ocr/images/complex-quadratic-y-tiny.png').crop((120,26,132,39))
@@ -92,6 +101,7 @@ def test_source_components_separate_abutting_y_and_index_without_splitting_a_gly
     assert len(source_columns(image))==1
 
 
+@requires_cv
 def test_stacked_exponent_and_index_share_one_source_column():
     from coach.formula_evidence import source_columns
     image=Image.new('RGB',(16,24),'white');d=ImageDraw.Draw(image)
@@ -100,6 +110,7 @@ def test_stacked_exponent_and_index_share_one_source_column():
 
 
 @pytest.mark.parametrize('row_text',['O1','000','0','I0'])
+@requires_cv
 def test_complete_matrix_row_cannot_disagree_with_cell_evidence(row_text):
     from coach.formula_evidence import ambiguous_matrix
     values=iter(['0','0','0','0','I','I','1','1','OI','OI','01','01',row_text,row_text])
@@ -117,24 +128,28 @@ def test_formatting_preserves_raw_alternatives_and_confirmation(monkeypatch):
     assert result['steps']==[result['text']] and result['needs_confirmation'] is True
 
 
+@requires_cv
 def test_matrix_context_disagreement_between_sizes_is_rejected():
     from coach.formula_evidence import ambiguous_matrix
     values=iter(['0','0','0','0','I','I','1','1','OI','0I'])
     assert ambiguous_matrix(ambiguous_fixture(),lambda im:{},lambda im,det:[(next(values),.99)]) is None
 
 
+@requires_cv
 def test_matrix_row_invalid_confidence_cannot_validate_context():
     from coach.formula_evidence import ambiguous_matrix
     values=iter([(v,.99) for v in ['0','0','0','0','I','I','1','1','OI','OI','01','01']]+[('00',1.01),('00',1.01),('I1',.99),('I1',.99)])
     assert ambiguous_matrix(ambiguous_fixture(),lambda im:{},lambda im,det:[next(values)]) is None
 
 
+@requires_cv
 def test_numeric_route_cannot_silently_turn_different_round_glyphs_into_zero():
     from coach.formula_structure import recognize_structure
     values=iter(['0','0','0','0','1','1','1','1'])
     assert recognize_structure(ambiguous_fixture('four-no-eye-clean'),lambda im:{},lambda im,det:[(next(values),.99)]) is None
 
 
+@requires_cv
 def test_same_printed_zeros_still_form_a_numeric_matrix():
     from coach.formula_structure import recognize_structure
     values=iter([v for v in ['0','0','1','1','0','0'] for _ in range(2)])
@@ -142,6 +157,7 @@ def test_same_printed_zeros_still_form_a_numeric_matrix():
     assert result['text']==r'\begin{pmatrix}0&0&1\\1&0&0\end{pmatrix}'
 
 
+@requires_cv
 def test_smaller_third_zero_cannot_disable_existing_o_zero_ambiguity():
     from coach.formula_layout import detect_layout
     from coach.formula_structure import recognize_structure,tight_crop

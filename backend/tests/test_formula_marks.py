@@ -1,5 +1,11 @@
 """Independent synthetic layouts, no classroom material or network needed."""
+from importlib.util import find_spec
+
+import pytest
 from PIL import Image, ImageDraw
+
+if find_spec('cv2') is None:
+    pytest.skip('Optional OCR not installed. See backend/requirements-ocr.txt.', allow_module_level=True)
 
 from coach.formula_marks import _equal, _indices, _powers, _ruled_zero, _slash_fraction
 

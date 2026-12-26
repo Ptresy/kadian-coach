@@ -1,3 +1,4 @@
+from importlib.util import find_spec
 from pathlib import Path
 
 import pytest
@@ -5,6 +6,7 @@ from PIL import Image
 
 from coach.formula_images import recognize_formula
 
+requires_cv = pytest.mark.skipif(find_spec('cv2') is None, reason='Image analysis requires optional OCR.')
 ROOT = Path(__file__).resolve().parents[2] / 'evaluation/formula-ocr/images'
 
 
@@ -29,6 +31,7 @@ def check_review(name, tokens, kind):
 
 @pytest.mark.parametrize('size', ['clean', 'small'])
 @pytest.mark.parametrize('group', ['advanced-fraction', 'tiny-nested'])
+@requires_cv
 def test_incomplete_denominator_has_location_and_no_suggestion(group, size):
     review = check_review(f'{group}-missing-{size}', [], 'missing-denominator')
     assert not review.get('candidate')
@@ -49,18 +52,21 @@ def glyphs():
     ('four-wide-zero-small', '00I1', r'\mathbf{0}&0\\I&1'),
     ('tiny-zero-letter-small', '0000', r'O&0\\0&O'),
 ])
+@requires_cv
 def test_ambiguous_letters_never_fill_the_answer(name, symbols, body, glyphs):
     review = check_review(name, symbols, 'lookalikes')
     assert review['candidate'] == r'\begin{pmatrix}' + body + r'\end{pmatrix}'
 
 
 @pytest.mark.parametrize('size', ['clean', 'small', 'tiny'])
+@requires_cv
 def test_two_lowered_digits_remain_one_index(size, glyphs):
     tokens = ['g(y)', 'y', '2', '11', '11', 'y', '2', '12', '12']
     review = check_review('four-y-double-' + size, tokens, 'double-index')
     assert review['candidate'] == 'g(y)=y_{11}^2+y_{12}^2'
 
 
+@requires_cv
 def test_contradictory_readings_rejected(glyphs):
     from coach.formula_review import double_index, lookalikes
     image = picture('four-y-double-tiny')
@@ -71,6 +77,7 @@ def test_contradictory_readings_rejected(glyphs):
     assert not lookalikes(picture('tiny-ambiguous-swapped-small'), reader(*'0I10'))
 
 
+@requires_cv
 def test_swapped_cells_use_image_positions_and_not_the_sample_order(glyphs):
     from coach.formula_layout import detect_layout
     from coach.formula_review import lookalikes
@@ -87,6 +94,7 @@ def test_swapped_cells_use_image_positions_and_not_the_sample_order(glyphs):
 
 
 @pytest.mark.parametrize('size', ['clean', 'small'])
+@requires_cv
 def test_text_only_fast_path_never_loses_bold_vector(size, glyphs):
     from coach.formula_scripts import column_polynomial
     from coach.formula_tiny_layout import local_equation_sides
@@ -99,6 +107,7 @@ def test_text_only_fast_path_never_loses_bold_vector(size, glyphs):
     assert len(reads) == 2  # reject before reading any right-hand digits
 
 
+@requires_cv
 def test_reject_handwritten_dropped_sign_and_non_finite_scores():
     from coach.formula_handwriting import _line_geometry, _read_views
     bars = [(5, 8, 32, 80), (41, 30, 28, 6), (42, 50, 26, 6), (93, 14, 38, 68)]
@@ -108,6 +117,7 @@ def test_reject_handwritten_dropped_sign_and_non_finite_scores():
         assert not _read_views(picture('matrix-clean'), lambda *_: [('x=1', score)])
 
 
+@requires_cv
 def test_ink_requires_matching_views_and_balanced_bars():
     from coach.formula_handwriting import _paired_bars, handwritten_line
     image = Image.new('RGB', (304, 185), 'white')

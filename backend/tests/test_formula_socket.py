@@ -1,6 +1,7 @@
 """Only synthetic pixels cross the process boundary, never a path or account information."""
 
 from io import BytesIO
+from importlib.util import find_spec
 import socket
 import struct
 from threading import Thread
@@ -110,6 +111,7 @@ def test_remote_route_respects_crop_without_importing_a_model(tmp_path, monkeypa
     assert len(seen) == 1
 
 
+@pytest.mark.skipif(find_spec('numpy') is None, reason='The text reader needs a NumPy image buffer.')
 def test_text_formula_text_transition_releases_only_the_idle_reader(tmp_path, monkeypatch):
     import gc
     import weakref

@@ -4,6 +4,12 @@
 
 云端试用：[打开卡点教练](https://112.126.95.49/kadian/)。源码仓库：[mian309/kadian-coach](https://github.com/mian309/kadian-coach)（公开）。服务器部署、更新与回滚见 [部署说明](docs/server-deployment.md)。
 
+## v1.38.1 新装和跳过 OCR 的独立验收
+
+- 默认安装直接声明由锁文件固定的 httpx2，避免只安装纯文字版时退回已弃用的测试客户端。新增版本核对和真实 TestClient 请求检查。安装脚本尊重已配置的 uv 和 npm 缓存目录。
+- 拆开公式确认和图像库加载，保留截断保护、分式格式和原稿备选结果的基础版测试。只有依赖图像运算的用例才需要 OCR 组件。
+- 新增 GitHub 全新安装工作流，单独验证 Windows 纯文字版、Windows 完整版、Linux pip 版。阿里云的运行依赖保持不变，验收用的 HTTP 客户端可从隔离目录加载。
+
 ## v1.38.0 自由答疑直接核对自己算出的特征向量
 
 - 试试问“B=[7 0;5 4]，λ=7，v=(3,5) 对吗？”。本站验算会保留你写的向量，比较矩阵乘积与标量倍数。若某一行不相等，可逐步查看该行乘法。另一个特征值对应的向量和零向量分别解释。
@@ -607,7 +613,17 @@ uv pip check --python .venv/Scripts/python.exe
 # 没有 uv：使用 .venv/Scripts/python.exe -m pip install / check
 ```
 
-不要单独升级 FastAPI、Starlette 或 OpenTelemetry 后沿用原验收结果。升级依赖需更新锁文件，并在全新 Python 3.12 环境验证基础、OCR 安装与完整后端测试；`pip check` 仅检查包声明的依赖关系，无法代替 TestClient 等运行时测试。[Clean installation 配置模板](docs/ci-clean-installation.yml)覆盖 Windows 的两种 setup 路径及 Linux pip 基础安装，目前仍为模板。已启用的 [Docker Compose integration](.github/workflows/compose.yml) 在 GitHub 托管运行器执行完整镜像构建、PostgreSQL/Redis 与真实 OCR 联调。
+升级 FastAPI、Starlette 或 OpenTelemetry 后，用全新 Python 3.12 环境验证基础和 OCR 两条安装路径。基础安装保留了处理云端答疑的 `httpx`，也会安装 Starlette TestClient 使用的 `httpx2`。除了 `pip check`，请运行后端测试，确认客户端能实际处理一次请求。未安装 OCR 时，图像处理用例会注明跳过，公式格式和截断保护仍会执行。
+
+[Clean installation](.github/workflows/clean-installation.yml) 在 GitHub 托管运行器上检查 Windows 的两种 setup 路径和 Linux 的 pip 基础安装。[Docker Compose integration](.github/workflows/compose.yml) 负责完整镜像构建、PostgreSQL、Redis 和真实 OCR 联调。
+
+阿里云运行环境沿用 `deploy/requirements-server-lock.txt`。需要在隔离测试目录中复核旧运行环境时，可以用下面的命令把仅测试需要的库放到临时目录。命令从项目根目录执行，使用服务器已有的 Python 虚拟环境，测试数据也写到新目录。
+
+```bash
+qa=$(mktemp -d)
+python -m pip install --no-deps --target "$qa/client" -c backend/requirements-lock.txt httpx2 httpcore2 truststore
+PYTHONPATH="$qa/client" DATA_DIR="$qa/data" KADIAN_CLOUD_REVIEW=0 SEMANTIC_ENABLED=0 python -m pytest backend/tests/test_dependency_lock.py
+```
 
 ## Docker Compose
 

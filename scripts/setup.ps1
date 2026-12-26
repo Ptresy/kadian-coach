@@ -2,8 +2,8 @@ param([switch]$SkipOCR)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $projectRoot
-$env:UV_CACHE_DIR = Join-Path $projectRoot '.cache\uv'
-$env:npm_config_cache = Join-Path $projectRoot '.cache\npm'
+if (-not $env:UV_CACHE_DIR) { $env:UV_CACHE_DIR = Join-Path $projectRoot '.cache\uv' }
+if (-not $env:npm_config_cache) { $env:npm_config_cache = Join-Path $projectRoot '.cache\npm' }
 if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { throw 'Install Node.js 22.12+ (including npm) first.' }
 & node -e "if (Number(process.versions.node.split('.')[0]) < 22 || (Number(process.versions.node.split('.')[0]) === 22 && Number(process.versions.node.split('.')[1]) < 12)) process.exit(1)"
 if ($LASTEXITCODE -ne 0) { throw 'Node.js 22.12+ is required.' }

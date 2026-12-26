@@ -5,11 +5,18 @@ import pytest
 from coach import formula_images as fi
 
 
+@pytest.fixture
+def decoded_text_only(monkeypatch):
+    """The given decoder output needs no image correction or model."""
+    from coach import formula_photo
+    monkeypatch.setattr(formula_photo, 'correct_lighting', lambda image: image)
+
+
 @pytest.mark.parametrize('expr', [
     r'\begin{array}{c}1\\2', r'\begin{array}{c}\end{matrix}', r'\frac{1}{\sqrt{2}',
     r'\end{array}', r'\begin{matrix}\begin{cases}\end{matrix}\end{cases}',
 ])
-def test_incomplete_decode_demands_confirmation(monkeypatch, expr):
+def test_incomplete_decode_demands_confirmation(monkeypatch, expr, decoded_text_only):
     monkeypatch.setattr(fi, '_recognize', lambda *args: {'text': expr, 'steps': [expr]})
     out = fi.recognize_formula(None, Image.new('RGB',(100,50),'white'))
     assert out['text'] == '' and out['steps'] == []
@@ -21,7 +28,7 @@ def test_incomplete_decode_demands_confirmation(monkeypatch, expr):
     r'\frac{a_{ij}}{\sqrt{1+x^2}}', r'\left\{x\mid x>1\right\}', r'1+1=0',
     r'\begin{aligned}a&=\begin{pmatrix}1\\2\end{pmatrix}\end{aligned}',
 ])
-def test_existing_decodes_preserved(monkeypatch, expr):
+def test_existing_decodes_preserved(monkeypatch, expr, decoded_text_only):
     monkeypatch.setattr(fi, '_recognize', lambda *args: {'text':expr,'steps':[expr]})
     result = fi.recognize_formula(None, Image.new('RGB',(100,50),'white'))
     assert result['steps'] == [expr] and result['text'] == expr

@@ -6,6 +6,7 @@ import numpy as np
 from .formula_advanced_cells import mask_of
 from .formula_advanced_layout import advanced_matrix_layout
 from .formula_evidence import closed_glyph, source_columns
+from .formula_images import review_result
 from .formula_layout import detect_layout, intervals
 from .formula_print import _read_token, shape_scores
 from .formula_scripts import _digit, _glyph, _parts
@@ -173,12 +174,6 @@ def double_index(image, reader):
         pieces.append(var + '_{' + pair + '}^' + exponent)
     return {'kind': 'double-index', 'candidate': ''.join(pieces),
             'prompt': '下标很小。请对照原图核对每个下标的两位数字，以及右上角的指数。'}
-
-
-def review_result(review):
-    return {'text': '', 'steps': [], 'raw_text': '', 'lines': [], 'alternatives': [],
-            'engine': 'RapidOCR (review)', 'needs_confirmation': True, 'review': review,
-            'note': review['prompt'], 'preprocessing': {'review_only': True}, 'warnings': []}
 
 
 def review_formula(image, reader):

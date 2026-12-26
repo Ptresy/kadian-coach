@@ -3,11 +3,11 @@ from PIL import Image
 
 
 def correct_lighting(image):
+    if min(image.size) < 45:
+        return image
     import cv2
     import numpy as np
 
-    if min(image.size) < 45:
-        return image
     gray = np.asarray(image.convert('L'))
     # Use bright paper pixels in each tile, so a printed fraction bar or minus
     # cannot trigger local thresholding on ordinary white screenshots.

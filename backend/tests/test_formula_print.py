@@ -1,3 +1,4 @@
+from importlib.util import find_spec
 from pathlib import Path
 
 from PIL import Image
@@ -5,6 +6,7 @@ import pytest
 
 from coach.formula_notation import canonical_matrix
 
+requires_cv = pytest.mark.skipif(find_spec('cv2') is None, reason='Image analysis requires optional OCR.')
 ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / 'evaluation/formula-ocr/images'
 
@@ -32,6 +34,7 @@ def test_normal_array_format_requires_full_rows_and_complete_cells():
 
 @pytest.mark.parametrize('name', ['advanced-baseline-digits-small', 'advanced-superscripts-small',
                                   'advanced-indexed-other-small', 'advanced-indexed-mixed-clean'])
+@requires_cv
 def test_digits_keep_their_vertical_position_even_when_text_reading_is_flat(name, print_fonts):
     from coach.formula_print import printed_matrix
     expected = {
@@ -48,12 +51,14 @@ def test_digits_keep_their_vertical_position_even_when_text_reading_is_flat(name
 
 @pytest.mark.parametrize('name', ['four-no-eye-clean', 'four-no-one-small', 'four-wide-zero-small',
                                   'tiny-zero-letter-small', 'advanced-fraction-missing-small'])
+@requires_cv
 def test_no_context_or_missing_stroke_does_not_get_an_answer(name):
     from coach.formula_print import printed_matrix
     values = iter(t for ch in '00I1' for t in [ch, ch])
     assert printed_matrix(picture(name), lambda *_: [(next(values), .99)]) is None
 
 
+@requires_cv
 def test_missing_or_weak_agreement_abstains():
     from coach.formula_print import printed_matrix
     for score in (.6, float('nan'), 1.5):
@@ -61,6 +66,7 @@ def test_missing_or_weak_agreement_abstains():
     assert printed_matrix(picture('advanced-indexed-mixed-clean'), lambda *_: [('A1', .99)]) is None
 
 
+@requires_cv
 def test_camera_cleaning_does_not_modify_normal_print_or_blank_input():
     from coach.formula_photo import correct_lighting
     for image in [picture('matrix-clean'), picture('tiny-ambiguous-swapped-small'),
@@ -68,6 +74,7 @@ def test_camera_cleaning_does_not_modify_normal_print_or_blank_input():
         assert correct_lighting(image) is image
 
 
+@requires_cv
 def test_camera_shading_keeps_fine_ink():
     from coach.formula_photo import correct_lighting
     original = picture('structure-fractions-clean')
@@ -82,6 +89,7 @@ def test_camera_shading_keeps_fine_ink():
     import numpy as np
     assert np.asarray(corrected.convert('L'))[np.asarray(original.convert('L')) < 20].max() < 75
 
+@requires_cv
 def test_packed_fractions_use_rule_midpoints_and_require_every_leaf(print_fonts):
     from coach.formula_scripts import packed_fractions
     from PIL import ImageDraw
@@ -100,6 +108,7 @@ def test_packed_fractions_use_rule_midpoints_and_require_every_leaf(print_fonts)
 
 
 @pytest.mark.parametrize('size', ['clean', 'small'])
+@requires_cv
 def test_exponent_after_fraction_is_not_an_exponent_inside_numerator(size, print_fonts):
     from coach.formula_scripts import scripted_equation
     im = picture('four-fraction-script-' + size)
@@ -116,6 +125,7 @@ def test_exponent_after_fraction_is_not_an_exponent_inside_numerator(size, print
     assert check(im) is None
 
 
+@pytest.mark.skipif(find_spec('numpy') is None, reason='Decoder tensor test requires NumPy.')
 def test_limited_generation_never_returns_partial_answer_or_changes_shared_decoder():
     import numpy as np
     from coach.formula_images import _decode
@@ -139,6 +149,7 @@ def test_limited_generation_never_returns_partial_answer_or_changes_shared_decod
     assert model.encoder_decoder.max_seq_len == 512
 
 
+@requires_cv
 def test_separated_ink_keeps_fraction_children_and_rejects_missing_or_extra_marks():
     from coach.formula_ink import large_ink
     from PIL import ImageDraw
@@ -158,6 +169,7 @@ def test_separated_ink_keeps_fraction_children_and_rejects_missing_or_extra_mark
     assert large_ink(page, one) is None
 
 
+@requires_cv
 def test_isolated_worker_can_read_plain_matrix_without_loading_formula_model():
     from coach.formula_images import recognize_formula
 

@@ -1,0 +1,83 @@
+name: Clean installation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'scripts/setup.ps1'
+      - 'frontend/package*.json'
+      - '.github/workflows/clean-installation.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'scripts/setup.ps1'
+      - 'frontend/package*.json'
+      - '.github/workflows/clean-installation.yml'
+
+permissions:
+  contents: read
+env:
+  SEMANTIC_ENABLED: '0'
+  KADIAN_CLOUD_REVIEW: '0'
+jobs:
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [core, ocr]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv==0.11.7
+      - name: Run the documented installer
+        shell: pwsh
+        run: |
+          if ('${{ matrix.profile }}' -eq 'core') {
+            ./scripts/setup.ps1 -SkipOCR
+          } else {
+            ./scripts/setup.ps1
+          }
+      - name: Check profile and run the backend regression suite
+        working-directory: backend
+        shell: pwsh
+        run: |
+          ../.venv/Scripts/python.exe -c "import importlib.util as u; expected = '${{ matrix.profile }}' == 'ocr'; assert all((u.find_spec(m) is not None) == expected for m in ('cv2','rapidocr','rapid_latex_ocr'))"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ../.venv/Scripts/python.exe -m pytest
+      - run: npm --prefix frontend test
+
+  linux-pip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install in isolation without OCR
+        run: |
+          python -m venv "$RUNNER_TEMP/coach-test"
+          source "$RUNNER_TEMP/coach-test/bin/activate"
+          python -m pip install -r backend/requirements.txt
+          python -m pip check
+          python -c "import importlib.util as u; assert u.find_spec('cv2') is None"
+          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+      - run: npm --prefix frontend ci
+      - working-directory: backend
+        run: python -m pytest
+      - run: npm --prefix frontend test
