@@ -189,6 +189,10 @@ def notation_hint(spec, text):
     plain = _plain(text)
     if spec['mode'] in ('basis', 'diagonalizer') and re.match(_VECTOR + r'\s*=', plain):
         return '每个向量单独写成 v1=(…)、v2=(…)。从 1 开始连续编号，不重复、不混用字母，各向量的分量个数相同。'
-    if spec['mode'] == 'spectrum' and re.match(r'λ|特征值', plain):
-        return '从 λ1 开始逐个编号，重根可写 λ1=λ2=同一个数。也可仅用逗号列出全部数值，重根按重数重复填。'
+    if spec['mode'] == 'spectrum':
+        from .spectrum_notation import read
+        if (listed := read(spec, text)) and listed.issue:
+            return listed.issue
+        if re.match(r'λ|特征值', plain):
+            return '从 λ1 开始逐个编号，重根可写 λ1=λ2=同一个数。也可仅用逗号列出全部数值，重根按重数重复填。'
     return ''

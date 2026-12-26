@@ -217,6 +217,9 @@ def expand_notation(spec, text):
         if grouped := vectors(spec, text):
             return grouped
     if spec and spec['mode'] == 'spectrum':
+        from .spectrum_notation import read
+        if listed := read(spec, text):
+            return listed.expression or text
         if repeated := multiplicities(spec, text):
             return repeated
     direction = orientation(spec)
@@ -266,6 +269,10 @@ def variant_expression(payload, submitted):
             return poly.expression.split('=', 1)[1]
         if hint := polynomial_hint(spec, raw):
             raise FormatIssue(hint)
+    if spec and spec['mode'] == 'spectrum':
+        from .spectrum_notation import read as spectrum_read
+        if (listed := spectrum_read(spec, raw)) and listed.issue:
+            raise FormatIssue(listed.issue)
     text = expand_notation(spec, raw)
     if text == raw:
         from .named_answers import output_hint
@@ -300,6 +307,15 @@ def variant_expression(payload, submitted):
         if hint := issue(entries[0]):
             raise FormatIssue(hint) from exc
         raise
+    if spec and spec['mode'] == 'spectrum':
+        from .spectrum_notation import count_note
+        n = len(spec['matrices']['A'])
+        if not hasattr(value, 'shape'):
+            raise FormatIssue(count_note(n, 1))
+        if 1 not in value.shape:
+            raise FormatIssue(f'请按代数重数列出 {n} 个特征值，写成一行或一列。')
+        if len(value) != n:
+            raise FormatIssue(count_note(n, len(value)))
     if (ex['kind'] == 'product' and len(ex['matrices']['A']) == 1
             and len(ex['matrices']['B'][0]) == 1 and getattr(value, 'is_number', False)):
         return '[[' + entries[0] + ']]'

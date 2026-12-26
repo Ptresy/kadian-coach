@@ -43,6 +43,16 @@ test('重根标注和按下标逐项列举分开提示，避免同时增加两�
   assert.deepEqual(notationKeys(square, 'λ₁=1, λ2=2'), [['λ', 'λ'], [',', ',']]);
   assert.equal(notationKeys(square, 'λ₂=2')[0][1], 'λ1=');
 });
+
+test('only offer the second eigenvalue separator after a single number under λ=', () => {
+  const task = {kind:'course',goal:'L',concept_id:'eigenvalues',matrices:{A:[[9,0],[0,8]]}};
+  assert.ok(notationKeys(task,'').some(([label])=>label==='λ='));
+  assert.deepEqual(notationKeys(task,'λ='), [['±','±']]);
+  for (const v of ['λ=3','λ= −1/3', '\\lambda＝.25']) assert.deepEqual(notationKeys(task,v)[0],['或','或']);
+  for (const v of ['λ₁=3','3','λ=1,2','λ=±2','λ=1或2','λ=3/'])
+    assert.ok(!notationKeys(task,v).some(([label])=>label==='或'));
+  assert.ok(!notationKeys({...task,matrices:{A:[[1],[2],[3]]}},'λ=1').some(([label])=>label==='或'));
+});
 import { independentHint, inputCue } from '../src/guideSteps.ts';
 
 test('练习页和独立变式共用写法提示，不把原题数据带给变式', () => {

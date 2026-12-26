@@ -77,8 +77,28 @@ async (page,base='http://127.0.0.1:18717/')=>{
     const roots=response('/sessions');await button('找到我的卡点').tap();
     const checked=await (await roots).json();
     check(checked.diagnosis.goal_reached&&checked.diagnosis.steps[1].interpreted_as==='L=[[1,1,3]]','repeated roots');
-    check(!errors.length,errors.join('/'));
-    return {columns:true,randomBasis:true,formatRetry:true,roots:true};
+    await page.setViewportSize({width:320,height:719});
+    await button('手机导航：首页').tap();
+    await button('开始一次练习').tap();
+    await page.getByLabel('选择练习题目').selectOption('eigenvalues-01');
+    const field=first;
+    await field.tap();await button('插入 λ=').tap();
+    await field.press('1');await button('插入 或').tap();await field.press('2');
+    check(await field.inputValue()==='λ=1或2','keyboard selection');
+    await capture('either');
+    const submittedRoots=response('/sessions'); await button('找到我的卡点').tap();
+    const rejectedRoots=(await (await submittedRoots).json()).diagnosis;
+    check(rejectedRoots.status==='needs_revision'&&rejectedRoots.coach.detail.includes('p(2)=-1'),'missing evidence');
+    const why=page.getByText(/p\(2\)=-1/).first();
+    await why.waitFor();await why.scrollIntoViewIfNeeded();await capture('substitution');
+    await field.fill('λ=3或1');
+    const edited=response('/revise');await button('修改好了，再核验').tap();
+    const correctedRoots=(await (await edited).json()).diagnosis;
+    check(correctedRoots.goal_reached&&correctedRoots.steps[0].interpreted_as==='L=[[3,1]]','wrong roots readback');
+    const read=page.locator('.reading-line');
+    await read.locator('.katex').first().waitFor();await read.scrollIntoViewIfNeeded();await capture('readroots');
+    check(!errors.length,JSON.stringify(errors));
+    return {columns:true,randomBasis:true,formatRetry:true,roots:true,shorthand:true,substitution:true};
   } finally {
     const clean=await page.evaluate(async({id,api})=>{
       const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};

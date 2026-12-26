@@ -152,6 +152,13 @@ export function notationKeys(exercise: WritingExercise | undefined, draft: strin
     .filter(m => m[1] === prefix).map(m => m[2]));
   const a = exercise.matrices?.A;
   const limit = a?.length ? Math.max(a.length, a[0]?.length || 0) : 6;
+  if (roots && limit === 2 && !used.size) {
+    if (!draft.trim()) return [['λ₁=', 'λ1='], ['λ=', 'λ='], [',', ','], ['二重', '（二重）']];
+    if (/^\s*λ\s*[=＝]\s*$/.test(normalized)) return [['±','±']];
+    if (/^\s*λ\s*[=＝]\s*[-−+]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/\d+)?\s*$/.test(normalized))
+      return [['或', '或'], [',', ','], ['二重', '（二重）']];
+    if (/^\s*λ\s*[=＝].*(?:或|±)/.test(normalized)) return [];
+  }
   const next = ['1', '2', '3', '4', '5', '6'].slice(0,limit).find(i => !used.has(i));
   const keys: [string, string][] = [[',', ',']];
   if (!roots) keys.push(['转置 ᵀ', 'ᵀ']);

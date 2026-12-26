@@ -2,7 +2,6 @@
 
 No saved submission, reference solution or model output enters this module.
 """
-from collections import Counter
 
 import sympy as sp
 
@@ -67,6 +66,9 @@ def _basis(check, a, value):
 
 def _course_mismatch(check, value):
     mode = check['mode']
+    if mode == 'spectrum':
+        from .spectrum_notation import mismatch as spectrum_mismatch
+        return spectrum_mismatch(sp.Matrix(check['matrices']['A']), value)
     if not isinstance(value, sp.MatrixBase):
         return None
     if check.get('task') in ('quadratic_matrix2', 'quadratic_matrix3'):
@@ -77,16 +79,6 @@ def _course_mismatch(check, value):
     if mode == 'exact':
         return None
     a = sp.Matrix(check['matrices']['A'])
-    if mode == 'spectrum':
-        if value.shape not in ((1,a.rows), (a.rows,1)):
-            return '特征值个数', f'请列成一行或一列。按代数重数计算，应为 {a.rows} 项。'
-        remaining = Counter(a.eigenvals())
-        for i, root in enumerate(value,1):
-            if not remaining[root]:
-                why = '出现次数已超过代数重数' if root in remaining else '代入特征多项式后不为零'
-                return '特征值核对', f'第 {i} 个数 {root} {why}。改变排列顺序不影响结果。'
-            remaining[root] -= 1
-        return None
     if mode == 'diagonalizer':
         if value.shape != a.shape:
             return '矩阵维数', 'P 应该是和 A 同阶的方阵。'

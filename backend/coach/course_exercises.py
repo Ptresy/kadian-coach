@@ -236,7 +236,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
             mode, target = 'exact', 'c'
             value = sp.Matrix([a.charpoly().all_coeffs()])
         matrices = {'A': _rows(a)}
-        prompt = (f'求 A 的全部实特征值，按代数重数列出 {a.rows} 个值，提交 L=[[各特征值]]。顺序不限，也可用列向量；重复根不能省略。'
+        prompt = (f'求 A 的全部实特征值。按代数重数填 {a.rows} 个数，用逗号隔开，顺序不限。重根要重复填或注明重数。'
                   if mode == 'spectrum' else '按 det(tI-A) 的约定求特征多项式。可写展开式、因式乘积，或按降幂填写 c=[[t³系数,t²系数,t系数,常数项]]。')
     elif concept == 'eigenvectors':
         mode, target = 'eigenvector', 'v'
@@ -360,7 +360,8 @@ def _make_exercise(concept, number, q=1, *, rng=None):
     if extra_latex:
         latex += r',\quad ' + extra_latex
     if mode == 'spectrum':
-        help_text = '用逗号分隔特征值，顺序不限。重根可重复填、写成 λ₁=λ₂=…，或在数值后标注（二重）。'
+        help_text = ('用逗号分隔特征值，顺序不限。两个不同的根也可写成 λ=… 或 …，或用花括号列出。'
+                     if a.rows == 2 else '用逗号分隔特征值，顺序不限。重根可重复填、写成 λ₁=λ₂=…，或在数值后标注（二重）。')
     elif orientation(check) == 'column':
         help_text = '按列向量的分量顺序填数，用逗号隔开。也可以写成带转置符号的向量。'
         if mode in {'solution', 'nonzero-null', 'eigenvector', 'least-squares'}:
