@@ -1,0 +1,47 @@
+.answer-math {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.72;
+  user-select: text;
+}
+.answer-math > .spaced { margin-top: .55em; }
+.answer-math .answer-heading {
+  font-size: 1.05em;
+  font-weight: 700;
+  color: #075e51;
+  line-height: 1.52;
+}
+.answer-math .answer-heading:not(:first-child) {
+  border-top: 1px solid #dcece8;
+  margin-top: .9em;
+  padding-top: .65em;
+}
+.answer-math .answer-bullet { padding-left: 1em; text-indent: -1em; }
+.answer-math .answer-bullet :is(.math-inline, .math-block) { text-indent: 0; }
+.answer-math :is(.math-inline, .math-block) {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-x: auto;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  scrollbar-width: thin;
+  scrollbar-color: #87b8ac transparent;
+}
+.answer-math .math-inline { display: inline-block; padding: 2px 1px; }
+.answer-math .math-block {
+  display: block;
+  padding: 6px 3px;
+  margin: 4px 0;
+}
+.answer-math .math-block .katex-display {
+  width: max-content;
+  min-width: 100%;
+  margin: 0;
+}
+.answer-math .math-inline > .katex,
+.answer-math .math-block .katex-display > .katex { font-size: 1.08em; }
+.answer-math .math-inline > .katex { display: inline-block; white-space: nowrap; }
+.answer-math .katex-error { overflow-wrap: anywhere; white-space: pre-wrap; }

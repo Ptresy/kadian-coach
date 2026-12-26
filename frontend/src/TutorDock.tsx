@@ -32,7 +32,8 @@ import {
 import { api } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
-import { makeRequest, tokens, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
+import { makeRequest, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
+import AnswerMath from './AnswerMath';
 import {
   ChatArchive,
   empty,
@@ -175,12 +176,6 @@ function QuestionText({ text, original = false }: { text: string; original?: boo
   );
 }
 
-function FormattedText({text}: {text: string}) {
-  return tokens(text).map((t, i) =>
-    t.type === 'text' ? t.value : t.type === 'bold' ? <strong key={i}>{t.value}</strong>
-      : <MathBlock key={i} inline={t.type === 'inline'} value={t.value} />
-  );
-}
 function ResponseText({ text, check, free }: { text: string; check?: DraftCheck; free: boolean }) {
   const [copy, setCopy] = useState('');
   return (
@@ -189,11 +184,11 @@ function ResponseText({ text, check, free }: { text: string; check?: DraftCheck;
         <section className={'chat-check ' + check.state} aria-label={free ? '数值验算' : '提问时的草稿核对'}>
           <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
           <strong>{check.title}</strong>
-          {free ? <div className="chat-checked-math"><FormattedText text={check.detail}/></div> : <p>{check.detail}</p>}
+          {free ? <div className="chat-checked-math"><AnswerMath text={check.detail} /></div> : <p>{check.detail}</p>}
         </section>
         <span className="chat-source"><Sparkles size={14}/>AI 讲解</span>
       </>}
-      <div><FormattedText text={text}/></div>
+      <AnswerMath text={text} />
       <button
         type="button"
         onClick={async () => {

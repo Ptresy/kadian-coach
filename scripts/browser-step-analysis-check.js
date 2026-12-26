@@ -65,7 +65,7 @@ async (page, base = 'http://127.0.0.1:8871/') => {
         feedback: {
           strength: '主对角线乘积算对了。',
           issue: '副对角线的符号需要核对。',
-          explanation: '交换两列会使行列式变号，副对角线项应取负号。',
+          explanation: '交换两列会使行列式变号，副对角线项应取负号。**该项为 $-3 \\times 1$**',
           next_step: '检查 3×1 前面的运算符。',
         },
       },
@@ -104,6 +104,8 @@ async (page, base = 'http://127.0.0.1:8871/') => {
     out.why = reply.feedback.explanation;
     check(out.step === 2 && out.finding === 'error' && out.why.length > 4, 'wrong analysis');
     await p.locator('.analysis-target').waitFor();
+    await p.locator('.ai-review dd strong .katex').waitFor();
+    check(!(await p.locator('.ai-review .katex-error').count()) && (await width()), 'review math');
     check((await p.locator('.analysis-target blockquote').innerText()) === 'det(A)=8+3*1', 'wrong quote');
     await p.locator('.analysis-target').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await shot('result');

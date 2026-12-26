@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoaderCircle, Sparkles } from 'lucide-react';
 import { api } from './api';
+import AnswerMath from './AnswerMath';
 import './ai-review.css';
 
 import { StepFocus, type PendingAnalysis, type Reply, type ReviewOptions as Options } from './StepAnalysis';
@@ -171,7 +172,7 @@ export default function AiReview({
                 ).map(([key, label]) => (
                   <div key={key}>
                     <dt>{label}</dt>
-                    <dd>{reply.feedback[key]}</dd>
+                    <dd><AnswerMath text={reply.feedback[key]} /></dd>
                   </div>
                 ))}
               </dl>

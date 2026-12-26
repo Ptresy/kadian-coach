@@ -87,22 +87,75 @@ export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[],
   };
 }
 
-type Piece = { type: 'inline' | 'block' | 'text' | 'bold'; value: string };
+export type Piece = { type: 'inline' | 'block' | 'text' | 'bold'; value: string };
 // Keep model text as React text nodes. Only explicitly delimited math enters KaTeX.
-export function tokens(text: string) {
+export function tokens(text: string, budget = { remaining: 60 }) {
   const pattern =
-    /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|\$([^$\n]+)\$|\*\*([^*\n]+)\*\*/g;
+    /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|\$([^$\n]+)\$|\*\*([^\n]+?)\*\*/g;
   const pieces: Piece[] = [];
   let end = 0;
   for (const m of text.matchAll(pattern)) {
     const value = (m[1] || m[2] || m[3] || m[4] || m[5]).trim();
-    if (!value || value.length > 600 || pieces.length >= 60) continue;
+    if (!budget.remaining) break;
+    if (!value || value.length > 600) continue;
+    budget.remaining--;
     if (m.index > end) pieces.push({ type: 'text', value: text.slice(end, m.index) });
     pieces.push({ type: m[5] ? 'bold' : m[1] || m[3] ? 'block' : 'inline', value });
     end = m.index + m[0].length;
   }
   if (end < text.length) pieces.push({ type: 'text', value: text.slice(end) });
   return pieces;
+}
+
+export type ReplyLine = {
+  kind: 'heading' | 'bullet' | 'line';
+  gap: boolean;
+  parts: (Piece & { children?: Piece[] })[];
+};
+
+// Split prose only. An aligned derivation can span many lines and contains
+// TeX row spacing like \\[2mm] that must stay inside the same math segment.
+export function replyLines(text: string) {
+  const lines: ReplyLine[] = [];
+  const budget = { remaining: 60 };
+  let parts: ReplyLine['parts'] = [];
+  let gap = false;
+  function finish() {
+    const first = parts[0];
+    if (!first || (parts.length === 1 && first.type === 'text' && !first.value.trim())) {
+      gap = lines.length > 0;
+      parts = [];
+      return;
+    }
+    let kind: ReplyLine['kind'] = 'line';
+    if (first.type === 'text') {
+      const marker = first.value.match(/^[ \t]{0,3}(#{1,4}|[-*•])[ \t]+/);
+      if (marker && (parts.length > 1 || first.value.slice(marker[0].length).trim())) {
+        kind = marker[1].startsWith('#') ? 'heading' : 'bullet';
+        // Keep list markers in the text. A leading "- " may be a mathematical minus.
+        if (kind === 'heading') first.value = first.value.slice(marker[0].length);
+        if (!first.value) parts.shift();
+      }
+    }
+    lines.push({ kind, gap, parts });
+    parts = [];
+    gap = false;
+  }
+  for (const part of tokens(text, budget)) {
+    if (part.type === 'text') {
+      part.value.split(/\r\n?|\n/).forEach((value, index) => {
+        if (index) finish();
+        if (value) parts.push({ type: 'text', value });
+      });
+    } else if (part.type === 'bold') {
+      // Exactly one level of emphasis. Share the limit across the whole reply.
+      parts.push({ ...part, children: tokens(part.value, budget) });
+    } else {
+      parts.push(part);
+    }
+  }
+  finish();
+  return lines;
 }
 
 // OCR returns raw TeX as its own line. Keep the exact text for persistence
@@ -130,12 +183,14 @@ export function chatSnippet(text: string) {
     .map((row) =>
       row.formula ? (/matrix\}|\\begin\{array\}/.test(row.formula) ? '〔矩阵〕' : '〔公式〕') : row.text,
     )
-    .join(' ');
-  return tokens(readable)
-    .map((t) =>
-      t.type === 'text' || t.type === 'bold' ? t.value : /[\\{}]/.test(t.value) ? '〔公式〕' : t.value,
+    .join('\n');
+  return replyLines(readable)
+    .map(({ parts }) =>
+      parts.flatMap((p) => p.children || [p]).map((t) =>
+        t.type === 'text' || t.type === 'bold' ? t.value : /[\\{}]/.test(t.value) ? '〔公式〕' : t.value,
+      ).join(''),
     )
-    .join('')
+    .join(' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
