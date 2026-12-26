@@ -5,6 +5,8 @@ fill in missing components, or guess which number the learner meant to type.
 """
 import re
 
+from .variant_reading import FormatIssue, Reading, layout, size_check
+
 _COLUMNS = {'solution', 'least-squares', 'nonzero-null', 'eigenvector'}
 _COLUMN_TASKS = {'combination_reconstruct', 'projection_line', 'projection_plane'}
 _ROW_TASKS = {'system_inconsistent', 'characteristic_coefficients', 'leading_minors',
@@ -12,10 +14,6 @@ _ROW_TASKS = {'system_inconsistent', 'characteristic_coefficients', 'leading_min
 _PAIRS = {'[': ']', '(': ')'}
 _NUMBER = re.compile(r'[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:/[0-9]+)?')
 _NUMBERED = re.compile(r'([xcvbpλ])(?:_?\{([1-6])\}|_?([1-6]))\s*=\s*(.+)')
-
-
-class FormatIssue(ValueError):
-    """A fixed, learner-facing correction that contains no answer data."""
 
 
 def orientation(spec):
@@ -242,6 +240,11 @@ def expand_notation(spec, text):
 
 def variant_expression(payload, submitted):
     """Validate the final-answer format before an independent attempt is spent."""
+    return read_variant(payload, submitted).expression
+
+
+def read_variant(payload, submitted):
+    """One parser for a read-only preview and an explicit submission."""
     from .short_steps import clean, _aliases
     from .result_phrases import read_exercise
     from .written_math import incomplete_list
@@ -255,7 +258,7 @@ def variant_expression(payload, submitted):
         if text not in {'不能', '不可逆', '不能求逆', '不能求逆矩阵', '不可逆矩阵',
                         '能', '可以', '可逆', '能求逆'}:
             raise FormatIssue('请填“能”或“不能”。')
-        return text
+        return Reading(text, text, '能否求逆')
     goal = normalize(ex['goal'])
     raw, _ = clean(submitted)
     variant = payload.get('answer')
@@ -266,12 +269,15 @@ def variant_expression(payload, submitted):
     if isinstance(variant, dict):
         # Keep all coefficients and restrictions for the actual generated
         # instance. A single representative cannot replace the submission.
-        if parse_family(spec, raw):
-            return submitted
+        if family := parse_family(spec, raw):
+            value = family.offset if spec['mode'] == 'solution' else family.directions
+            size_check(ex, spec, value)
+            name = '按通解读取' if family.claims_general else '参数表示'
+            return Reading(submitted, family.display(spec), name)
     if spec and spec.get('task') == 'characteristic_coefficients':
         from .characteristic import read, hint as polynomial_hint
         if poly := read(spec, raw.removeprefix('=').strip()):
-            return poly.expression.split('=', 1)[1]
+            return Reading(poly.expression.split('=', 1)[1], poly.expression, '降幂系数')
         if hint := polynomial_hint(spec, raw):
             raise FormatIssue(hint)
     if spec and spec['mode'] == 'spectrum':
@@ -334,5 +340,7 @@ def variant_expression(payload, submitted):
             raise FormatIssue(count_note(n, len(value)))
     if (ex['kind'] == 'product' and len(ex['matrices']['A']) == 1
             and len(ex['matrices']['B'][0]) == 1 and getattr(value, 'is_number', False)):
-        return '[[' + entries[0] + ']]'
-    return entries[0]
+        expression = '[[' + entries[0] + ']]'
+        return Reading(expression, goal + '=' + expression, layout((1, 1)))
+    size_check(ex, spec, value)
+    return Reading(entries[0], goal + '=' + entries[0], layout(getattr(value, 'shape', ())))

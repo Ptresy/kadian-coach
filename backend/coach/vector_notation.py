@@ -188,6 +188,8 @@ def notation_hint(spec, text):
         return hint
     plain = _plain(text)
     if spec['mode'] in ('basis', 'diagonalizer') and re.match(_VECTOR + r'\s*=', plain):
+        if spec['mode'] == 'basis' and plain.count('=') == 1 and vectors(spec, '{' + plain + '}'):
+            return '只读到一个编号向量。如果这是全部，请用花括号标明向量组，例如 {v1=(…)}。还有其他向量时，请接着编号。'
         return '每个向量单独写成 v1=(…)、v2=(…)。从 1 开始连续编号，不重复、不混用字母，各向量的分量个数相同。'
     if spec['mode'] == 'spectrum':
         from .spectrum_notation import read

@@ -700,20 +700,29 @@ def create_app(data_dir=None, testing=False):
     def variants(user=Depends(current_user), db=Depends(db_session)):
         return public_variants(variant_rows(db, user.id))
 
-    @app.post('/api/variants/{variant_id}/answer')
-    def answer(variant_id: str, body: AnswerBody, user=Depends(current_user), db=Depends(db_session)):
-        row = db.scalar(select(Variant).where(Variant.id == variant_id, Variant.owner_id == user.id).with_for_update())
+    def variant_input(variant_id, body, user, db, *, submitting):
+        from .math_input import FormatIssue, read_variant
+        query = select(Variant).where(Variant.id == variant_id, Variant.owner_id == user.id)
+        row = db.scalar(query.with_for_update() if submitting else query)
         if not row: raise HTTPException(404, '练习不存在。')
         if row.completed: raise HTTPException(409, '这道练习已经完成，不会重复计入记录。')
         if not can_answer_variant(row): raise HTTPException(409, '本题尝试已达到上限，请回到知识卡复习。')
-        from .math_input import FormatIssue, variant_expression
         try:
-            expression = variant_expression(row.payload, body.answer)
+            return row, read_variant(row.payload, body.answer)
         except FormatIssue as issue:
             raise HTTPException(422, f'本次不计作答。{issue}') from None
         except (ValueError, TypeError, ArithmeticError, AttributeError):
             raise HTTPException(422, '没有读懂答案格式，本次不计作答。请检查题目要求、括号和分母，只填最终结果。') from None
-        correct = check_answer(row.payload['answer'], expression)
+
+    @app.post('/api/variants/{variant_id}/preview')
+    def preview_answer(variant_id: str, body: AnswerBody, user=Depends(current_user), db=Depends(db_session)):
+        _, reading = variant_input(variant_id, body, user, db, submitting=False)
+        return JSONResponse(reading.preview(), headers={'Cache-Control': 'no-store'})
+
+    @app.post('/api/variants/{variant_id}/answer')
+    def answer(variant_id: str, body: AnswerBody, user=Depends(current_user), db=Depends(db_session)):
+        row, reading = variant_input(variant_id, body, user, db, submitting=True)
+        correct = check_answer(row.payload['answer'], reading.expression)
         attempts = row.attempts + 1
         first_correct = correct if row.first_correct is None else row.first_correct
         due_at = now()+timedelta(days=3) if correct and not row.is_retest else row.due_at

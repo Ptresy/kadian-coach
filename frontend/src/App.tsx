@@ -90,6 +90,7 @@ import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
 import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic } from "./writing";
+import VariantPreview from "./VariantPreview";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
@@ -1945,6 +1946,11 @@ export default function App() {
                               notation={notationKeys(variantExercise, answer)} disabled={!!busy}/>
                           )}
                           {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
+                          {!activeVariant.completed && !answerResult && (
+                            <VariantPreview key={activeVariant.id + '/' + answer}
+                              variantId={activeVariant.id} answer={answer} busy={!!busy}
+                              edit={() => variantBox.current?.focus()}/>
+                          )}
                           {answerResult?.format && <div className="answer-result" id="variant-response" role="alert">
                             <CircleDashed size={20} />
                             <div><strong>请检查写法，答案已保留</strong><p>{answerResult.message}</p></div>

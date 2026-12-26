@@ -369,3 +369,29 @@
 .answer-sheet[data-reviewed="in_progress"] .writing-more,
 .answer-sheet[data-reviewed="uncertain"] .writing-more,
 .answer-sheet[data-reviewed="needs_revision"] .writing-more {justify-content:flex-start;}
+
+
+.variant-preview {max-width:460px; margin-top:12px; scroll-margin-block:86px 120px;}
+.variant-preview button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  gap:6px; font-size:15px; font-weight:600; touch-action:manipulation; color:#005c54;
+}
+.variant-preview button:focus-visible {outline:2px solid #007365;outline-offset:2px;}
+.variant-preview .variant-look {
+  background:white; border:1px solid #a2c6bf; border-radius:10px; width:100%;
+}
+.variant-preview .variant-look span {font-weight:400; font-size:13px; color:#48656b;}
+.variant-preview .variant-look:active {background:#def3ed;}
+.variant-preview .variant-look:disabled {color:#577178; background:#f1f6f5; border-color:#c8dcd9; opacity:1;}
+.practice-paper form .variant-preview + .button[type=submit] {margin-top:10px;}
+.variant-reading {
+  padding:12px 12px 3px; border:1px solid #c3dbdf; border-radius:10px;
+  background:#f4f9fb; color:#183f4e; overflow-wrap:anywhere;
+}
+.variant-reading .math-block {margin:5px 0; padding:5px 0; max-width:100%; overflow-x:auto; font-size:17px;}
+.variant-reading strong {font-size:15px; color:inherit;}
+.variant-reading code {display:block; padding-block:6px; font-size:16px; line-height:1.5;}
+.practice-paper .variant-reading p {font-size:14px; margin:0; color:#405d67; line-height:1.55;}
+.variant-reading.warn {color:#853e00; border-color:#ead1a7; background:#fff7e9; margin-top:8px;}
+.variant-reading.warn p {color:inherit;}
+.variant-reading button {padding:0 8px; margin-left:-8px; border:0; font-size:14px; background:transparent;}
