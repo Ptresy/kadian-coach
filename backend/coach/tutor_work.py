@@ -27,6 +27,7 @@ class Work:
     details: tuple[tuple[str, str], ...] = ()
     coefficients: tuple[str, ...] = ()
     reverse: bool = False
+    targets: tuple[str, ...] = ()
 
     def note(self):
         two = self.operation in ('product', 'combination')

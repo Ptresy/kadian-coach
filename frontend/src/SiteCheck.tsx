@@ -9,6 +9,7 @@ type Frame = Detail & { rows: string[][]; changed: number[] };
 type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
+  eigen?: { matrix: string; values: string[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
 type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
@@ -39,9 +40,23 @@ function RowBoard({ rows, changed, split, label }: {
   );
 }
 
-function Walk({ result }: { result: MathWork }) {
+function Walk({ result, calculate }: { result: MathWork; calculate: Props['calculate'] }) {
   const [index, setIndex] = useState(0);
   const panel = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const choices = picker.current;
+    if (!choices) return;
+    // The matrix preview can fill a short phone screen. Reveal the new
+    // choices inside the chat scroller without taking focus or scrolling the page.
+    const frame = requestAnimationFrame(() => {
+      const scroll = choices.closest<HTMLElement>('.chat-body');
+      if (!scroll || scroll.scrollTop > 0) return;
+      const gap = choices.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom;
+      if (gap > 0) scroll.scrollTop += gap + 16;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [result]);
   const frames = result.frames;
   const inputs = result.source.split(',\\quad ');
   const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
@@ -70,6 +85,15 @@ function Walk({ result }: { result: MathWork }) {
         </div>
         <MathBlock value={result.answer} />
         <p>{result.reason}</p>
+        {result.eigen && <div ref={picker} className="eigen-pick" role="group" aria-label="按特征值求特征向量">
+          <span>选一个特征值，求对应的特征向量</span>
+          {result.eigen.values.map(value => (
+            <button type="button" key={value} aria-label={'求 λ=' + value + ' 的特征向量'}
+              onClick={() => calculate('λ=' + value + ' 对应的特征向量', result.eigen?.matrix)}>
+              λ = {value.replace('-', '−')} <ChevronRight size={15} />
+            </button>
+          ))}
+        </div>}
       </section>
       {item && (
         <section ref={panel} tabIndex={-1} className="site-walk" aria-label="验算过程">
@@ -105,7 +129,7 @@ const samples = [
 type Props = {
   body: CheckBody;
   sample: (s: string) => void;
-  calculate: (operation?: string) => void;
+  calculate: (operation?: string, source?: string) => void;
   canReselect: boolean;
 };
 
@@ -182,7 +206,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
       ) : result.kind === 'matrix' || result.kind === 'pair' ? (
         <MatrixMenu matrix={result} choose={calculate} />
       ) : result.kind === 'math' ? (
-        <Walk result={result} />
+        <Walk result={result} calculate={calculate} />
       ) : result.kind === 'draft' ? (
         <section className={'chat-check ' + result.check.state}>
           <span>草稿核对{result.check.line ? ' · 第 ' + result.check.line + ' 步' : ''}</span>

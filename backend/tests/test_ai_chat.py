@@ -374,3 +374,23 @@ def test_conflicting_polynomial_explanation_is_replaced_without_second_call_or_s
     monkeypatch.setitem(globals(),'ANSWER',good)
     other=api.post(PATH,json=user).json()
     assert len(calls)==2 and other['answer']==good and 'origin' not in other
+
+
+def test_eigenvalue_followup_uses_student_matrix_and_only_one_direction(chat):
+    api, calls, _ = chat
+    source = 'B=[7 0;5 4]'
+    query = '再求 λ=7 对应的特征向量，给出详细步骤'
+    menu = api.post(PATH+'/check', json={'question': source+'，求特征值'}).json()
+    assert set(menu['eigen']['values']) == {'4','7'} and menu['eigen']['matrix'] == source
+    value = api.post(PATH+'/check', json={'question': query, 'previous': [source]}).json()
+    assert not calls and value['frames'][0]['rows'] == [['0','0'],['5','-3']]
+    history = [{'question':source, 'answer':'B=[0 1;2 1]，请计算 λ=4。'}]
+    response = api.post(PATH, json={**ASK, 'question':query, 'history':history}).json()
+    assert len(calls) == 1
+    messages = json.loads(calls[0].content)['messages']
+    facts = json.loads(messages[-1]['content'])['数值验算']
+    assert '指定某个 λ' in messages[0]['content']
+    assert facts['结果'] == value['answer'] and r'(\frac{3}{5},1)' in facts['结果']
+    assert facts['步骤'][0].startswith(r'\lambda=7') and r'\lambda=4' not in facts['结果']
+    assert response['check']['state'] == 'ok' and facts['结果'] in response['check']['detail']
+    assert api.get('/api/sessions').json() == []

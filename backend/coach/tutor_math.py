@@ -11,7 +11,7 @@ import sympy as sp
 from .tutor_inputs import Task, read_task
 from .tutor_characteristic import characteristic
 from .tutor_operations import matrix_operation
-from .tutor_spaces import eigenspaces, kernel
+from .tutor_spaces import at_eigenvalue, eigenspaces, kernel
 from .tutor_work import Work, reduce_rows, tex
 
 
@@ -111,6 +111,8 @@ def evaluate(task: Task, record=None):
         )
     if a.rows != a.cols:
         return None
+    if op == 'eigenspace':
+        return at_eigenvalue(task, record)
     if op in ('characteristic', 'characteristic_equation'):
         return characteristic(task, source)
     if op == 'trace':
@@ -159,6 +161,7 @@ def evaluate(task: Task, record=None):
             r'\lambda:\ ' + r',\ '.join(tex(x) for x in roots),
             tag + '按代数重数列出。特征值之和等于迹，乘积等于行列式。',
             (r'\det(\lambda I-' + task.label + ')=' + polynomial,),
+            targets=tuple(dict.fromkeys(str(x) for x in roots if x.is_Rational and abs(x.p) <= 10000 and x.q <= 10000)),
         )
     return None
 

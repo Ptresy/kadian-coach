@@ -1201,6 +1201,19 @@ dialog.tutor-window[data-compact='true'] {
 .site-check .site-answer {margin:8px 0 14px; padding:12px 14px; border-radius:12px; background:#ecf8f4;}
 .site-answer h3 {color:#006453; font-size:16px;}
 .site-answer p,.site-walk p {font-size:14px; line-height:1.65;}
+.site-answer .eigen-pick {
+  display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; border-top:1px solid #bfded3;
+  padding-top:11px; font-size:14px; line-height:1.55;
+}
+.eigen-pick span {flex-basis:100%;}
+.tutor-window .eigen-pick button {
+  display:flex; flex:1 1 auto; gap:5px; align-items:center; justify-content:center;
+  min-height:48px; padding:8px 10px; border-radius:10px; background:white;
+  border:1px solid #9bcabc; color:#005c4d; font-size:15px; font-weight:650;
+  max-width:100%; overflow-wrap:anywhere;
+}
+.tutor-window .eigen-pick button:focus-visible {outline:2px solid #006453; outline-offset:2px;}
+.tutor-window .eigen-pick button:hover {background:#f4fcf9;}
 .site-check .site-walk-nav {display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:9px;}
 .site-walk-nav span {font-size:14px; font-weight:650; color:#25464c; font-variant-numeric:tabular-nums;}
 .tutor-window .site-walk-nav button {

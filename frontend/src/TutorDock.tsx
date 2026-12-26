@@ -752,9 +752,10 @@ export function TutorDock({
                     key={'question' in inspection ? inspection.question : 'steps'}
                     body={inspection}
                     canReselect={matrixInput !== undefined}
-                    calculate={operation => {
+                    calculate={(operation, source) => {
                       if (mode !== 'free' || !('question' in inspection) || sending) return;
-                      const original = matrixInput ?? inspection.question;
+                      const original = matrixInput && matrixInput.length + (operation?.length ?? 0) + 2 <= 800
+                        ? matrixInput : source ?? matrixInput ?? inspection.question;
                       const draft = operation ? original + '，求' + operation : original;
                       if (!draft || draft.length > 800) return;
                       setMatrixInput(operation ? original : undefined);

@@ -108,6 +108,7 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
                 'inverse': '在右侧拼接单位矩阵。接下来整行变换，两边一起算。',
                 'system': '竖线左边是各未知数的系数，右边是常数项。',
                 'nullspace': '右端全为零，只需化简系数矩阵。先找主元列，再确定自由变量。',
+                'eigenspace': f'把 λ={task.eigenvalue} 代入 {task.label}−λI，主对角线分别减去该值。下面化简这个齐次方程组的系数矩阵。',
             }.get(task.operation, '从原矩阵开始，每次只做一次初等行变换。')
         frames.append(
             {
@@ -125,7 +126,12 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
         details = list(_details(task, result))
     except (ArithmeticError, TypeError, ValueError, sp.matrices.exceptions.MatrixError):
         return unavailable
+    extra = {}
+    if result.targets:
+        rows = [' '.join(str(x) for x in row) for row in task.a.tolist()]
+        extra['eigen'] = {'matrix': task.label + '=[' + ';'.join(rows) + ']', 'values': list(result.targets)}
     return {
+        **extra,
         'kind': 'math',
         'title': result.title,
         'answer': result.answer,

@@ -21,6 +21,7 @@ class Task:
     named_pair: bool = False
     indeterminate: str = 'λ'
     reverse: bool = False
+    eigenvalue: sp.Rational | None = None
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -170,8 +171,47 @@ def _pair_task(rest, left, right):
     )
 
 
+_FIXED_VALUE = re.compile(
+    r'(?:(?:特征[值根]\s*)?λ(?:_?[1-4]|_\{[1-4]\}|[₁-₄])?\s*(?:=|为|取)|特征[值根]\s*(?:为|是|取|=)?)'
+    r'\s*([+-]?' + _NUM + ')'
+)
+_FIXED_GOAL = (
+    r'(?:(?:全部|所有|任意|一个|一组)?(?:非零)?特征向量|特征空间(?:一组基|基|维数)?|几何重数)'
+)
+
+
+def _eigen_text(value):
+    text = re.sub(r'\\?lambda', 'λ', value, flags=re.I)
+    text = re.sub(r'([+-])[ \t]+(?=[0-9.])', r'\1', text)
+    return re.sub(r'(?<=\d)[ \t]*/[ \t]*(?=\d)', '/', text)
+
+
+def _target(value, variable):
+    """Read exactly one numeric eigenvalue and one goal, without guessing an omitted condition."""
+    text = _eigen_text(value)
+    match = _FIXED_VALUE.search(text)
+    if not match:
+        return None
+    marker = _OMIT.sub('', text[:match.start()] + '#' + text[match.end():]).replace('矩阵', '')
+    marker = marker.removeprefix('只')
+    # A literal matrix must belong to this question. A named matrix may be
+    # supplied in a separate assignment or in the preceding student turn.
+    if (variable == '@' and marker.count('@') != 1) or marker.count(variable) > 1:
+        return None
+    prefix = re.escape(variable)
+    front = r'(?:当|在|属于|对应于?)?#(?:时|下)?(?:所?对应于?)?'
+    direct = prefix + '?' + front + _FIXED_GOAL
+    reversed_question = front + prefix + _FIXED_GOAL
+    trailing = prefix + '?' + _FIXED_GOAL + r'(?:对应于?|属于)#'
+    if not re.fullmatch('|'.join((direct, reversed_question, trailing)), marker):
+        return None
+    return _scalar(match[1])
+
+
 def _single(value, variable, a, *, carried=False):
     label = 'A' if variable == '@' else variable
+    if (root := _target(value, variable)) is not None:
+        return Task('eigenspace', a, label=label, carried=carried, eigenvalue=root)
     if op := _op(value, variable):
         return Task(op, a, label=label, carried=carried)
     # Preserve both the variable and the order of subtraction in an explicit
@@ -300,7 +340,7 @@ def _plain(question):
     if re.search(r'[0-9.]\s*\\frac', value):
         return ''
     value = re.sub(r'\\frac([0-9])([0-9])(?![0-9.])', r'\\frac{\1}{\2}', value)
-    if '[' in value or re.search(r'\\begin\{[pb]?matrix}', value):
+    if '[' in value or re.search(r'\\begin\{[pb]?matrix}', value) or re.search(r'λ|\\lambda|特征[值根]', value):
         value = re.sub(r'\\frac\{(-?\d+)\}\{(\d+)\}', r'\1/\2', value)
     value = clean(value.replace('⁻¹', '^-1'))[0].strip()
     value = re.sub(r'^请(?:给出|写出)', '求', value)
@@ -323,9 +363,10 @@ def read_task(question, previous=()):
             return None
         if '[' in text or re.search(r'\([^()=]*[;；][^()=]*\)', text):
             return _matrices(text)
-        if '=' in text and not (previous and ('det' in text or '|' in text or r'\lvert' in text)):
+        target = bool(_FIXED_VALUE.search(_eigen_text(text)))
+        if '=' in text and not (previous and (target or 'det' in text or '|' in text or r'\lvert' in text)):
             return _equations(text)
-        if previous and re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]', text):
+        if previous and (target or re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]', text)):
             # Resolve only a contiguous chain of requests about the same original
             # matrix. No assistant text, guesses across a topic change or label swaps.
             prior = read_task(previous[-1], previous[-4:-1])
@@ -338,9 +379,13 @@ def read_task(question, previous=()):
                     return None
                 pair = _pair_task(prior.label[0] + '=@,' + prior.label[1] + '=~,' + expr, prior.a, prior.b)
                 return replace(pair, carried=True) if pair else None
-            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat')):
+            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace')):
                 marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
+                if prior.operation == 'eigenspace' and _FIXED_VALUE.fullmatch(
+                    _eigen_text(re.sub(r'呢?[?？。]?$', '', marker.strip()).strip())
+                ):
+                    marker += '对应的特征向量'
                 return _single(marker, prior.label, prior.a, carried=True)
     except (ValueError, ArithmeticError, TypeError, IndexError, AttributeError):
         return None

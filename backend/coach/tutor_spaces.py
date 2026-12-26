@@ -85,6 +85,83 @@ def kernel(task, record=None):
     )
 
 
+def at_eigenvalue(task, record=None):
+    """Solve only the requested eigenspace, even when other roots are unknown."""
+    a, value = task.a, task.eigenvalue
+    n = a.rows
+    shifted = a - value * sp.eye(n)
+    r, free, columns, actions = _basis(shifted, record)
+    # The order of this rational root needs neither a full factorization nor
+    # approximations of any other eigenvalues.
+    t = sp.Symbol('t')
+    p, count = sp.Poly(a.charpoly(t).as_expr(), t, domain=sp.QQ), 0
+    factor = sp.Poly(t - value, t, domain=sp.QQ)
+    while p.eval(value) == 0:
+        count += 1
+        p = p.exquo(factor)
+    if bool(count) != bool(free) or len(free) > count or a * columns != value * columns:
+        raise ValueError
+    name = task.label
+    source = name + '=' + tex(a)
+    at = r'\lambda=' + tex(value)
+    equation = '(' + name + r'-\lambda I)x=0'
+    rank = r'\operatorname{rank}(' + name + r'-\lambda I)=' + str(n - len(free))
+    steps = (at + r',\quad ' + equation, tex(shifted), *actions, tex(r), rank)
+    if not free:
+        det = shifted.det()
+        if not det:
+            raise ValueError
+        check = r'\det(' + name + r'-\lambda I)=' + tex(det) + r'\ne 0'
+        return Work(
+            task.operation,
+            '指定值不是特征值',
+            source,
+            at + r',\quad x=0',
+            f'代入 {value} 后矩阵满秩，齐次方程只有零解。零向量不能作特征向量，请核对题目给的数。',
+            (*steps, check),
+            details=(('每一列都有主元，没有自由变量。', rank), ('再用非零行列式核对。', check)),
+        )
+    dim = len(free)
+    basis = [_vector(columns[:, i]) for i in range(dim)]
+    answer = _lines([at] + [rf'v_{{{i + 1}}}&=' + v for i, v in enumerate(basis)])
+    names = '、'.join(f'x{i + 1}' for i in free)
+    multiplicity = _lines(
+        [
+            r'p(t)&=\left(' + tex(t - value) + r'\right)^{' + str(count) + '}q(t)',
+            'q(t)&=' + tex(p.as_expr()),
+            'q(' + tex(value) + ')&=' + tex(p.eval(value)) + r'\ne 0',
+        ]
+    )
+    details = [
+        (f'自由变量为 {names}。阶数减去秩，得到特征空间维数。', rank + rf',\quad {n}-{n - dim}={dim}'),
+        ('依次把一个自由变量取 1，其余自由变量取 0，由主元行解出一组基。', answer),
+        (
+            f'从特征多项式 p(t) 中提出 {count} 个相同的一次因子。剩下的商在 {value} 处非零，所以代数重数是 {count}。',
+            multiplicity,
+        ),
+    ]
+    for i in range(dim):
+        vector = 'v_{' + str(i + 1) + '}'
+        details.append(
+            (
+                '代回原矩阵，检查向量非零并满足特征方程。',
+                name + vector + '=' + _vector(a * columns[:, i]) + r'=\lambda ' + vector,
+            )
+        )
+    reason = f'{value} 的代数重数为 {count}，几何重数为 {dim}。' + (
+        '这个方向的任意非零倍数都可以。' if dim == 1 else '基向量的任意非零线性组合都可以作特征向量。'
+    )
+    return Work(
+        task.operation,
+        '指定特征值的特征空间',
+        source,
+        answer,
+        reason,
+        (*steps, multiplicity),
+        details=tuple(details),
+    )
+
+
 def _eigenspace(a, root):
     shifted = a - root * sp.eye(a.rows)
     if root.is_Rational:
