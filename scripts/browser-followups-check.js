@@ -74,6 +74,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
     await btn('返回修改').tap();
     await page.reload();await open();
     check((await input.inputValue()).includes('对应哪个特征值'),'follow-up not restored');
+    check((await page.locator('.chat-check.issue').innerText()).includes('特征值不对应'),'lost issue on reload');
     await btn('本站验算').tap();
     await answer.getByText('核验通过 · 特征向量').waitFor();
     check(JSON.stringify(bodies.at(-1).previous)===JSON.stringify([matrix,vector]),'history after reload');

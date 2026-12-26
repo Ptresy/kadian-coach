@@ -115,7 +115,7 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
       mode: t.mode,
       draft: t.draft,
       turns: t.turns.map(({ question, answer, truncated, check, origin }) => {
-        const verified = t.mode === 'free' && check?.state === 'ok' && check.line === 0;
+        const verified = t.mode === 'free' && check?.line === 0 && (check.state === 'ok' || check.state === 'issue');
         const snapshot = (t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref) || verified
           ? archivedCheck(check) : {};
         return {

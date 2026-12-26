@@ -1,6 +1,6 @@
 """Shared data and elementary row operations for small exact tutoring tasks."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import sympy as sp
 
@@ -30,6 +30,7 @@ class Work:
     targets: tuple[str, ...] = ()
     issue: bool = False
     comparison: tuple[tuple[str, str], ...] = ()
+    eigen_check: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -54,6 +55,8 @@ class Work:
             '步骤': list(self.steps),
             '沿用上一问': self.carried,
         }
+        if self.eigen_check:
+            data['特征值核对'] = self.eigen_check
         if self.coefficients:
             data['多项式核对'] = {
                 '矩阵名': self.source.partition('=')[0],

@@ -187,3 +187,19 @@ test('本站重新验算的来源标注随记录保存，追问不会回传核�
     assert.equal(store().resume().turns[0].origin,undefined);
   }
 })
+
+
+test('自由提问逐行不相等的验算也能恢复，不混入作答步骤和未确定的核对', () => {
+  const check = {state:'issue', line:0, title:'特征值不对应', detail:'第 2 行不相等。'};
+  const turn = {question:'v=(0,1) 对吗？', answer:'代回原矩阵。', truncated:false, check, origin:'site'};
+  store().save({...one(), turns:[turn]});
+  const restored = store().resume().turns;
+  assert.deepEqual(restored,[turn]);
+  assert.deepEqual(makeRequest('free',undefined,restored,'如何修改？').history,
+    [{question:turn.question,answer:turn.answer}]);
+  for(const extra of [{line:1},{state:'pending'}]){
+    store().save({...one(),turns:[{...turn,check:{...check,...extra}}]});
+    assert.equal(store().resume().turns[0].check,undefined);
+    assert.equal(store().resume().turns[0].origin,undefined);
+  }
+});

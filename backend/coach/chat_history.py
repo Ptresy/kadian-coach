@@ -68,12 +68,11 @@ class Chat(StrictBody):
             if (steps and self.mode != 'steps') or sum(map(len, steps)) > 3000:
                 raise ValueError('请检查已确认的步骤。')
         for t in self.turns:
-            if t.origin and (self.mode != 'free' or t.truncated or not t.check or
-                             t.check.state != 'ok' or t.check.line != 0):
+            numeric = (self.mode == 'free' and t.check is not None and t.check.line == 0
+                       and t.check.state in ('ok', 'issue'))
+            if t.origin and (not numeric or t.truncated):
                 raise ValueError('本站演算需附本轮数值验算记录。')
-            if not t.check:
-                continue
-            if self.mode == 'free' and t.check.state == 'ok' and t.check.line == 0:
+            if not t.check or numeric:
                 continue
             if self.mode != 'steps' or not self.topic or not isinstance(self.topic.ref, Exercise):
                 raise ValueError('检查记录与所选对话不符。')

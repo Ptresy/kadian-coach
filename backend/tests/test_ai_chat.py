@@ -429,3 +429,27 @@ def test_replay_recomputes_instead_of_recycling_the_assistant_answer(chat):
     assert last['数值验算']['结果'] == site['answer']
     assert result['check'] == last['本轮核对'] and result['check']['state'] == 'ok'
     assert len(calls) == 1 and api.get('/api/sessions').json() == []
+
+
+@pytest.mark.parametrize('question, incorrect, evidence, state', [
+    ('我写的这个向量对应哪个特征值？', r'它对应4。即 \(\lambda=7\) 不是该矩阵的特征值。', 'w=(3,5)', 'ok'),
+    ('这个向量对应 λ=7 吗？', 'v对应的特征值为7。', 'Bv=(0,4)', 'issue'),
+])
+def test_recheck_eigen_claims_using_student_data_and_no_second_request(
+    chat, monkeypatch, question, incorrect, evidence, state
+):
+    api, calls, _ = chat
+    before = api.get('/api/progress').json()
+    monkeypatch.setitem(globals(), 'ANSWER', incorrect)
+    history = [
+        {'question':'B=[7 0;5 4]，求λ=7对应的特征向量', 'answer':'使用 B=[2 1;1 2]。'},
+        {'question':'v=[0;1] 对吗？', 'answer':'向量是 v=(3,5)。'},
+    ]
+    result = api.post(PATH, json={**ASK, 'question':question, 'history':history}).json()
+    assert result['origin'] == 'site' and not result['truncated'] and evidence in result['answer']
+    assert result['check']['state'] == state and incorrect not in result['answer']
+    assert len(calls) == 1 and result['remaining'] == 5
+    facts = json.loads(json.loads(calls[0].content)['messages'][-1]['content'])['数值验算']['特征值核对']
+    assert facts['指定值属于矩阵的特征值'] if '指定值' in facts else state == 'ok'
+    assert facts['学生的向量'] == ['0', '1'] and facts['此向量对应的特征值'] == '4'
+    assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []

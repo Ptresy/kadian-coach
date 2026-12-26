@@ -157,3 +157,17 @@ def test_recalculation_label_reaches_another_device_only_with_a_valid_site_check
     assert api.get(PATH,headers=other).json()['entries'][0]['chat']==item
     for change in [dict(check=None),dict(origin='score'),dict(truncated=True),dict(check={**check,'line':2})]:
         assert put(2,save=[chat(turns=[{**turn,**change}])]).status_code==422
+
+
+def test_free_vector_mismatch_can_sync_and_keep_its_source(account):
+    api, put, _, other = account
+    before = api.get('/api/progress').json()
+    assert put(0, 'enable').json()['enabled']
+    check = dict(state='issue', line=0, title='特征值不对应', detail='第 2 行不相等。')
+    turn = dict(question='v=(0,1) 对吗？', answer='核对第 2 行。', truncated=False, check=check)
+    item = chat(turns=[turn, {**turn, 'origin':'site'}])
+    assert put(1, save=[item]).status_code == 200
+    assert api.get(PATH, headers=other).json()['entries'][0]['chat'] == item
+    for invalid in [{**check, 'line':1}, {**check, 'state':'pending'}]:
+        assert put(2, save=[chat(turns=[{**turn, 'check':invalid}])]).status_code == 422
+    assert api.get('/api/progress').json() == before

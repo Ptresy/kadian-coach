@@ -170,7 +170,12 @@ def evaluate(task: Task, record=None):
 
 
 def calculation(question, previous=()):
-    return checked(read_task(question, previous))
+    task = read_task(question, previous)
+    work = checked(task)
+    if work and task.operation in ('spectrum', 'eigenspace', 'eigenvectors', 'candidate', 'diagonalize'):
+        from .tutor_eigen_review import eigen_facts
+        return replace(work, eigen_check=eigen_facts(task))
+    return work
 
 
 def checked(task, record=None):

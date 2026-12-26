@@ -1,4 +1,4 @@
-"""Check concrete equations asserted in a model's characteristic-polynomial reply.
+"""Check explicit characteristic-polynomial and eigenvalue claims in a model reply.
 
 Only operate on the site's independently computed facts from this request. No
 claims about unparsed prose, no second provider request, no grading side effects.
@@ -119,6 +119,9 @@ def _unambiguous(text, facts):
 
 def reviewed_steps(reference, text):
     """If a checkable contradiction is found, rebuild the explanation from site data."""
+    if reference and '特征值核对' in reference:
+        from .tutor_eigen_review import review_eigen
+        return review_eigen(reference, text)
     if not reference or not (facts := reference.get('多项式核对')):
         return None
     expected = [sp.Rational(k) for k in facts['降幂系数']]

@@ -31,7 +31,12 @@ async (page, base = 'http://127.0.0.1:8870/') => {
       };
       if (r.request().method() === 'GET') return r.fulfill({ json: options });
       calls.push(r.request().postDataJSON());
-      return r.fulfill({ json: { ...options, answer: '第' + calls.length + '条回复，先做行变换。' } });
+      const repair = calls.length === 2 ? {
+        origin: 'site',
+        check: {state:'issue', line:0, title:'特征值不对应', detail:'第 2 行不相等。'},
+        answer: '第2条回复。本站用非零向量核验，\\[Bv=4v\\]',
+      } : {};
+      return r.fulfill({ json: { ...options, answer: '第' + calls.length + '条回复，先做行变换。', ...repair } });
     });
     const b = (name) => p.getByRole('button', { name, exact: true });
     const tap = async (name) => b(name).tap();
@@ -107,7 +112,7 @@ async (page, base = 'http://127.0.0.1:8870/') => {
     );
     await b.shot('continued');
     report.stage = 'followup';
-    await b.send('用二阶方阵举个例子');
+    await b.send('B=[7 0;5 4]，λ=7，v=(0,1) 对吗？');
     await b.saved();
     check(
       calls.length === 2 && calls[1].history[0]?.question === '如何判断向量组的秩？',
@@ -120,6 +125,9 @@ async (page, base = 'http://127.0.0.1:8870/') => {
     await a.p.reload();
     await a.open();
     await a.p.locator('.chat-reply').filter({ hasText: '第2条回复' }).waitFor();
+    await a.p.locator('.chat-check.issue').filter({hasText:'第 2 行不相等'}).waitFor();
+    await a.p.locator('.chat-source').filter({hasText:'本站重新验算'}).waitFor();
+    await a.shot('repaired');
     report.stage = 'offline';
     await a.c.setOffline(true);
     await a.q.fill('手机离线时编辑的内容');
@@ -185,5 +193,7 @@ async (page, base = 'http://127.0.0.1:8870/') => {
     }
     await a.c.close();
   }
+  check(report.stage === 'ok' && report.deleted && !report.errors.length,
+    'Chat sync failed at ' + report.stage + ' ' + (report.error || 'cleanup or page error'));
   return report;
 };
