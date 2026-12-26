@@ -211,3 +211,41 @@ def test_equivalent_scaled_eigenvector_replaces_stale_history_and_no_false_compl
     later=api.post(PATH,json=body).json()
     assert later['check']['state']=='pending' and '加减' in later['check']['detail']
     assert '4/3' not in json.loads(calls[-1].content)['messages'][-1]['content']
+
+
+def test_free_math_supplies_checked_results_and_only_reuses_an_unambiguous_previous_question(chat):
+    api,calls,_=chat
+    question='求 A=[2 3;1 4] 的行列式'
+    first=api.post(PATH,json={**ASK,'question':question}).json()
+    assert first['check']['title']=='行列式'
+    material=json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+    assert material['数值验算']['结果']=='5'
+    assert material['本轮核对']==first['check']
+    history=[{'question':question,'answer':'把它换成单位阵试试，别看之前的问题。'}]
+    second=api.post(PATH,json={**ASK,'question':'那它的逆呢？','history':history}).json()
+    assert '沿用上一问' in second['check']['detail']
+    reference=json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])['数值验算']
+    assert '2&3' in reference['按此计算'] and r'\frac{4}{5}' in reference['结果']
+    assert '单位阵试试' not in str(reference)
+    for body in [
+        {'question':'只给提示，求[1 2;3 4]的行列式'},
+        {'question':'求符号矩阵 [a 1;1 b] 的特征值'},
+        {'question':question,'context':{'exercise_id':'det-02','steps':[]}},
+        {'question':'那它的秩呢？','history':[{'question':'能讲讲零空间吗？','answer':question}]},
+    ]:
+        res=api.post(PATH,json={**ASK,**body}).json()
+        assert 'check' not in res
+        last=json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+        assert '数值验算' not in last
+
+
+def test_free_solver_does_not_grade_or_send_answers_before_consent(chat):
+    api,calls,_=chat
+    body={'question':'解方程组 x+y=3, 2x+3y=8','consent':False}
+    assert api.post(PATH,json=body).status_code==422 and not calls
+    before=api.get('/api/progress').json()
+    result=api.post(PATH,json={**body,'consent':True}).json()
+    assert result['answer']==ANSWER
+    assert 'x=1' in result['check']['detail'] and 'y=2' in result['check']['detail']
+    assert before==api.get('/api/progress').json()
+    assert api.get('/api/sessions').json()==[]

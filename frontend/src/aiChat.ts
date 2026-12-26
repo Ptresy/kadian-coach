@@ -5,7 +5,11 @@ export type Mode = 'free' | 'problem' | 'steps';
 export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; title: string; detail: string };
 export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck };
 
-export function nextQuestions(check: DraftCheck) {
+export function nextQuestions(check: DraftCheck, free = false) {
+  if (free) return [
+    ['展开步骤', '把刚才的计算逐步展开，解释每一步的依据。'],
+    ['教我自检', '这道题算完后，怎样用另一种方法快速自检？'],
+  ];
   if (check.state === 'issue') return [
     ['带我验算', '沿着我的方法，带我验算第 ' + check.line + ' 步。先让我自己改，不要直接给最终结果。'],
     ['给个反例', '用另一组简单的数举个例子，说明为什么这里容易出错。'],

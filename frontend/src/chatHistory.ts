@@ -105,7 +105,8 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
         question,
         answer,
         truncated: !!truncated,
-        ...(t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref ? archivedCheck(check) : {}),
+        ...((t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref) ||
+          (t.mode === 'free' && check?.state === 'ok' && check.line === 0) ? archivedCheck(check) : {}),
       })),
       topic: snapshot(t.mode, t.topic, true),
     };

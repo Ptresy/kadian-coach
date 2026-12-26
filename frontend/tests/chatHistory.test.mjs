@@ -143,3 +143,16 @@ test('核对摘要随本次草稿归档，追问只发送当前步骤和旧问�
   store().save(before);
   assert.equal(store().resume().turns[0].check,undefined);
 });
+
+
+test('自由提问验算与讲解分别恢复，重新发送时不带旧的数学判断', async()=>{
+  const {nextQuestions,makeRequest,tokens}=await import('../src/aiChat.ts');
+  const check={state:'ok',line:0,title:'逆矩阵',detail:'\\[\\begin{pmatrix}2&3\\\\1&4\\end{pmatrix}\\]双向验算。'};
+  const turn={question:'求逆',answer:'消元',truncated:false,check};
+  store().save({...one(),turns:[turn]});
+  const row=store().resume();
+  assert.deepEqual(row.turns,[turn]);
+  assert.equal(tokens(row.turns[0].check.detail)[0].type,'block');
+  assert.deepEqual(makeRequest('free',undefined,row.turns,'再求秩').history,[{question:'求逆',answer:'消元'}]);
+  assert.equal(nextQuestions(check,true)[0][0],'展开步骤');
+});

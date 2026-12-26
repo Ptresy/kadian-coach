@@ -9,6 +9,7 @@ from . import cloud_review
 from .assessments import StrictBody, find
 from .curriculum import get_exercise
 from .tutor_feedback import draft_note
+from .tutor_math import calculation
 
 SYSTEM = (
     '你是卡点教练里的中文学习助教，擅长大学数学和线性代数。用简体中文直接回答学生的自由提问，'
@@ -22,6 +23,9 @@ SYSTEM = (
     '涉及求解先核对矩阵维数和适用条件。方程组代回原式，特征向量要非零，重根注意重数。'
     '证明题区分必要和充分条件，指出缺少依据的具体推论。有反例时给一个能代入核实的小例子。'
     '学生只要提示时不透露最终结果。追问完整解答时给出可检查的计算步骤和结论，避免重复上轮。'
+    '自由提问中的数值验算来自受限的精确计算。先确认所读数据和本轮问题一致，依照验算结果解释方法和关键操作。'
+    '若读法有歧义就请学生确认原式，不能偷偷改变数值。无解给出矛盾行，无穷多解写出自由参数。'
+    '核对摘要已单独展示，不要复述字段名或逐字照抄。'
     '初次求助先保留已正确的思路，点明最早需要核对的地方并给出可尝试的一步。'
     '学生明确要求详细推导或举例时，分步解释并给一种验算方法。题意不足就提出简短的澄清问题。'
     '不冒充系统核验或老师，不评分。禁止索要个人信息。'
@@ -66,6 +70,9 @@ def _material(db, user, body):
     data = {'提问': body.question}
     scope = body.context
     if scope is None:
+        if work := calculation(body.question, [turn.question for turn in body.history]):
+            data['数值验算'] = work.reference()
+            data['本轮核对'] = work.note()
         return data
     if isinstance(scope, Exercise):
         try:

@@ -66,10 +66,13 @@ class Chat(StrictBody):
             steps = self.topic.steps
             if (steps and self.mode != 'steps') or sum(map(len, steps)) > 3000:
                 raise ValueError('请检查已确认的步骤。')
-        if any(t.check for t in self.turns) and (
-            self.mode != 'steps' or not self.topic or not isinstance(self.topic.ref, Exercise)
-        ):
-            raise ValueError('仅练习步骤对话可以附带核对记录。')
+        for t in self.turns:
+            if not t.check:
+                continue
+            if self.mode == 'free' and t.check.state == 'ok' and t.check.line == 0:
+                continue
+            if self.mode != 'steps' or not self.topic or not isinstance(self.topic.ref, Exercise):
+                raise ValueError('检查记录与所选对话不符。')
         if len(self.model_dump_json()) > 110000:
             raise ValueError('对话过长。')
         return self

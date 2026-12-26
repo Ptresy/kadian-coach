@@ -136,3 +136,12 @@ def test_archived_check_round_trips_without_changing_an_answer_or_grade(account)
         assert put(2,save=[wrong]).status_code==422
     assert put(2,save=[chat(turns=[turn])]).status_code==422
     assert api.get(PATH).json()['entries'][0]['chat']==row
+
+
+def test_free_numeric_calculation_restores_separately_from_ai_prose(account):
+    api, put, _, other = account
+    assert put(0,'enable').json()['enabled']
+    item=chat(turns=[dict(question='求行列式',answer='先看两个乘积。',truncated=False,
+                          check=dict(state='ok',line=0,title='行列式',detail=r'\[5\]交叉相减。'))])
+    assert put(1,save=[item]).status_code==200
+    assert api.get(PATH,headers=other).json()['entries'][0]['chat']==item

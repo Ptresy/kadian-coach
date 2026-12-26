@@ -56,7 +56,7 @@ type Options = {
 };
 type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck };
 const tips = {
-  free: ['矩阵的秩，能用直观的例子讲吗？', '什么时候两个向量线性相关？', '给我出一道行列式易错题'],
+  free: ['矩阵的秩，能用直观的例子讲吗？', '求 [2 3;1 4] 的逆矩阵', '解方程组 x+y=3，2x+3y=8'],
   problem: ['这道题第一步怎么想？', '应该用哪个知识点？', '给一点提示，先别说答案'],
   steps: ['帮我检查哪一步最先出错', '沿着我的思路，下一步怎么写？', '为什么这一步可以这样变换？'],
 };
@@ -174,29 +174,25 @@ function QuestionText({ text, original = false }: { text: string; original?: boo
   );
 }
 
-function ResponseText({ text, check }: { text: string; check?: DraftCheck }) {
+function FormattedText({text}: {text: string}) {
+  return tokens(text).map((t, i) =>
+    t.type === 'text' ? t.value : t.type === 'bold' ? <strong key={i}>{t.value}</strong>
+      : <MathBlock key={i} inline={t.type === 'inline'} value={t.value} />
+  );
+}
+function ResponseText({ text, check, free }: { text: string; check?: DraftCheck; free: boolean }) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
       {check && <>
-        <section className={'chat-check ' + check.state} aria-label="提问时的草稿核对">
-          <span>草稿核对{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
+        <section className={'chat-check ' + check.state} aria-label={free ? '数值验算' : '提问时的草稿核对'}>
+          <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
           <strong>{check.title}</strong>
-          <p>{check.detail}</p>
+          {free ? <div className="chat-checked-math"><FormattedText text={check.detail}/></div> : <p>{check.detail}</p>}
         </section>
         <span className="chat-source"><Sparkles size={14}/>AI 讲解</span>
       </>}
-      <div>
-        {tokens(text).map((t, i) =>
-          t.type === 'text' ? (
-            t.value
-          ) : t.type === 'bold' ? (
-            <strong key={i}>{t.value}</strong>
-          ) : (
-            <MathBlock key={i} inline={t.type === 'inline'} value={t.value} />
-          ),
-        )}
-      </div>
+      <div><FormattedText text={text}/></div>
       <button
         type="button"
         onClick={async () => {
@@ -355,7 +351,7 @@ export function TutorDock({
     (payload.context.steps.length > 30 || payload.context.steps.reduce((n, s) => n + s.length, 0) > 3000);
   const needsConsent = thread.approved !== signature;
   const checkable = mode === 'steps' && topic && 'exercise_id' in topic.ref;
-  const latestCheck = checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps)
+  const latestCheck = mode === 'free' || (checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps))
     ? thread.turns.at(-1)?.check : undefined;
   const unavailable = reading || !options?.available || !options.remaining;
   const disabled = !!sending || unavailable || tooLong || !payload.question;
@@ -549,7 +545,7 @@ export function TutorDock({
     try {
       const result = await api<Reply>('/ai-chat', 'POST', payload);
       const turn = { question: payload.question, answer: result.answer, truncated: result.truncated,
-        ...(checkable && result.check ? {check: result.check} : {}) };
+        ...((mode === 'free' || checkable) && result.check ? {check: result.check} : {}) };
       const done = {
         ...pending,
         draft: '',
@@ -768,6 +764,7 @@ export function TutorDock({
                       </details>
                     )}
                     {checkable && <p>本次会先核对所选步骤。可核对时，附上计算摘要让 AI 解释。答疑不会提交作答或改变得分。</p>}
+                    {mode === 'free' && <p>读到明确的数值矩阵或方程组时，会附上验算结果供 AI 讲解。只要提示时可以直接说明。</p>}
                     <p>不附带原图、账号或其他题目。请先去掉姓名、学号等隐私信息。</p>
                     <p>
                       {sync.enabled
@@ -793,7 +790,7 @@ export function TutorDock({
                         </h3>
                         <p>
                           {mode === 'free'
-                            ? '可以聊概念、问解法，也可以让我举个例子。'
+                            ? '可以问概念，也可以直接发算式。小型数值矩阵和方程组支持验算。'
                             : mode === 'problem'
                               ? '我可以根据题干提示思路，暂时不看你的作答。'
                               : checkable ? '先核对你写的算式，再沿着你的思路讲。未写的部分不会判错。'
@@ -832,7 +829,7 @@ export function TutorDock({
                           <div className="chat-question">
                             <QuestionText text={t.question} />
                           </div>
-                          <ResponseText text={t.answer} check={t.check} />
+                          <ResponseText text={t.answer} check={t.check} free={mode === 'free'} />
                           {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
                         </div>
                       ))}
@@ -855,7 +852,7 @@ export function TutorDock({
                     )}
                     {revisiting && !sending && (
                       <div className="chat-next">
-                        {latestCheck && !thread.draft.trim() && nextQuestions(latestCheck).map(([label, draft]) =>
+                        {latestCheck && !thread.draft.trim() && nextQuestions(latestCheck, mode === 'free').map(([label, draft]) =>
                           <button key={label} type="button" className="ask-next" onClick={() => {
                             edit({draft, error:''});
                             input.current?.focus();

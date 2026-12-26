@@ -355,7 +355,12 @@ dialog.tutor-window.expanded {
 .tutor-window .chat-check.ok {border-color:#087d67;background:#eaf7f2;color:#075e51;}
 .tutor-window .chat-check > span {display:block;font-size:13px;}
 .tutor-window .chat-check > strong {display:block;color:inherit;font-size:16px;margin-block:2px;}
-.tutor-window .chat-check > p {font-size:14px;color:#253f47;margin:0;line-height:1.65;}
+.tutor-window .chat-check > p,
+.tutor-window .chat-checked-math {font-size:14px;color:#253f47;margin:0;line-height:1.65;}
+.tutor-window .chat-checked-math .math-block {
+  min-width:0;max-width:100%;overflow-x:auto;padding:6px 2px;margin-block:4px;
+  color:#0d473e;font-size:16px;
+}
 .tutor-window .chat-source {
   display:flex;align-items:center;gap:5px;font-weight:600;font-size:13px;color:#17685d;
   margin:12px 0 3px;
