@@ -355,6 +355,38 @@ def _plain(question, *, numeric_tuple=False):
     return value.strip()
 
 
+_AGAIN = re.compile(
+    r'把刚才的计算逐步展开,解释每一步的依据|这道题算完后,怎样用另一种方法快速自检|'
+    r'求详细(?:步骤|过程)|(?:请)?(?:展开步骤|写出详细步骤|给出详细过程|复核上面的计算|再算一遍|能再详细一点吗)'
+)
+
+
+def _recheck(text, previous):
+    """Only replay an exact computation. Never treat an AI answer as source data."""
+    if not previous:
+        return None
+    text = _eigen_text(text).rstrip('。?？!！').strip()
+    if _AGAIN.fullmatch(re.sub(r'\s+', '', text)):
+        prior = read_task(previous[-1], previous[-4:-1])
+        if prior and prior.operation not in ('given', 'pair'):
+            return replace(prior, carried=True)
+        return None
+    follow = re.fullmatch(r'(?:那)?(?:我写的)?(?:这个|该)向量\s*(?:对应于?|属于)\s*(.+)', text)
+    if not follow:
+        return None
+    target = follow[1].removesuffix('吗').strip()
+    root = None
+    if target not in ('哪个特征值', '什么特征值', '哪个特征根'):
+        fixed = _FIXED_VALUE.fullmatch(target)
+        if not fixed:
+            return None
+        root = _scalar(fixed[1])
+    prior = read_task(previous[-1], previous[-4:-1])
+    if prior and prior.operation == 'candidate':
+        return replace(prior, eigenvalue=root, carried=True)
+    return None
+
+
 def read_task(question, previous=()):
     """An unrecognized clause vetoes the whole calculation, never just the clause."""
     try:
@@ -364,6 +396,8 @@ def read_task(question, previous=()):
         text = _plain(question)
         if not text:
             return None
+        if repeated := _recheck(text, previous):
+            return repeated
         if '[' in text or re.search(r'\([^()=]*[;；][^()=]*\)', text):
             return _matrices(text)
         target = bool(_FIXED_VALUE.search(_eigen_text(text)))

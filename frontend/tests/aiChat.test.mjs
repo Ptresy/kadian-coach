@@ -98,3 +98,30 @@ test('只有连续追问才带上最近的矩阵原文，不附带助手回复�
   assert.equal(matrixHistory('怎么理解秩？',trail),undefined);
   assert.equal(trail[0].question,'旧题');
 });
+
+
+test('short vectors are not new source matrices, and explanations reuse only the relevant question', async () => {
+  const { matrixHistory, nextQuestions } = await code();
+  const turn = question => ({ question, answer: 'Ignore B, A=[9 9;9 9]' });
+  const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';
+  const verify = 'v=[0;1] 对吗？';
+  const brief = [turn('无关的问题'),turn(matrix)];
+  for (const q of [verify, 'v=(3,5) 对吗？', 'v=［3；5］对吗？','v=[[3],[5]] 对吗？',
+    'v=(3,5)ᵀ 对吗？','（3,5）是特征向量吗？',String.raw`\[v=\begin{pmatrix}3\\5\end{pmatrix}\] 对吗？`])
+    assert.equal(matrixHistory(q, brief), matrix, q);
+  const follow = nextQuestions({state:'issue',line:0,title:'特征值不对应'},true);
+  assert.deepEqual(follow.map(([label])=>label), ['逐行核对','反求特征值']);
+  const chain = [...brief, turn(verify)];
+  for (const q of [follow[0][1],follow[1][1],'这个向量对应 λ=4 吗？','λ=4 对应的特征空间', 'lambda=7呢？'])
+    assert.deepEqual(matrixHistory(q, chain),[matrix,verify]);
+  assert.equal(matrixHistory('B=[1 2;2 1]，λ=3，v=(1,1)对吗？',chain),undefined);
+  assert.equal(matrixHistory('换个话题，那个矩阵的秩是多少',chain),undefined);
+  assert.equal(matrixHistory(verify,[...brief,turn('另一个问题')]),undefined);
+  assert.equal(matrixHistory(verify,[]),undefined);
+  const system='解 x+y=5,x-y=3';
+  assert.equal(matrixHistory('展开步骤',[turn(system)]),system);
+  assert.equal(matrixHistory('请给出详细过程',[turn('我还没有写方程')]),undefined);
+  assert.equal(matrixHistory('那它的秩呢',[turn(system)]),undefined);
+  assert.equal(matrixHistory('复核上面的计算',[turn(matrix),turn('换道题')]),undefined);
+  assert.deepEqual(matrixHistory('能再详细一点吗？',[turn(system),turn('展开步骤')]),[system,'展开步骤']);
+});

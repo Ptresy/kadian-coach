@@ -414,3 +414,18 @@ def test_eigenvalue_followup_uses_student_matrix_and_only_one_direction(chat):
     assert facts['步骤'][0].startswith(r'\lambda=7') and r'\lambda=4' not in facts['结果']
     assert response['check']['state'] == 'ok' and facts['结果'] in response['check']['detail']
     assert api.get('/api/sessions').json() == []
+
+
+def test_replay_recomputes_instead_of_recycling_the_assistant_answer(chat):
+    api, calls, _ = chat
+    prior = ['B=[7 0;5 4]，求λ=7对应的特征向量', 'v=[0;1] 对吗？']
+    history = [{'question': q, 'answer': '错误的历史说法，B 是单位阵且对应 1。'} for q in prior]
+    question = '我写的这个向量对应哪个特征值？'
+    site = api.post(PATH + '/check', json={'question': question, 'previous': prior}).json()
+    assert site['carried'] and 'Bv=4v' in site['answer'] and '(0,1)' in site['source'] and not calls
+    result = api.post(PATH, json={**ASK, 'question': question, 'history': history}).json()
+    last = json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+    assert last['数值验算']['按此计算'] == site['source']
+    assert last['数值验算']['结果'] == site['answer']
+    assert result['check'] == last['本轮核对'] and result['check']['state'] == 'ok'
+    assert len(calls) == 1 and api.get('/api/sessions').json() == []

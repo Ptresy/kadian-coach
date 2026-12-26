@@ -33,6 +33,8 @@ class Work:
     def note(self):
         two = self.operation in ('product', 'combination')
         context = ('沿用上一问的矩阵 A 和 B。' if two else '沿用上一问的原矩阵。') if self.carried else ''
+        if self.carried and self.operation == 'system':
+            context = '沿用上一问的方程组。'
         if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
             context += r'\[' + self.source + r'\]'
         return {

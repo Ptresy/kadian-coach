@@ -6,6 +6,10 @@ export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; titl
 export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site' };
 
 export function nextQuestions(check: DraftCheck, free = false) {
+  if (free && (check.title === '特征值不对应' || check.title === '代入后不成立')) return [
+    ['逐行核对', '把刚才的计算逐步展开，解释每一步的依据。'],
+    ['反求特征值', '我写的这个向量对应哪个特征值？'],
+  ];
   if (free) return [
     ['展开步骤', '把刚才的计算逐步展开，解释每一步的依据。'],
     ['教我自检', '这道题算完后，怎样用另一种方法快速自检？'],
@@ -89,16 +93,43 @@ export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[],
 
 // Only pass prior user questions for a matrix follow-up. A fresh matrix
 // or an intervening topic ends the chain. Assistant text is never included.
+function matrixTurn(text: string) {
+  // A named column, including a pasted LaTeX column, is the student's
+  // candidate. Remove it only for finding a matrix, never from the payload.
+  const candidate = /(?:[vxξ]\s*[=＝]|向量)\s*(?:\[\s*\[[^\[\]]*\](?:\s*,\s*\[[^\[\]]*\])*\s*\]|\[[^\[\]]*\]|\([^()]*\)|\\begin\{[pb]?matrix\}[\s\S]*?\\end\{[pb]?matrix\})/g;
+  let vector = false;
+  const plain = text.replace(/\\\[(.*?)\\\]/gs, (_, m) => m)
+    .replaceAll('［', '[').replaceAll('］', ']').replaceAll('（', '(').replaceAll('）', ')');
+  const rest = plain.replace(candidate, (token, index) => {
+    if (index && /[a-zA-Z0-9_]/.test(plain[index - 1])) return token;
+    if (token.startsWith('向量') && plain.slice(0, index).endsWith('特征')) return token;
+    vector = true;
+    return '~';
+  });
+  const explicit = /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/.test(rest);
+  const compact = text.replace(/[\s。?？!！]/g, '').replaceAll('，', ',');
+  const repeat = /^(?:把刚才的计算逐步展开,解释每一步的依据|这道题算完后,怎样用另一种方法快速自检|(?:请)?(?:展开步骤|写出详细步骤|给出详细过程|复核上面的计算|再算一遍|能再详细一点吗))$/.test(compact);
+  const system = /[xyzw]/.test(rest) && (rest.match(/[=＝]/g) || []).length >= 2 && !vector;
+  const follow = repeat || /(?:这个|该)向量|那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]/.test(rest)
+    || /\([-+−/.,，\d\s]+\)\s*(?:ᵀ|\^T)?\s*(?:是|能).*特征向量/.test(rest)
+    || /(?:λ|\\?lambda)(?:_?\{?[1-4]\}?|[₁-₄])?\s*(?:[=＝]|为|取)|特征[值根]\s*(?:为|是|取|[=＝])?\s*[−+\-.\d]/i.test(rest)
+    || vector && /吗|呢|是否|是不是|对不对|判断|检查|核验|验算|验证/.test(rest);
+  const changed = /换(?:个话题|一?道题|题)|新题|另(?:一|外一)个问题/.test(text);
+  return { explicit, follow: follow && !changed, repeat, system };
+}
+
 export function matrixHistory(question: string, history: Turn[]) {
-  const explicit = /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/;
-  const follow = /那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]/;
-  if (explicit.test(question) || !follow.test(question)) return;
+  const current = matrixTurn(question);
+  if (current.explicit || !current.follow) return;
   const trail = [];
+  let repeat = current.repeat;
   for (const turn of history.slice(-4).reverse()) {
     const previous = turn.question;
+    const scope = matrixTurn(previous);
     trail.unshift(previous);
-    if (explicit.test(previous)) return trail.length === 1 ? previous : trail;
-    if (!follow.test(previous)) return;
+    if (scope.explicit || (repeat && scope.system)) return trail.length === 1 ? previous : trail;
+    if (!scope.follow) return;
+    repeat = scope.repeat;
   }
 }
 
