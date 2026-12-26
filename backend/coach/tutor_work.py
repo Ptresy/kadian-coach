@@ -29,6 +29,7 @@ class Work:
     reverse: bool = False
     targets: tuple[str, ...] = ()
     issue: bool = False
+    comparison: tuple[tuple[str, str], ...] = ()
 
     def note(self):
         two = self.operation in ('product', 'combination')

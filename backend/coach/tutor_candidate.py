@@ -209,4 +209,5 @@ def verify_vector(task):
         tuple(expr for _, expr in details),
         details=tuple(details),
         issue=first is not None,
+        comparison=tuple((str(left), str(right)) for left, right in zip(actual, scaled)),
     )

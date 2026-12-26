@@ -1269,3 +1269,46 @@ dialog.tutor-window[data-compact='true'] {
   .tutor-window button.chat-inspect {padding-inline:6px; font-size:13px;}
   .site-board td {min-width:27px; padding:4px 6px;}
 }
+
+
+.tutor-window .trial-entry {
+  display:flex; width:100%; min-height:46px; justify-content:center; gap:7px; margin-top:12px; padding:8px;
+  border:1px solid #9dcabd; border-radius:10px; background:#fff; color:#065f54; font-size:15px; font-weight:650;
+}
+.vector-rows {
+  width:100%; margin-top:13px; border-collapse:separate; border-spacing:0;
+  border:1px solid #c4ddd5; border-radius:10px; overflow:hidden; table-layout:fixed;
+  background:#fff; text-align:center; font-size:14px; line-height:1.4; font-variant-numeric:tabular-nums;
+}
+.vector-rows th, .vector-rows td {padding:7px 3px; text-align:center; overflow-wrap:anywhere;}
+.vector-rows th {font-weight:650; color:#405c65;}
+.vector-rows th:first-child {width:34px;}
+.vector-rows th:last-child {width:64px;}
+.vector-rows td:last-child {font-weight:650; color:#006453;}
+.vector-rows tbody :is(th,td) {border-top:1px solid #deebe8;}
+.vector-rows svg {vertical-align:-3px; margin-right:2px;}
+.vector-rows .different :is(th,td) {background:#fff1d8; color:#873e00; font-weight:700;}
+.vector-context {display:flex; gap:0 16px; flex-wrap:wrap; align-items:center; justify-content:center; margin-bottom:12px;}
+.vector-context .math-block {min-width:0; max-width:100%; width:auto; margin-block:4px;}
+.vector-context strong {font-weight:650; font-size:16px; color:#005a50;}
+.vector-form fieldset {padding:0; margin:0; min-width:0; border:0;}
+.vector-form legend {font-size:16px; font-weight:700; margin:0 0 4px; padding:0;}
+.vector-form p, .vector-form small {font-size:14px; color:#476169; line-height:1.55;}
+.vector-form small {display:block; margin-top:10px;}
+.vector-inputs {display:flex; gap:7px; margin:10px 0 6px;}
+.vector-inputs label {flex:1 1 0; display:grid; min-width:0; gap:4px; text-align:center; color:#46646a;}
+.vector-inputs label.selected {color:#005e50; font-weight:700;}
+.vector-inputs input {
+  font:inherit; font-size:17px; font-variant-numeric:tabular-nums; color:#163842; background:#fff;
+  width:100%; min-width:0; min-height:48px; border:1px solid #92b8b0; border-radius:10px; text-align:center;
+  padding:6px 3px; scroll-margin-block:40px 70px;
+}
+.vector-inputs label.selected input {background:#f2fcf8; border-color:#007669;}
+.vector-inputs input:focus {outline:2px solid #007669; outline-offset:2px;}
+.vector-form .vector-error {color:#904206; font-weight:600; margin-top:10px;}
+.vector-form .vector-inputs input[aria-invalid="true"] {background:#fff6e8; border-color:#984507; outline-color:#aa5109;}
+.vector-edit-keys {display:flex; gap:8px; margin-top:12px;}
+.tutor-window .vector-edit-keys button {
+  flex:1; min-height:44px; font-size:15px; color:#21454d; background:#f1f6f4; border:1px solid #c6dcd7; border-radius:10px;
+}
+.tutor-window :is(.trial-entry,.vector-edit-keys button):active {background:#d8efe6;}

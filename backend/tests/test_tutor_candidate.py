@@ -165,3 +165,39 @@ def test_random_rational_matrices_and_candidates_against_independent_rank_and_re
         assert check and (not check.issue) == (
             not v.is_zero_matrix and (a - root * sp.eye(n)) * v == sp.zeros(n, 1)
         )
+
+
+def test_walkthrough_prefills_only_user_supplied_data():
+    assert walkthrough(TARGET)['vector'] == {
+        'matrix': 'B=[7 0;5 4]',
+        'label': 'B',
+        'value': '7',
+        'symbol': 'v',
+        'entries': [],
+        'comparison': [],
+        'order': 2,
+    }
+    assert walkthrough('B=[7 0;5 4]，求特征向量')['vector']['value'] is None
+    assert 'vector' not in walkthrough('B=[7 0;5 4]，求特征值')
+    assert 'vector' not in walkthrough('B=[7 0;5 4]，求逆矩阵')
+
+
+@pytest.mark.parametrize(
+    'question, entries, comparisons, value, symbol',
+    [
+        ('λ=7，v=(1,1) 对吗？', ['1', '1'], [['7', '7'], ['9', '7']], '7', 'v'),
+        ('λ=7，v=(.6,1) 对吗？', ['3/5', '1'], [['21/5', '21/5'], ['7', '7']], '7', 'v'),
+        ('ξ=(0,1) 是B的特征向量吗？', ['0', '1'], [['0', '0'], ['4', '4']], None, 'ξ'),
+        ('x=(0,0) 是B的特征向量吗？', ['0', '0'], [], None, 'x'),
+        ('λ=4，v=(-3/5,-1) 对吗？', ['-3/5', '-1'], [['-21/5', '-12/5'], ['-7', '-4']], '4', 'v'),
+    ],
+)
+def test_vector_comparison_uses_two_products_without_returning_a_suggested_basis(
+    question, entries, comparisons, value, symbol
+):
+    question = 'B=[7 0;5 4]，' + question
+    view = walkthrough(question)['vector']
+    assert (view['entries'], view['comparison'], view['value'], view['symbol']) == (
+        entries, comparisons, value, symbol
+    )
+    assert 'comparison' not in calculation(question).reference()

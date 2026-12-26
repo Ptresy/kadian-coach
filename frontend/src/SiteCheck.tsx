@@ -3,6 +3,8 @@ import { Calculator, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle } from
 import { api } from './api';
 import type { DraftCheck } from './aiChat';
 import { MathBlock } from './components';
+import { VectorForm, VectorRows } from './VectorForm';
+import type { TrialVector } from './vectorTrial';
 
 type Detail = { caption: string; action: string };
 type Frame = Detail & { rows: string[][]; changed: number[] };
@@ -10,6 +12,7 @@ type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
   issue?: boolean;
+  vector?: TrialVector;
   eigen?: { matrix: string; values: string[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
@@ -41,7 +44,7 @@ function RowBoard({ rows, changed, split, label }: {
   );
 }
 
-function Walk({ result, calculate }: { result: MathWork; calculate: Props['calculate'] }) {
+function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
   const [index, setIndex] = useState(0);
   const panel = useRef<HTMLElement>(null);
   const picker = useRef<HTMLDivElement>(null);
@@ -101,6 +104,14 @@ function Walk({ result, calculate }: { result: MathWork; calculate: Props['calcu
         </div>
         <MathBlock value={result.answer} />
         <p>{result.reason}</p>
+        {result.vector && (
+          <>
+            <VectorRows vector={result.vector} />
+            <button type="button" className="trial-entry" onClick={start}>
+              {result.vector.entries.length ? '修改向量再验' : '代入我的向量'}<ChevronRight size={16}/>
+            </button>
+          </>
+        )}
         {result.eigen && <div ref={picker} className="eigen-pick" role="group" aria-label="按特征值求特征向量">
           <span>选一个特征值，求对应的特征向量</span>
           {result.eigen.values.map(value => (
@@ -152,6 +163,13 @@ type Props = {
   sample: (s: string) => void;
   calculate: (operation?: string, source?: string) => void;
   canReselect: boolean;
+  editor: {
+    open: boolean;
+    formId: string;
+    start: () => void;
+    verify: (question: string) => void;
+    restore?: () => void;
+  };
 };
 
 function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action: string) => void }) {
@@ -185,7 +203,7 @@ function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action
   );
 }
 
-export default function SiteCheck({ body, sample, calculate, canReselect }: Props) {
+export default function SiteCheck({ body, sample, calculate, canReselect, editor }: Props) {
   const [result, setResult] = useState<Result>();
   const [failure, setFailure] = useState('');
   const [trial, setTrial] = useState(0);
@@ -204,9 +222,14 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
   }, [body, trial, blank]);
   return (
     <section className="site-check" aria-label="本站验算">
-      <h3><Calculator size={18} />{free ? '本站验算' : '本站核对草稿'}</h3>
-      <p className="site-note">由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。</p>
-      {canReselect && <button type="button" className="matrix-return" onClick={() => calculate()}>
+      <h3><Calculator size={18} />{editor.open ? '核验我的向量' : free ? '本站验算' : '本站核对草稿'}</h3>
+      <p className="site-note">{editor.open ? '仅在本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
+      {!editor.open && editor.restore && (
+        <button className="matrix-return" type="button" onClick={editor.restore}>
+          <ChevronLeft size={15} />恢复原提问
+        </button>
+      )}
+      {canReselect && !editor.open && <button type="button" className="matrix-return" onClick={() => calculate()}>
         <ChevronLeft size={15} />{result?.kind === 'math' && isPair(result) ? '用这两个矩阵，换个运算' : '同一矩阵，换个运算'}
       </button>}
       {blank ? (
@@ -227,7 +250,10 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
       ) : result.kind === 'matrix' || result.kind === 'pair' ? (
         <MatrixMenu matrix={result} choose={calculate} />
       ) : result.kind === 'math' ? (
-        <Walk result={result} calculate={calculate} />
+        editor.open && result.vector ? (
+          <VectorForm matrix={result.source.split(',\\quad ')[0]} formId={editor.formId}
+            vector={result.vector} verify={editor.verify} />
+        ) : <Walk result={result} calculate={calculate} start={editor.start} />
       ) : result.kind === 'draft' ? (
         <section className={'chat-check ' + result.check.state}>
           <span>草稿核对{result.check.line ? ' · 第 ' + result.check.line + ' 步' : ''}</span>
@@ -245,7 +271,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
             : '这份草稿还不能按规则核对。请检查式子的符号和行列，或带上步骤向 AI 提问。'}</p>
         </div>
       )}
-      {!blank && (
+      {!blank && !editor.open && (
         <details className="site-original">
           <summary>核对本次原文</summary>
           {free ? <><p>{body.question}</p>{body.previous && (Array.isArray(body.previous)

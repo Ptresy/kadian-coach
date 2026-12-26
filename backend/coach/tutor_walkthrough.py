@@ -129,9 +129,24 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     extra = {}
     if result.issue:
         extra['issue'] = True
-    if result.targets:
+    if result.targets or task.operation in ('candidate', 'eigenvectors', 'eigenspace'):
         rows = [' '.join(str(x) for x in row) for row in task.a.tolist()]
-        extra['eigen'] = {'matrix': task.label + '=[' + ';'.join(rows) + ']', 'values': list(result.targets)}
+        source = task.label + '=[' + ';'.join(rows) + ']'
+        if result.targets:
+            extra['eigen'] = {'matrix': source, 'values': list(result.targets)}
+        if task.operation in ('candidate', 'eigenvectors', 'eigenspace'):
+            # Only the original data & the student's own vector are editable.
+            # Never seed a trial with a computed basis or an inferred value.
+            checking = task.operation == 'candidate'
+            extra['vector'] = {
+                'matrix': source,
+                'label': task.label,
+                'order': task.a.rows,
+                'value': str(task.eigenvalue) if task.eigenvalue is not None else None,
+                'symbol': task.names[0] if checking else 'v',
+                'entries': [str(x) for x in task.b] if checking else [],
+                'comparison': [list(pair) for pair in result.comparison],
+            }
     return {
         **extra,
         'kind': 'math',

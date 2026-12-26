@@ -1,0 +1,113 @@
+async (page,base='http://127.0.0.1:18717/')=>{
+  if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local QA only');
+  const state=await page.context().storageState();
+  if(page.url()!=='about:blank'||state.origins.length||state.cookies.length)throw Error('A new context is required');
+  const api=new URL('api/',base).href;
+  const response=path=>page.waitForResponse(r=>r.url().startsWith(api)&&r.url().endsWith(path)&&r.request().method()==='POST');
+  const guest=response('auth/guest');
+  const check=(test,message)=>{if(!test)throw Error(message)};
+  const btn=name=>page.getByRole('button',{name,exact:true});
+  const save=async(name)=>{
+    await page.waitForTimeout(190);
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+name);
+    await page.screenshot({path:'output/playwright/vector-entry-'+name+'.png',animations:'disabled'});
+  };
+  const errors=[];
+  let checks=0,submissions=0,cloud=0;
+  page.on('request',req=>{
+    if(req.method()!=='POST')return;
+    if(req.url()===api+'ai-chat/check')checks++;
+    if(req.url()===api+'ai-chat')cloud++;
+    if(req.url()===api+'sessions')submissions++;
+  });
+  page.on('pageerror',e=>errors.push(e.name));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:320,height:735});
+  await page.goto(base);
+  const {user}=await (await guest).json();
+  check(user?.guest,'QA guest required');
+  try{
+    await btn('打开 AI 答疑').tap();
+    const query=page.getByLabel('输入你的问题');
+    const original='B=[7 0;5 4]，求λ=7对应的特征向量';
+    const entry=i=>page.getByLabel('向量第 '+i+' 个分量',{exact:true});
+    const paste=async (item,raw)=>item.evaluate((el,text)=>{
+      const data=new DataTransfer();
+      data.setData('text/plain',text);
+      el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+    },raw);
+    await query.fill(original);
+    await btn('本站验算').tap();
+    await btn('代入我的向量').tap();
+    await page.locator('.vector-context .katex').waitFor();
+    check(await entry(1).inputValue()===''&&await entry(2).inputValue()==='','basis leaked');
+    check(!await btn('请 AI 讲解').count(),'send while editing');
+    await entry(1).fill('1/0');
+    await btn('代回核验').tap();
+    await page.getByRole('alert').filter({hasText:'分母不能为 0'}).waitFor();
+    await save('error');
+    await entry(1).fill('1');
+    await entry(1).press('Enter');
+    check(await entry(2).evaluate(el=>el===document.activeElement),'enter');
+    await entry(2).fill('1');
+    await btn('代回核验').tap();
+    const rows=page.locator('.vector-rows tbody tr');
+    await rows.last().waitFor();
+    check(await rows.count()===2,'row count');
+    check(await rows.first().textContent()==='177相等'&&await rows.last().textContent()==='297不等','comparison');
+    check(await rows.last().evaluate(el=>el.classList.contains('different')),'mismatch');
+    await rows.last().scrollIntoViewIfNeeded();
+    await save('comparison');
+    await btn('修改向量再验').tap();
+    check(await entry(2).inputValue()==='1','reuse');
+    await entry(1).fill('3');
+    await btn('± 正负号').tap();
+    await btn('/ 分数线').tap();
+    check(await entry(1).inputValue()==='-3/','symbols');
+    await btn('± 正负号').tap();
+    await page.keyboard.insertText('5');
+    await page.setViewportSize({width:320,height:401});
+    await save('short');
+    check(await entry(1).evaluate(el=>{
+      const area=el.closest('.chat-body').getBoundingClientRect(),box=el.getBoundingClientRect();
+      return box.top>=area.top&&box.bottom<=area.bottom&&el.value==='3/5';
+    }),'obscured field');
+    await btn('代回核验').tap();
+    await page.getByText('核验通过 · 特征向量',{exact:true}).waitFor();
+    check(await rows.first().textContent()==='121/521/5相等','fraction');
+    await page.setViewportSize({width:320,height:735});
+    await btn('恢复原提问').tap();
+    await btn('代入我的向量').waitFor();
+    await btn('返回修改').tap();
+    check(await query.inputValue()===original,'original lost');
+    await query.fill('A=[1 0 0 0;0 2 0 0;0 0 3 0;0 0 0 4]，求特征向量');
+    await btn('本站验算').tap();
+    await btn('代入我的向量').tap();
+    await paste(entry(1),'[1,2;3,4]');
+    await page.getByRole('alert').filter({hasText:'请粘贴单个数'}).waitFor();
+    await paste(entry(2),'(0, -7, 0, 0)ᵀ');
+    await page.getByText(/已读出 4 个分量/).waitFor();
+    await save('four');
+    await btn('代回核验').tap();
+    await page.getByText(/对应特征值为 2/).waitFor();
+    check(await rows.count()===4,'order of matrix');
+    await btn('修改向量再验').tap();
+    check(await entry(2).inputValue()==='-7'&&!await page.locator('.vector-context strong').count(),'inferred root is sticky');
+    await entry(2).fill('0');
+    await btn('取消填写').tap();
+    await btn('返回修改').tap();
+    check((await query.inputValue()).includes('v=(0,-7,0,0)'),'cancel did not restore');
+    check(!errors.length,JSON.stringify(errors));
+    check(checks===6&&cloud===0&&submissions===0,'unexpected requests');
+    return {checks,submissions,cloud};
+  } finally {
+    const clean=await page.evaluate(async({id,api})=>{
+      const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};
+      const owner=await (await fetch(api+'me',{headers})).json();
+      if(owner.id!==id||!owner.guest)return false;
+      const deleted=await fetch(api+'account',{method:'DELETE',headers,body:JSON.stringify({account_id:id})});
+      return deleted.ok;
+    },{api,id:user.id});
+    check(clean,'guest deletion');
+  }
+}

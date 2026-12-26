@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -318,6 +319,9 @@ export function TutorDock({
   const [linkProblem, setLinkProblem] = useState(true);
   const [panel, show] = useState<'consent' | 'preview' | 'clear' | 'history' | 'check'>();
   const [inspection, inspect] = useState<CheckBody>();
+  const vectorFormId = useId();
+  const [editingVector, editVector] = useState(false);
+  const [priorCheck, saveCheck] = useState<{ body: CheckBody; draft: string; matrix?: string; id: string }>();
   const [matrixInput, setMatrixInput] = useState<string>();
   const [sending, setSending] = useState<Mode>();
   const [unread, setUnread] = useState<Mode>();
@@ -463,6 +467,8 @@ export function TutorDock({
   }
   const close = () => {
     visible.current = false;
+    editVector(false);
+    saveCheck(undefined);
     setOpen(false);
     show(undefined);
   };
@@ -545,6 +551,8 @@ export function TutorDock({
   function verify() {
     if (sending || !canInspect) return;
     input.current?.blur();
+    editVector(false);
+    saveCheck(undefined);
     setMatrixInput(undefined);
     if (mode === 'free') {
       const previous = matrixHistory(payload.question, payload.history);
@@ -752,6 +760,27 @@ export function TutorDock({
                     key={'question' in inspection ? inspection.question : 'steps'}
                     body={inspection}
                     canReselect={matrixInput !== undefined}
+                    editor={{
+                      open: editingVector,
+                      formId: vectorFormId,
+                      start: () => editVector(true),
+                      verify: question => {
+                        if (sending || mode !== 'free' || !('question' in inspection) || question.length > 800) return;
+                        if (!priorCheck) saveCheck({
+                          body: inspection, draft: thread.draft, matrix: matrixInput, id: thread.id,
+                        });
+                        editVector(false);
+                        setMatrixInput(undefined);
+                        edit({ draft: question, error: '', approved: undefined });
+                        inspect({ question });
+                      },
+                      restore: priorCheck && priorCheck.id === thread.id ? () => {
+                        setMatrixInput(priorCheck.matrix);
+                        edit({ draft: priorCheck.draft, error: '', approved: undefined });
+                        inspect(priorCheck.body);
+                        saveCheck(undefined);
+                      } : undefined,
+                    }}
                     calculate={(operation, source) => {
                       if (mode !== 'free' || !('question' in inspection) || sending) return;
                       const original = matrixInput && matrixInput.length + (operation?.length ?? 0) + 2 <= 800
@@ -920,7 +949,12 @@ export function TutorDock({
                   </>
                 )}
               </div>
-              {panel ? (
+              {panel === 'check' && editingVector ? (
+                <div className="chat-bottom chat-confirm">
+                  <button type="button" onClick={() => editVector(false)}>取消填写</button>
+                  <button type="submit" className="chat-primary" form={vectorFormId}>代回核验</button>
+                </div>
+              ) : panel ? (
                 <div className="chat-bottom chat-confirm">
                   <button onClick={() => show(undefined)}>
                     {panel === 'consent' || panel === 'check' ? '返回修改' : panel === 'clear' ? '取消' : '返回对话'}
