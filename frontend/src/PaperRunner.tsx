@@ -15,6 +15,7 @@ import {
 import { usePaper } from './usePaper';
 import PaperInput from './PaperInput';
 import { pendingTransfers } from './paperResults';
+import PaperPreflight, { type CellIssue } from './PaperPreflight';
 import { PaperReview, ReportSummary } from './PaperReview';
 import type { ReviewCache } from './AiReview';
 import { TutorDock } from './TutorDock';
@@ -178,12 +179,14 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
     if (!graded && unfinished.current?.()) setDiscard(() => action);
     else action();
   }
-  function go(next: number, preview = false) {
+  function go(next: number, preview?: 'results' | CellIssue) {
     setPanel(undefined);
     const position = () => {
       if (!preview) return top();
       requestAnimationFrame(() => {
-        const target = scroll.current?.querySelector<HTMLElement>('.work-transfers');
+        const selector = preview === 'results' ? '.work-transfers'
+          : '[data-paper-cell="' + preview.part + '-' + preview.cell + '"]';
+        const target = scroll.current?.querySelector<HTMLElement>(selector);
         target?.focus({ preventScroll: true });
         target?.scrollIntoView({ block: 'center' });
       });
@@ -216,6 +219,14 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
           top();
         }),
     );
+  }
+  function reviewOrSubmit() {
+    // Keep single-tap submission for complete drills with simple, bounded
+    // integer entries. All other numeric input uses the shared parser first.
+    const simple = q.parts.every((part, i) => part.kind === 'choice' ||
+      sheet.answers[index]?.cells[i]?.every(v => /^[+-]?(?:0|[1-9]\d{0,7})$/.test(v.trim())));
+    if (drill && !missing.length && simple) submit();
+    else setPanel('submit');
   }
   const cloudError = paper.failure || issue;
   const name = drill ? '分层练习' : a.title;
@@ -407,7 +418,7 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
               type="button"
               className="button primary"
               disabled={busy || !!stale || conflict}
-              onClick={() => (drill && !missing.length ? submit() : setPanel('submit'))}
+              onClick={reviewOrSubmit}
             >
               {drill ? '提交并查看解析' : '交卷'}
             </button>
@@ -421,7 +432,8 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
       )}
       {panel === 'submit' && (
         <Modal title={drill ? '提交本题？' : '确认交卷？'} close={() => setPanel(undefined)}>
-          <div className="paper-confirm">
+          <PaperPreflight attempt={a} answers={sheet.answers} go={item => go(item.question, item)}
+            disabled={busy || conflict || !!stale} close={() => setPanel(undefined)} submit={submit}>
             <p>
               已填完 {answered} / {a.count} 题
               {sheet.flags.length > 0 ? '，标记了 ' + sheet.flags.length + ' 题' : ''}
@@ -429,11 +441,11 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
             </p>
             {missing.length > 0 && (
               <>
-                <p>还有 {missing.length} 题未填完整，未填的得分格不计分。</p>
+                <p>还有 {missing.length} 题未填完整，空格不计分。</p>
                 {transfers.length > 0 && (
                   <div className="pending-transfer">
                     <p>有 {transfers.length} 题的过程写了结果，还没填入得分格。</p>
-                    <button type="button" className="text-button" onClick={() => go(transfers[0], true)}>
+                    <button type="button" className="text-button" onClick={() => go(transfers[0], 'results')}>
                       {drill ? '查看待填结果' : '查看第 ' + a.numbers[transfers[0]] + ' 题待填结果'}
                     </button>
                   </div>
@@ -443,16 +455,7 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
                 </button>
               </>
             )}
-            <p>系统只核验结果格。证明题交卷后按评分点自评，AI 讲解要另外确认。</p>
-            <div className="picture-actions">
-              <button type="button" className="button secondary" onClick={() => setPanel(undefined)}>
-                继续检查
-              </button>
-              <button type="button" className="button primary" onClick={submit}>
-                {drill ? '确认提交' : '确认交卷'}
-              </button>
-            </div>
-          </div>
+          </PaperPreflight>
         </Modal>
       )}
       {panel === 'exit' && (

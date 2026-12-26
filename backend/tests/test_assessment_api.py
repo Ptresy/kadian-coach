@@ -205,3 +205,57 @@ def test_home_prioritizes_open_mock_and_filters_demonstrated_mistakes(client):
     assert submitted['earned'] == 3 and submitted['mistake_topics'] == ['determinant-properties']
     assert '自评内容' not in str(submitted)
     assert start(c, 'mock-b')['id'] == c.get('/api/exam').json()['mock']['id']
+
+
+def test_format_check_is_read_only_and_does_not_score_or_disclose_the_key(client):
+    draft = start(client)
+    url = ROOT + '/' + draft['id']
+    check = url + '/format'
+    cells = {'6': [['D=11']], '12': [['C13=8'], ['C₃₃=5'], ['D=19']], '13': [[], ['3', '=?', '', '1/0']]}
+    data = client.post(check, json={'cells': cells}).json()
+    assert set(data) == {'checked', 'issues'}
+    assert data['checked'] == 7
+    assert [(x['question'], x['part'], x['cell']) for x in data['issues']] == [(13, 1, 1), (13, 1, 3)]
+    for x in data['issues']:
+        assert set(x) == {'question', 'part', 'cell', 'message'} and len(x['message']) <= 80
+    # Two equally well-formed values must be indistinguishable, even for a wrong basis.
+    cells['6'] = [['D=100']]
+    cells['12'] = [['C13=0'], ['C33=0'], ['D=0']]
+    assert client.post(check, json={'cells': cells}).json() == data
+    assert client.post(check, json={'cells': {'14': [['9'], ['0', '0', '0'], ['0', '0', '0']]}}).json() == {
+        'checked': 7,
+        'issues': [],
+    }
+    stored = client.get(url).json()
+    assert not stored['answers'] and not stored['report'] and stored['version'] == draft['version']
+    assert stored['updated_at'] == draft['updated_at']
+    result = client.put(url, json={'version': 1, 'answers': {'6': {'cells': [['D=11']]}}, 'submit': True})
+    assert result.json()['report']['earned'] == 3
+    assert client.post(check, json={'cells': cells}).status_code == 409
+
+
+def test_format_check_validates_owner_and_shape_and_never_takes_work_or_submit(client):
+    url = ROOT + '/' + start(client)['id'] + '/format'
+    assert client.post(url, headers=guest(client), json={'cells': {}}).status_code == 404
+    for body in [
+        {'cells': {'18': []}},
+        {'cells': {'-1': []}},
+        {'cells': {'07': []}},
+        {'cells': {'13': [['1'], ['1', '2', '3', '4', '5']]}},
+        {'cells': {'6': [['1' * 81]]}},
+        {'cells': {'17': [['1']]}},
+        {'cells': {'0': [['E']]}},
+        {'cells': {}, 'work': 'secret'},
+        {'cells': {}, 'submit': True},
+    ]:
+        assert client.post(url, json=body).status_code == 422
+
+
+def test_preflight_and_grader_agree_for_all_mock_and_drill_keys(client):
+    for pack in PACKS:
+        a = start(client, pack)
+        cells = {k: v['cells'] for k, v in key_answers(pack).items()}
+        url = ROOT + '/' + a['id'] + '/format'
+        res = client.post(url, json={'cells': cells})
+        assert res.status_code == 200, (pack, res.text)
+        assert res.json()['issues'] == [], pack

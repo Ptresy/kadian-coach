@@ -25,7 +25,9 @@ def normalize(text: str) -> str:
     text = text.replace('（', '(').replace('）', ')').replace('，', ',').replace('²', '^2').replace('³', '^3')
     text = re.sub(r'(\\lambda|[rRxcvbpλ])([₁₂₃₄₅₆])(?![₀-₉])',
                   lambda m: m[1] + str(ord(m[2]) - ord('₀')), text).replace('←', '<-')
-    text = re.sub(r'\\(?:left|right|displaystyle|quad|qquad)', '', text)
+    # Spacing inside two separate numerals must not splice them into a new value.
+    text = re.sub(r'(?<=[\d.])(?:\\(?:left|right|displaystyle|quad|qquad))+(?=[\d.])', ' ', text)
+    text = re.sub(r'\\(?:left|right|displaystyle|quad|qquad)(?![a-zA-Z])', '', text)
     text = text.replace(r'\cdot', '*').replace(r'\times', '*').replace(r'\det', 'det')
     text = re.sub(r'\\operatorname\{(det|rank|tr)\}', r'\1', text)
     for _ in range(3):

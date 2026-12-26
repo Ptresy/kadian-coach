@@ -8,6 +8,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from .assessment_bank import PACKS
+from .assessment_input import format_report
 from .assessment_items import grade, public_question
 from .storage import AssessmentAttempt as Attempt
 from .storage import now
@@ -25,11 +26,18 @@ class Start(StrictBody):
     retry_of: str | None = Field(default=None, max_length=32)
 
 
+Groups = Annotated[
+    list[Annotated[list[Annotated[str, Field(max_length=80)]], Field(max_length=16)]], Field(max_length=8)
+]
+
+
 class Answer(StrictBody):
-    cells: list[Annotated[list[Annotated[str, Field(max_length=80)]], Field(max_length=16)]] = Field(
-        default_factory=list, max_length=8
-    )
+    cells: Groups = Field(default_factory=list)
     work: str = Field(default='', max_length=3000)
+
+
+class FormatCheck(StrictBody):
+    cells: dict[str, Groups] = Field(max_length=18)
 
 
 class Save(StrictBody):
@@ -199,7 +207,8 @@ def _validate(q, answer):
     if len(answer.cells) > len(q['parts']) or (answer.work and q['kind'] not in ('proof', 'work')):
         raise HTTPException(422, '作答与题型不一致。')
     for part, cells in zip(q['parts'], answer.cells):
-        if len(cells) > len(part['expected']):
+        rows, columns = part.get('shape', (1, 1))
+        if len(cells) > rows * columns:
             raise HTTPException(422, '请检查填写的行列数。')
         if part['kind'] == 'choice' and cells and cells[0] not in ('', *'ABCD'[: len(part['options'])]):
             raise HTTPException(422, '请使用题目中的选项。')
@@ -307,6 +316,18 @@ def install(app, current_user, db_session):
     @app.put(ROOT + '/{attempt_id}')
     def edit_attempt(attempt_id: str, body: Save, user=Depends(current_user), db=Depends(db_session)):
         return save(db, find(db, user.id, attempt_id), body)
+
+    @app.post(ROOT + '/{attempt_id}/format')
+    def check_format(attempt_id: str, body: FormatCheck, user=Depends(current_user), db=Depends(db_session)):
+        row = find(db, user.id, attempt_id)
+        if row.report:
+            raise HTTPException(409, STALE)
+        questions = [public_question(q) for q in row.snapshot['questions']]
+        if body.cells.keys() - {str(i) for i in range(len(questions))}:
+            raise HTTPException(422, '题号不正确。')
+        for key, groups in body.cells.items():
+            _validate(questions[int(key)], Answer(cells=groups))
+        return format_report(questions, body.cells)
 
     @app.put(ROOT + '/{attempt_id}/self-check')
     def update_check(attempt_id: str, body: SelfCheck, user=Depends(current_user), db=Depends(db_session)):

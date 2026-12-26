@@ -1,11 +1,9 @@
 """Typed answer boxes. Keys, worked solutions and rubrics stay on the server until submission."""
 
-import re
-
 import sympy as sp
 
 from .course_catalog import TOPICS
-from .engine import normalize, parse_value
+from .assessment_input import cell_value, value_of
 
 
 def number(label, expected, points):
@@ -78,37 +76,6 @@ def public_question(q, *, guided=False):
     return result
 
 
-_FULL_WIDTH = str.maketrans('０１２３４５６７８９＋－＊／．（）＾⁄', '0123456789+-*/.()^/')
-_SUPERSCRIPT = str.maketrans('⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺', '0123456789-+')
-
-
-def value_of(text):
-    """Use the existing exact arithmetic evaluator, with a much smaller scalar grammar."""
-    if not isinstance(text, str) or len(text) > 80:
-        raise ValueError('请填简短的数值或分数。')
-    # NFKC would turn 2⁴ into 24 and (−2)⁻¹ into (−2)−1. Restrict conversions to
-    # the notations we actually support. Indices and circled digits are not scalars.
-    if re.search('[₀-₉]', text):
-        raise ValueError('请填写数值，不要把下标写入得分格。')
-    text = re.sub(
-        r'[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+',
-        lambda m: '^(' + m[0].translate(_SUPERSCRIPT) + ')',
-        text.translate(_FULL_WIDTH),
-    )
-    expr = normalize(text)
-    if (
-        not re.fullmatch(r'[0-9.()+*/ \-]+', expr)
-        or expr.count('**') > 1
-        or expr.count('/') > 8
-        or len(expr) > 120
-    ):
-        raise ValueError('请只填写数值、分数或简单算式。')
-    result = parse_value(expr)
-    if not isinstance(result, sp.Rational):
-        raise ValueError('结果应为有理数。')
-    return result
-
-
 def _state(part, actual):
     expected = part['expected']
     if not any(actual):
@@ -118,7 +85,7 @@ def _state(part, actual):
     if part['kind'] == 'choice':
         return 'correct' if actual == expected else 'wrong'
     try:
-        submitted = [value_of(v) for v in actual]
+        submitted = [cell_value(part, v) for v in actual]
     except (ValueError, TypeError, ArithmeticError, AttributeError):
         return 'format'
     key = [value_of(v) for v in expected]

@@ -439,7 +439,7 @@ export default function PaperInput(props: InputProps) {
   return (
     <div className="paper-input">
       {q.parts.some((p) => p.kind !== 'choice') && (
-        <p className="paper-note">在得分格内直接填数值、分数或算式，例如 3/4。不要写等号或单位。</p>
+        <p className="paper-note">每格填一个数、分数或简短算式，如 3/4。单个数值也可写成“小问名称 = 结果”。</p>
       )}
       {q.parts.map((part, i) => {
         const group = fields(part, value.cells[i]);
@@ -493,6 +493,7 @@ export default function PaperInput(props: InputProps) {
                       type="text"
                       key={j}
                       aria-label={label(j)}
+                      data-paper-cell={i + '-' + j}
                       value={text}
                       inputMode="decimal"
                       ref={(el) => {
