@@ -57,6 +57,17 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check(Math.abs((await menu.boundingBox()).y-top)<1,'matrix operations moved');
     await page.setViewportSize({width:320,height:650});await snap('menu320');
     check(await menu.locator('button').evaluateAll(a=>a.every(b=>b.clientHeight>=44&&b.clientWidth>=80)),'tap targets');
+    await tap('特征多项式');await answer.locator('.katex').waitFor();
+    check((await answer.locator('annotation').textContent()).includes('4 \\lambda + 3'),'wrong polynomial');
+    await tap('看演算');await tap('下一步验算');
+    await page.locator('.site-walk').getByText(/矩阵的迹/).waitFor();
+    await snap('characteristic320');
+    await tap('下一步验算');
+    await page.locator('.site-walk').getByText(/常数项/).waitFor();
+    await tap('同一矩阵，换个运算');await menu.waitFor();await tap('特征方程');
+    await answer.locator('.katex').waitFor();
+    check((await answer.locator('annotation').textContent()).endsWith('=0'),'missing equation');
+    await tap('同一矩阵，换个运算');await menu.waitFor();
     await tap('逆矩阵');await answer.locator('.katex').waitFor();
     await snap('choice320');
     check(checked.at(-1).question===raw+'，求逆矩阵'&&!questions.length,'lost original input');
@@ -79,7 +90,8 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check((await input.inputValue())==='继续求原矩阵的迹','changed the question');
     const rectangular='\\begin{bmatrix}1&2&3\\\\0&0&0\\end{bmatrix}';
     await input.fill(rectangular);await tap('本站验算');await menu.waitFor();
-    check(!checked.at(-1).previous&&!await button('逆矩阵').count()&&!await button('行列式').count(),'non-square suggestions');
+    check(!checked.at(-1).previous&&!await button('逆矩阵').count()&&!await button('行列式').count()&&
+      !await button('特征多项式').count()&&!await button('特征方程').count(),'non-square suggestions');
     await tap('零空间');await answer.locator('.katex').waitFor();
     await tap('返回修改');
     check((await input.inputValue())===rectangular+'，求零空间','raw TeX replaced');

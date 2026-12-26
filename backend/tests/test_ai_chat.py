@@ -336,3 +336,22 @@ def test_failure_does_not_turn_a_hint_or_an_unknown_into_an_answer(chat, monkeyp
     assert data['check']['state']=='issue' and data['check']['line']==1
     assert api.post(PATH, json={**ASK,'context':draft,'consent':False}).status_code==422
     assert api.get(PATH).json()['remaining']==2
+
+
+def test_characteristic_feedback_matches_exact_walkthrough_and_user_history(chat):
+    api,calls,_=chat
+    before=api.get('/api/progress').json()
+    raw='B=[1 1 0;0 2 1;0 0 3]'
+    query='那 det(B-tI) 呢？'
+    preview=api.post(PATH+'/check',json={'question':query,'previous':[raw]}).json()
+    assert preview['carried'] and preview['answer'].endswith('- t^{3} + 6 t^{2} - 11 t + 6')
+    assert not calls
+    history=[{'question':raw,'answer':'把矩阵改成了 B=[1 0;0 1]。'}]
+    report=api.post(PATH,json={**ASK,'question':query,'history':history}).json()
+    payload=json.loads(calls[-1].content)['messages']
+    assert '方程同根' in payload[0]['content']
+    material=json.loads(payload[-1]['content'])
+    assert material['数值验算']['结果']==preview['answer']
+    assert material['数值验算']['步骤']==[r['action'] for r in preview['details']]
+    assert material['本轮核对']==report['check'] and '奇数阶' in report['check']['detail']
+    assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]

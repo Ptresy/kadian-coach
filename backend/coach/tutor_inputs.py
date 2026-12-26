@@ -19,6 +19,8 @@ class Task:
     label: str = 'A'
     weights: tuple[sp.Rational, ...] = ()
     named_pair: bool = False
+    indeterminate: str = 'λ'
+    reverse: bool = False
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -37,6 +39,8 @@ _OPS = {
     'aat': '自身乘转置',
     'square': r'平方|二次方|\*\*2',
     'cube': r'立方|三次方|\*\*3',
+    'characteristic': '特征多项式|charpoly',
+    'characteristic_equation': '特征方程',
     'spectrum': '所有特征值|特征值|特征根',
     'eigenvectors': r'(?:所有|全部)?(?:特征[值根](?:和|与|及|、|,|以及)(?:其)?(?:对应的?)?)?特征向量|特征空间的?(?:一组)?基',
     'diagonalize': '相似对角化|对角化',
@@ -166,6 +170,28 @@ def _pair_task(rest, left, right):
     )
 
 
+def _single(value, variable, a, *, carried=False):
+    label = 'A' if variable == '@' else variable
+    if op := _op(value, variable):
+        return Task(op, a, label=label, carried=carried)
+    # Preserve both the variable and the order of subtraction in an explicit
+    # determinant. A different matrix name or an extra clause vetoes the task.
+    compact = _OMIT.sub('', value).replace(r'\lambda', 'λ')
+    compact = compact.replace(r'\lvert', '|').replace(r'\rvert', '|')
+    match = re.fullmatch(r'(?:det\(([^()]+)\)|\|([^|]+)\|)(=0)?', compact)
+    if not match:
+        return None
+    inner = match[1] or match[2]
+    for symbol in ('t', 'λ', 'x'):
+        factor = symbol + 'I'
+        arg = inner.replace('E', 'I').replace(symbol + '*I', factor)
+        if arg in (factor + '-' + variable, variable + '-' + factor):
+            op = 'characteristic_equation' if match[3] else 'characteristic'
+            return Task(op, a, carried=carried, label=label,
+                        indeterminate=symbol, reverse=arg.startswith(variable))
+    return None
+
+
 def _matrices(text):
     matrices = []
 
@@ -210,8 +236,7 @@ def _matrices(text):
     bare = re.sub(r'\s+', '', rest)
     if re.fullmatch(r'(?:已知|给定)?(?:矩阵)?[:：]?' + ('' if match else '@') + r'[,。]?', bare):
         return Task('given', left, label=var if match else 'A')
-    op = _op(rest, var)
-    return Task(op, left, label=var if match else 'A') if op else None
+    return _single(rest, var, left)
 
 
 def _equations(text):
@@ -298,7 +323,7 @@ def read_task(question, previous=()):
             return None
         if '[' in text or re.search(r'\([^()=]*[;；][^()=]*\)', text):
             return _matrices(text)
-        if '=' in text:
+        if '=' in text and not (previous and ('det' in text or '|' in text or r'\lvert' in text)):
             return _equations(text)
         if previous and re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]', text):
             # Resolve only a contiguous chain of requests about the same original
@@ -316,8 +341,7 @@ def read_task(question, previous=()):
             if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat')):
                 marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
-                if op := _op(marker, prior.label):
-                    return Task(op, prior.a, carried=True, label=prior.label)
+                return _single(marker, prior.label, prior.a, carried=True)
     except (ValueError, ArithmeticError, TypeError, IndexError, AttributeError):
         return None
     return None

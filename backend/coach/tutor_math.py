@@ -9,6 +9,7 @@ from dataclasses import replace
 import sympy as sp
 
 from .tutor_inputs import Task, read_task
+from .tutor_characteristic import characteristic
 from .tutor_operations import matrix_operation
 from .tutor_spaces import eigenspaces, kernel
 from .tutor_work import Work, reduce_rows, tex
@@ -110,6 +111,8 @@ def evaluate(task: Task, record=None):
         )
     if a.rows != a.cols:
         return None
+    if op in ('characteristic', 'characteristic_equation'):
+        return characteristic(task, source)
     if op == 'trace':
         return Work(op, '矩阵的迹', source, tex(a.trace()), '把主对角线上的元素相加。')
     if op == 'det':
