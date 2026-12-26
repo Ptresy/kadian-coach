@@ -63,7 +63,12 @@ async (page, base='http://127.0.0.1:8769/')=>{
     await button('关闭消息').click();
     await button('重新连接').click();
     await button('继续上次推导').waitFor();
-    await button('账号与设置').click();
+    if (await button('展开导航').isVisible()) {
+      await button('展开导航').click();
+      await button('打开账号与设置').click();
+    } else {
+      await button('账号与设置').click();
+    }
     const dialog=page.getByRole('dialog',{name:'账号与设置'});
     const server=dialog.locator('#server-url');
     const save=button('保存',dialog);

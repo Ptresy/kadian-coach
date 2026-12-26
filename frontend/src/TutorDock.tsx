@@ -80,6 +80,7 @@ function Bubble({
   function down(e: PointerEvent<HTMLButtonElement>) {
     if (e.button !== 0 || !e.isPrimary) return;
     ignore.current = false;
+    if (getComputedStyle(e.currentTarget).getPropertyValue('--chat-anchored').trim() === '1') return;
     const rect = e.currentTarget.getBoundingClientRect();
     drag.current = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top, active: false };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -119,7 +120,7 @@ function Bubble({
       type="button"
       aria-label="打开 AI 答疑"
       aria-haspopup="dialog"
-      title="AI 答疑 · 拖动可换位置"
+      title="AI 答疑"
       hidden={hidden}
       className={'chat-fab' + (paper ? ' on-paper' : '') + (pos?.left ? ' dock-left' : '')}
       style={

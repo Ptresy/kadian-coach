@@ -211,6 +211,21 @@ def _runaway_decode(image, result):
     return 0<strokes<32 and sum(commands.values())>3*strokes
 
 
+def _incomplete_groups(text):
+    """Reject truncated groups, but ignore escaped braces and paired row breaks."""
+    import re
+    stack = []
+    for match in re.finditer(r'\\(begin|end)\s*\{([a-zA-Z*]+)\}|\\.|[{}]', text):
+        edge, env = match.groups()
+        token = match[0]
+        if edge == 'begin' or token == '{':
+            stack.append(env)
+        elif edge == 'end' or token == '}':
+            if not stack or stack.pop() != env:
+                return True
+    return bool(stack)
+
+
 def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
     from .formula_photo import correct_lighting
@@ -242,7 +257,19 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
             logging.getLogger('coach.ocr').warning('Handwriting fallback unavailable: %s', type(exc).__name__)
     corrected = correct_lighting(image)
     result = _recognize(model, corrected, text_reader, isolated)
-    if _runaway_decode(image,result):
+    if not result.get('review') and _incomplete_groups(result.get('text') or ''):
+        from .formula_review import review_result
+        suggestion = None
+        if text_reader is not None:
+            try:
+                from .formula_handwriting import separated_sum
+                suggestion = separated_sum(image, text_reader)
+            except Exception:
+                # An unavailable secondary reader must still leave a manual path.
+                pass
+        result = review_result(suggestion or dict(kind='handwriting',
+            prompt='公式结构没有读完整。请框选完整的一行，保留括号、分数线和上下标，或手动填写。'))
+    elif _runaway_decode(image,result):
         from .formula_review import review_result
         result=review_result(dict(kind='handwriting',
             prompt='公式输出有大量重复符号。请重新框选单行，保留分母和上下标，或直接手动填写。'))

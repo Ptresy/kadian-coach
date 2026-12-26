@@ -57,6 +57,15 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check((await first.boundingBox()).y<510,'first input too far below prompt');
     await snap('first');
     await first.fill('先展开第一行');
+    // Android resizes the WebView after focusing an editor when the IME opens.
+    await page.setViewportSize({width:390,height:425});
+    await page.waitForFunction(()=>{
+      const box=document.querySelector('#work-step-0').getBoundingClientRect();
+      const header=document.querySelector('.topbar').getBoundingClientRect();
+      return box.bottom<=document.querySelector('.mobile-rail').getBoundingClientRect().top &&
+        box.top>=header.bottom && document.querySelector('.chat-fab').getBoundingClientRect().bottom<=header.bottom;
+    },null,{timeout:1800});
+    await page.setViewportSize({width:390,height:844});
     await first.press('Enter');
     await second.fill('det(A)=2*4+3*1');
     await click('拍照');
@@ -69,6 +78,25 @@ async (page,base='http://127.0.0.1:18717/')=>{
     }
     await click('手写');
     const cn=page.getByLabel('手写草稿画布');
+    // A floating shortcut used to cover the bottom-right of the writing area.
+    // Check the actual hit target, including after a scroll and a width change.
+    for (const width of [320,390]) {
+      await page.setViewportSize({width,height:844});
+      await cn.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+      const clear=await page.evaluate(()=>{
+        const fab=document.querySelector('.app-shell > .chat-fab');
+        const rect=fab.getBoundingClientRect();
+        const bar=document.querySelector('.topbar').getBoundingClientRect();
+        const help=document.querySelector('.topbar .help-button').getBoundingClientRect();
+        const paper=document.querySelector('.answer-sheet canvas').getBoundingClientRect();
+        return rect.width>=40 && rect.top>=bar.top && rect.bottom<=bar.bottom &&
+          rect.right<=help.left && rect.bottom<=paper.top &&
+          fab.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+      });
+      check(clear,'AI button must leave the writing area clear at '+width);
+    }
+    await click('打开 AI 答疑');
+    await click('收起 AI 答疑');
     await cn.scrollIntoViewIfNeeded();const box=await cn.boundingBox();
     await page.mouse.move(box.x+32,box.y+55);await page.mouse.down();
     await page.mouse.move(box.x+151,box.y+97,{steps:8});await page.mouse.up();

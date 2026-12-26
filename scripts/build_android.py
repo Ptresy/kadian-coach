@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,11 +37,18 @@ env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk/'bin')+os.pathsep+os.env
 def run(args):
     print('Running ' + Path(str(args[0])).name, flush=True)
     # aapt's ZIP reader on Windows rejects non-ASCII absolute paths.
-    # Every build input is inside ROOT, so ASCII relative paths avoid that limitation.
+    # Prefer relative paths for in-tree inputs. External SDKs are handled below.
     command = [str(a.relative_to(ROOT)) if isinstance(a, Path) and a.is_relative_to(ROOT) else str(a) for a in args]
     subprocess.run(command, check=True, env=env, cwd=ROOT)
 
-run([tools/'aapt.exe', 'package', '-f', '-M', src/'AndroidManifest.xml', '-S', src/'res', '-A', src/'assets', '-I', platform/'android.jar', '-F', build/'unsigned.apk', '-J', build/'gen'])
+with tempfile.TemporaryDirectory(dir=build, prefix='framework-') as staging:
+    framework = platform/'android.jar'
+    argument = framework.relative_to(ROOT) if framework.is_relative_to(ROOT) else framework
+    # A separate review checkout can share an SDK located in a Chinese path.
+    # Only aapt needs an ASCII filename. Never write to the shared SDK.
+    if os.name == 'nt' and not str(argument).isascii():
+        framework = Path(shutil.copyfile(framework, Path(staging)/'android.jar'))
+    run([tools/'aapt.exe', 'package', '-f', '-M', src/'AndroidManifest.xml', '-S', src/'res', '-A', src/'assets', '-I', framework, '-F', build/'unsigned.apk', '-J', build/'gen'])
 sources = [*src.rglob('*.java'), *(build/'gen').rglob('*.java')]
 run([jdk/'bin/javac.exe', '-encoding', 'UTF-8', '-source', '8', '-target', '8', '-classpath', platform/'android.jar', '-d', build/'classes', *sources])
 run([jdk/'bin/jar.exe', 'cf', build/'classes.jar', '-C', build/'classes', '.'])

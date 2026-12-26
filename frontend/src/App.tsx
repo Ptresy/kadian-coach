@@ -234,12 +234,48 @@ export default function App() {
   const showGuide = useRef<GuideOpener>(null);
   const stepFields = useRef<(HTMLTextAreaElement | null)[]>([]);
   const activeStep = useRef(0);
+  const [compactWorkspace, setCompactWorkspace] = useState(false);
   const writingIndex = () => Math.min(activeStep.current, steps.length - 1);
   const focusStep = (index: number) => requestAnimationFrame(() => {
     const box = stepFields.current[index];
     box?.focus({preventScroll: true});
     box?.scrollIntoView({block: 'nearest'});
   });
+  // On Android the keyboard can reduce the WebView after the initial focus
+  // scroll. Keep the edited line above the fixed mobile navigation.
+  useEffect(() => {
+    if (page !== "workspace") return;
+    const viewport = window.visualViewport;
+    const shortScreen = window.matchMedia("(max-width: 760px) and (max-height: 640px)");
+    const syncScreen = () => setCompactWorkspace(shortScreen.matches);
+    syncScreen();
+    shortScreen.addEventListener("change", syncScreen);
+    let frame = 0;
+    const reveal = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (!(field instanceof HTMLTextAreaElement) || !stepFields.current.includes(field)) return;
+        const nav = document.querySelector(".mobile-rail")?.getBoundingClientRect();
+        if (!nav?.height) return;
+        const top = Math.max(viewport?.offsetTop || 0, document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) + 8;
+        const bottom = Math.min(nav.top, (viewport?.offsetTop || 0) + (viewport?.height || innerHeight)) - 8;
+        const box = field.getBoundingClientRect();
+        if (bottom > top && (box.bottom > bottom || box.top < top)) {
+          const target = top + Math.max(0, (bottom - top - box.height) / 2);
+          window.scrollBy({top: box.top - target, behavior: "instant"});
+        }
+      });
+    };
+    window.addEventListener("resize", reveal);
+    viewport?.addEventListener("resize", reveal);
+    return () => {
+      cancelAnimationFrame(frame);
+      shortScreen.removeEventListener("change", syncScreen);
+      window.removeEventListener("resize", reveal);
+      viewport?.removeEventListener("resize", reveal);
+    };
+  }, [page]);
   const pendingGuide = useRef<number | null>(null);
   // The guide is a lazy chunk. A frame after navigation can still be too early on a cold load.
   const guideReady = useCallback((open: GuideOpener | null) => {
@@ -868,7 +904,9 @@ export default function App() {
 
   return (
     <ChatSyncProvider prefix={drafts.chatPrefix} owner={ready && user?.username ? user.id : undefined}>
-    <div className={ready ? "app-shell" : "app-shell is-connecting"}>
+    <div className={ready ? "app-shell" : "app-shell is-connecting"}
+      data-capturing={page === "workspace" && (compactWorkspace ||
+        (!session && (inputMode === "handwriting" || inputMode === "photo" || !!image))) || undefined}>
       <a inert={sidebar} className="skip-content" href="#learning-content">跳到学习内容</a>
       {sidebar && (
         <button

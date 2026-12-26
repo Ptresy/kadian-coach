@@ -30,6 +30,62 @@ def _suggest(value, prompt):
     return {'kind': 'handwriting', 'candidate': value, 'prompt': prompt}
 
 
+def separated_sum(image, reader):
+    """Review only after a broken formula decode; never infer a digit by calculation."""
+    if min(image.size) < 110 or max(image.size) > 1800:
+        return None
+    core = tight_crop(image.convert('RGB'))
+    if not core or core.height < 72 or not 2 < core.width/core.height < 8:
+        return None
+    mask = (np.asarray(core.convert('L')) < 128).astype('uint8')
+    if not .012 < mask.mean() < .22:
+        return None
+    stats = cv2.connectedComponentsWithStats(mask, 8)[2][1:]
+    boxes = sorted(tuple(map(int, part[:4])) for part in stats if part[4] >= 5)
+    if not 6 <= len(boxes) <= 13:
+        return None
+    readings = []
+    for height in (48, 70, 82):
+        view = core.resize((round(core.width*height/core.height), height), Image.Resampling.BICUBIC)
+        found = reader(ImageOps.expand(view, 8, fill='white'), False)
+        if len(found) != 1:
+            return None
+        token, score = found[0]
+        if not .8 <= score <= 1:
+            return None
+        readings.append(''.join(token.split()))
+    value = readings[0].replace('|', '1')
+    if (readings.count(value) < 2 or not any('|' in r for r in readings)
+            or not re.fullmatch(r'[0-9]+(?:\+[0-9]+)+=[0-9]+', value)
+            or any(r.replace('|', '1') != value for r in readings)
+            or len(boxes) != len(value)+1 or not _line_geometry(value, boxes, core.height)):
+        return None
+    height = core.height
+    start = 0
+    for i, ch in enumerate(value):
+        j = i + (i > value.index('='))
+        x, y, w, h = boxes[j]
+        if x < start:
+            return None
+        start = x+w
+        if ch == '=':
+            a,b,c,d = boxes[j+1]
+            if (min(w,c) < .65*max(w,c) or max(h,d) > .12*height
+                    or not .09*height < abs(y-b) < .5*height):
+                return None
+            start = max(start,a+c)
+            continue
+        if h < .55*height or abs(y+h/2-height/2) > .15*height:
+            return None
+        if any(r[i] == '|' for r in readings) and w > .17*h:
+            return None
+        if ch == '+':
+            region = mask[y:y+h,x:x+w]
+            if min(region.mean(0).max(), region.mean(1).max()) < .78:
+                return None
+    return _suggest(value,'有竖笔可能是数字 1、字母或竖线，请逐项对照原稿，再决定是否采用。')
+
+
 def _board_fraction(gray, reader):
     # Fit the slope of a single detached chalk rule. Reject multiple possible
     # fractions, a missing side, or additional ink anywhere inside the crop.

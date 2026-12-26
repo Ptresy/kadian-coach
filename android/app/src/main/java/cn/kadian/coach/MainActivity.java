@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
@@ -17,6 +18,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.widget.FrameLayout;
+import android.view.WindowInsets;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -38,11 +41,24 @@ public class MainActivity extends Activity {
         if (old != null) for (File file : old) if (System.currentTimeMillis() - file.lastModified() > 86400000L) file.delete();
         web = new WebView(this);
         web.setBackgroundColor(0xfff3f6fa);
-        web.setOnApplyWindowInsetsListener((view, insets) -> {
-            view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(), insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(web);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // A WebView ignores padding when sizing fixed-position HTML controls.
+            // Inset its parent instead, including the keyboard and display cutout.
+            getWindow().setDecorFitsSystemWindows(false);
+            FrameLayout viewport = new FrameLayout(this);
+            viewport.setBackgroundColor(0xfff5f8f7);
+            viewport.addView(web, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+            viewport.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            setContentView(viewport);
+        } else {
+            // Legacy windows already fit system bars and use adjustResize for the IME.
+            setContentView(web);
+        }
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
