@@ -298,6 +298,9 @@ export default function App() {
   const [variantSaved, setVariantSaved] = useState("");
   // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
   const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
+  const reviewed = session && !dirty ? session.diagnosis : null;
+  const sameSubmission = !!session && dirty &&
+    JSON.stringify(steps.map(step => step.trim()).filter(Boolean)) === JSON.stringify(session.steps);
 
   const needsKnowledge = page === "library" || page === "learn" || page === "materials";
   const course = useResource<Knowledge[]>("/knowledge", ready && (needsKnowledge || !!citation?.id));
@@ -511,6 +514,22 @@ export default function App() {
     setDirty(true);
     focusStep(steps.length);
   };
+  const addReasoning = () => {
+    if (!session || busy || atRevisionLimit || steps.length >= 30) return;
+    // Insert before the whole block. A matrix or a parameter family can span
+    // several fields and an empty line between those fields would split it.
+    const start = Math.max(0, session.diagnosis.steps.findIndex(step => step.status !== "narration"));
+    setSteps(old => [...old.slice(0, start), "", ...old.slice(start)]);
+    setDirty(true);
+    focusStep(start);
+  };
+  const retainSubmission = () => {
+    if (!session || !sameSubmission || busy) return;
+    setSteps(session.steps);
+    setDirty(false);
+    if (uploadId && session.upload_id === uploadId) setConfirmed(true);
+    setNotice("算式没有变化，已保留上次核验。");
+  };
   const diagnose = (textOnlyConfirmed = false, withAnalysis = false): Promise<void> =>
     run("diagnose", async () => {
       const version = workVersion.current;
@@ -558,8 +577,7 @@ export default function App() {
         if (firstIssue === null) {
           // Leave the student's interpreted matrix in view. Its typeset height
           // can grow after KaTeX loads, so anchor the top of this verdict.
-          const reading = result.diagnosis.steps.at(-1)?.interpreted_as;
-          if (window.matchMedia("(max-width: 760px)").matches && reading && readbackMatrix(reading)) {
+          if (window.matchMedia("(max-width: 760px)").matches) {
             const items = document.querySelectorAll<HTMLElement>(".answer-sheet .step-verdict");
             const last = items[items.length - 1];
             if (last) {
@@ -1217,12 +1235,14 @@ export default function App() {
                     })}>保留本页草稿</button>
                   </div>}
                   <div className="workspace-grid">
-                    <section className="panel original-panel steps-panel answer-sheet" aria-label="作答区">
+                    <section className="panel original-panel steps-panel answer-sheet" aria-label="作答区"
+                      data-reviewed={reviewed?.status}>
                       <div className="section-heading">
                         <h2>你的作答</h2>
                         <span className="writing-state" role="status">
                           {inputMode === "sample" ? "教学示例" : uploadId ? "已上传原稿" :
-                            scratch.started ? scratch.status : session ? "已提交" : "可以只写结果"}
+                            scratch.started ? scratch.status : session ? dirty ? "待核验" :
+                              session.revision_count ? "已保存 · 修订 " + session.revision_count + " 次" : "已保存" : "可以只写结果"}
                         </span>
                       </div>
                       <div className="segmented" role="group" aria-label="作答方式">
@@ -1415,6 +1435,7 @@ export default function App() {
                       <div className="step-list">
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
+                          const issue = reviewed?.first_issue === index;
                           const readback = result?.interpreted_as && !dirty ? readbackMatrix(result.interpreted_as) : null;
                           // An implicit target may depend on which line is last.
                           const valid = (!dirty || (!result?.interpreted_as && result?.status !== "narration")) &&
@@ -1484,12 +1505,28 @@ export default function App() {
                                       <Focus size={15} />
                                     )}
                                     <div>
-                                      <strong>{last ? (last.correct ? "末行答案正确" : "末行答案也需修改") : LABELS[state]}</strong>
+                                    <strong>{last ? (last.correct ? "末行答案正确" : "末行答案也需修改")
+                                      : issue ? "第 " + (index + 1) + " 步 · " + (reviewed?.coach?.label || LABELS[state])
+                                      : LABELS[state]}</strong>
                                       {result.interpreted_as && <div className="reading-line">
                                         <span>按此核对{readback ? " · " + readback.shape : ""}</span>
                                         {readback ? <MathBlock value={readback.latex} /> : <code>{result.interpreted_as}</code>}
                                       </div>}
-                                      <p>{last ? "只核对了末行结果。第 " + ((session?.diagnosis.first_issue ?? 0) + 1) + " 步仍需检查，整题尚未通过。" : result.reason}</p>
+                                    <p>{last ? "只核对了末行结果。第 " + ((session?.diagnosis.first_issue ?? 0) + 1) + " 步仍需检查，整题尚未通过。"
+                                      : state === "narration" && reviewed?.steps.some(s=>s.status!=="narration")
+                                      ? "这行只记录思路，不参与判分。"
+                                      : (issue && reviewed?.coach?.detail) || result.reason}</p>
+                                    {issue && <div className="issue-actions">
+                                      {!atRevisionLimit && <button type="button" className="edit-issue" disabled={!!busy}
+                                        onClick={() => {
+                                          const field=stepFields.current[index];
+                                          field?.focus({preventScroll:true});
+                                          field?.scrollIntoView({block:"center", behavior:"instant"});
+                                        }}>编辑第 {index + 1} 步</button>}
+                                      <button type="button" disabled={!!busy} onClick={() => showGuide.current?.()}>
+                                        查看第 {index + 1} 步的指引
+                                      </button>
+                                    </div>}
                                     </div>
                                   </div>
                                 )}
@@ -1502,18 +1539,17 @@ export default function App() {
                         field={() => stepFields.current[writingIndex()]}
                         onEdit={text => updateStep(writingIndex(), text)}
                         prefix={exercise.kind === "assumption" ? undefined : exercise.goal}
-                        notation={!dirty && session?.diagnosis.status === "verified"
-                          ? undefined : notationKeys(exercise, steps.join("\n"))}
+                        notation={notationKeys(exercise, steps.join("\n"))}
                         disabled={!!busy} />}
-                      <div className="writing-more">
+                      {reviewed?.status !== "verified" && <div className="writing-more">
                         <button className="add-step" disabled={!!busy || atRevisionLimit || steps.length >= 30}
                           onClick={appendStep}>
                           <Plus size={16} /> 再写一步
                         </button>
-                        <button className="text-button" disabled={!!busy} onClick={() => showGuide.current?.()}>
+                        {!reviewed && <button className="text-button" disabled={!!busy} onClick={() => showGuide.current?.()}>
                           <Lightbulb size={16} /> 不会起步
-                        </button>
-                      </div>
+                        </button>}
+                      </div>}
                       {uploadId && (
                         <label className="check-label">
                           <input
@@ -1526,13 +1562,17 @@ export default function App() {
                         </label>
                       )}
                       <div className="steps-actions">
-                        {(session || atRevisionLimit) && <span>
+                        {((session && dirty) || atRevisionLimit) && <span>
                           {atRevisionLimit ? "已达 100 次修订上限，原推导保留在学习记录中。" : session
                             ? `已保存 · ${session.revision_count} 次修订${dirty ? " · 有未核验修改" : ""}`
                             : ""}
                         </span>}
                         {atRevisionLimit ? (
                           <button className="button primary" disabled={!!busy} onClick={()=>start(selected,examReturn)}>重练原题</button>
+                        ) : sameSubmission ? (
+                          <button type="button" className="solve-return" disabled={!!busy} onClick={retainSubmission}>
+                            保留上次核验，不增加修订
+                          </button>
                         ) : (!session || dirty) && <button
                           className="button primary"
                           disabled={
@@ -1553,29 +1593,33 @@ export default function App() {
                               ? "修改好了，再核验"
                               : "找到我的卡点"}
                         </button>}
-                        {!dirty && session && session.diagnosis.status !== "verified" && (
+                        {reviewed?.status === "verified" && (
+                          <button type="button" className="button primary full next-variant" disabled={!!busy}
+                            onClick={() => void getVariant()}>
+                            进入独立检验 <ArrowRight size={17} />
+                          </button>
+                        )}
+                        {reviewed?.first_issue === null && reviewed.status !== "verified" && (
                           <button className="solve-return" disabled={!!busy} onClick={() => showGuide.current?.()}>
-                            {session.diagnosis.first_issue !== null
-                              ? "查看第 " + (session.diagnosis.first_issue + 1) + " 步的指引"
-                              : "这一步通过了，继续看指引"}
+                            {reviewed.steps.some(s=>s.status === "verified") ? "这一步通过了，继续看指引" : "看看下一步怎么写"}
                           </button>
                         )}
                       </div>
-                      {(!session || dirty) && inputMode !== "sample" && !atRevisionLimit &&
+                      {(!session || dirty) && !sameSubmission && inputMode !== "sample" && !atRevisionLimit &&
                         steps.some(s => s.trim()) && (!uploadId || confirmed) &&
                         <AnalyzeOnSubmit steps={steps} disabled={!!busy} onConfirm={() => diagnose(false,true)} />}
                       {session?.diagnosis.coach && !dirty && <MethodCheck key={session.id+":"+session.revision_count}
                         session={session} coach={session.diagnosis.coach} busy={!!busy} onAction={respond}
-                        edit={()=>focusStep(Math.max(0,steps.length-1))}/>}
-                      {session && (
+                        edit={addReasoning}/>}
+                      {reviewed && (
                         <div className="diagnosis-foot">
                           <span>
-                            {session.diagnosis.semantic.state === "checked"
-                              ? "符号与本地语义双通道已核对"
-                              : session.diagnosis.semantic.state ===
+                            {reviewed.semantic.state === "checked"
+                              ? "本站已核对算式和文字"
+                              : reviewed.semantic.state ===
                                   "unavailable"
-                                ? "语义通道未完成，本次使用规则核验"
-                                : "确定性规则核验 · 语义通道未启用"}
+                                ? "文字未核对，本次只检查算式"
+                                : "本站核验，AI 不计分"}
                           </span>
                           <button
                             className="text-button"
@@ -1681,24 +1725,7 @@ export default function App() {
                         })}><GitBranch size={16}/>追溯前置知识</button>
                       )}
                       </div>
-                      {session?.diagnosis.status === "verified" && !dirty ? (
-                        <div className="completion-card">
-                          <CheckCheck size={30} />
-                          <strong>现在，靠自己试一题</strong>
-                          <p>
-                            同一知识点，新的数字，
-                            <br />
-                            不提供提示。
-                          </p>
-                          <button
-                            className="button primary full"
-                            disabled={!!busy}
-                            onClick={() => void getVariant()}
-                          >
-                            进入独立检验 <ArrowRight size={16} />
-                          </button>
-                        </div>
-                      ) : (
+                      {reviewed?.status !== "verified" && (
                         <>
                           <div className="hint-list">
                             {["回忆概念", "看看方法", "关键一步"].map(

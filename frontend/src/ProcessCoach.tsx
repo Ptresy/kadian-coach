@@ -18,17 +18,23 @@ export function MethodCheck({coach, session, busy, onAction, edit}:{
   const needsReason=coach.process==='error'||coach.process==='uncertain';
   const complete=p && (p.solved || p.attempts>=3);
   const prior=session.revisions.filter(r=>r.hints?.length);
-  return <section className={'method-check method-'+coach.process} aria-label="过程核对">
-    <h3><CornerDownRight size={18}/>{coach.label}</h3>
-    <p>{coach.detail}</p>
+  const inlineIssue=needsReason && session.diagnosis.first_issue!==null;
+  const shown=session.diagnosis.steps.some(s=>s.reason===coach.detail);
+  return <section className={'method-check method-'+coach.process+(inlineIssue?' method-inline':'')} aria-label="过程核对">
+    {!inlineIssue && <>
+      <h3><CornerDownRight size={18}/>{coach.label}</h3>
+      {!shown && <p>{coach.detail}</p>}
+    </>}
     {['gap','coincidence','result_only'].includes(coach.process) &&
-      <button className="text-button" disabled={busy || revisionLocked(session)} onClick={edit}><PencilLine size={15}/>补写关键一步</button>}
-    {needsReason && <div className="method-feedback">
+      session.steps.length < 30 && !revisionLocked(session) &&
+      <button type="button" className="text-button" disabled={busy} onClick={edit}><PencilLine size={15}/>补写关键一步</button>}
+    {needsReason && <details className="method-feedback">
+      <summary>调整后续提示{coach.feedback ? ' · 已反馈' : '（选填）'}</summary>
       <strong>这次更像哪种情况？</strong>
       <div>{Object.entries(reasons).map(([key,name])=><button key={key} type="button"
         disabled={busy} aria-pressed={coach.feedback===key} onClick={()=>void onAction({feedback:key})}>{name}</button>)}</div>
-      <small role="status">{coach.feedback ? '已记录你的反馈。后续提示会参考它，数学判定不变。' : '选填。按你的实际情况调整接下来的提示。'}</small>
-    </div>}
+      <small role="status">{coach.feedback ? '已记录你的反馈。后续提示会参考它，数学判定不变。' : '选择最接近的情况，不影响本题判定。'}</small>
+    </details>}
     {p && <details className="method-probe" open={coach.process==='coincidence'||p.attempts>0}>
       <summary>换个条件，试一道追问{p.solved?' · 已答对':''}</summary>
       <p>{p.question}</p>

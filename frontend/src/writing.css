@@ -316,3 +316,48 @@
   .ocr-review {padding:10px;}
   .review-options .button {flex-basis:100%;}
 }
+
+
+/* Read the checked work first. Focusing a line brings its keys back. */
+.answer-sheet[data-reviewed] .step-list:not(:focus-within) + .math-keys:not(:focus-within),
+.answer-sheet .steps-actions:empty {display:none;}
+.answer-sheet[data-reviewed] .step-verdict {scroll-margin-top:86px;}
+.answer-sheet .issue-actions {
+  display:flex; flex-wrap:wrap; gap:7px; margin-top:9px;
+}
+.answer-sheet .issue-actions button {
+  flex:1 1 auto; min-height:44px; padding:8px 9px;
+  border-radius:9px; font:600 14px/1.4 system-ui,sans-serif;
+  color:#075f52; border:1px solid #9ccdc2; background:#fff;
+}
+.answer-sheet .issue-actions .edit-issue {
+  color:white; background:#076b5f; border-color:#076b5f;
+}
+.answer-sheet .issue-actions button:is(:hover,:active) {background:#e6f5ef;}
+.answer-sheet .issue-actions .edit-issue:is(:hover,:active) {background:#055147;}
+.answer-sheet .issue-actions button:focus-visible {outline:3px solid #3373b6;outline-offset:2px;}
+.answer-sheet .method-check.method-inline {
+  padding:0; margin:2px 0 0; border:0; background:none; color:#173b43;
+}
+.answer-sheet .method-check .method-feedback {
+  padding:0 0 6px; margin:0;
+}
+.answer-sheet .method-feedback summary {min-height:44px; color:#365d63;}
+.answer-sheet .method-feedback[open] {padding-bottom:15px;}
+.answer-sheet .method-feedback > div {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(98px,1fr)); gap:6px;
+}
+.answer-sheet .method-feedback > div button {min-height:44px;}
+.answer-sheet .method-check > .text-button {min-height:44px; margin:0;}
+.answer-sheet .diagnosis-foot {
+  display:flex; align-items:center; justify-content:space-between; flex-flow:row wrap;
+  padding:3px 0 0; gap:0 6px; text-align:left;
+}
+.answer-sheet .diagnosis-foot .text-button {
+  min-height:44px; padding:0 1px; color:#426265; margin-left:auto;
+}
+.answer-sheet .next-variant {width:100%; min-height:48px;}
+.answer-sheet[data-reviewed="verified"] .steps-actions {padding:8px 0 0;}
+.answer-sheet[data-reviewed="in_progress"] .writing-more,
+.answer-sheet[data-reviewed="uncertain"] .writing-more,
+.answer-sheet[data-reviewed="needs_revision"] .writing-more {justify-content:flex-start;}
