@@ -368,7 +368,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
             help_text += f'分行写时用 {target}₁=…、{target}₂=…，每项写一次。'
         if target == 'x' and mode in {'solution', 'least-squares'}:
             names = 'xyzw'[:len(matrices['A'][0])]
-            help_text = '按分量顺序填数，用逗号隔开。也可写 ' + '，'.join(s+'=…' for s in names) + '，或用 x₁、x₂ 等编号。'
+            help_text = '按分量顺序填数，用逗号隔开。也可写「解得 ' + '，'.join(s+'=…' for s in names) + '」，或用 x₁、x₂ 等编号。'
     elif orientation(check) == 'row':
         help_text = '按题目要求的顺序写一行数，用逗号隔开。'
     elif mode in {'basis', 'diagonalizer'} or task in {'quadratic_matrix2', 'quadratic_matrix3', 'quadratic_congruence'}:
@@ -377,7 +377,9 @@ def _make_exercise(concept, number, q=1, *, rng=None):
             help_text = '每个向量写成一列。也可分步写 v1=(…)、v2=(…)，按编号组列。'
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
-    if task == 'characteristic_coefficients':
+    if task == 'det_rows':
+        help_text = '直接填变换后的行列式数值，也可写 |B| = …。注意区分 A 和 B。'
+    elif task == 'characteristic_coefficients':
         help_text = '可以直接写含 t 或 λ 的三次式，括号之间可省略乘号。只填系数时，从三次项写到常数项，缺项补 0。'
     elif task == 'leading_minors':
         help_text += ' 也可以分行写 Δ₁=…、Δ₂=…，标明序号后顺序不限。'
@@ -458,11 +460,12 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
     from .math_input import expand_notation
     from .parameter_answers import parse_family
     from .short_steps import clean
+    from .result_phrases import read_label
 
     if not isinstance(submitted, str) or not submitted.strip() or len(submitted) > 800:
         return False
     try:
-        normalized = clean(submitted)[0]
+        normalized = read_label(clean(submitted)[0], spec=expected)
         if family := parse_family(expected, normalized):
             return family.verify(expected)[0]
         if expected.get('task') == 'characteristic_coefficients':

@@ -59,6 +59,10 @@ def parse_value(text: str, context: dict | None = None):
         # numeric separators. They are not mathematical notation here.
         if '#' in normalized or '_' in normalized or '\\' in normalized:
             raise ValueError('请单独填写数学表达式')
+        if re.search(r',\s*\]', normalized):
+            # Python drops trailing list commas, which can hide a missing
+            # cell or an unfinished row in a student's matrix.
+            raise ValueError('矩阵括号内的逗号后缺少数值或下一行。')
         tree = ast.parse(normalized, mode='eval')
     except (SyntaxError, RecursionError) as exc:
         raise ValueError('请检查公式的括号与符号') from exc

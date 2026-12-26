@@ -30,12 +30,13 @@ _NAMES = {
     'inertia_indefinite': ('正特征值个数', '负特征值个数', '零特征值个数'),
 }
 _ONE = {
+    'det_rows': r'det\s*(?:\(\s*B\s*\)|B)|\|\s*B\s*\||(?:矩阵\s*)?B\s*的行列式',
     'det_inverse_product': r'det\(\s*A(?:\*\*-1|⁻¹)\s*\*?\s*B\s*\)|\|\s*A(?:\*\*-1|⁻¹)\s*\*?\s*B\s*\|',
-    'inner_product': r'u\.T\s*\*?\s*v|u\s*[·⋅]\s*v|(?:\(\s*u\s*,\s*v\s*\)|⟨\s*u\s*,\s*v\s*⟩)|内积',
-    'quadratic_value': r'Q\(\s*x\s*\)|x\.T\s*\*?\s*A\s*\*?\s*x|二次型的值',
-    'null_dimension': r'解空间(?:的)?维数|零空间(?:的)?维数|dim\s*(?:ker|N)\s*\(\s*A\s*\)|nullity\(\s*A\s*\)',
+    'inner_product': r'u\.T\s*\*?\s*v|u\s*[·⋅]\s*v|\(\s*u\s*,\s*v\s*\)|⟨\s*u\s*,\s*v\s*⟩|<\s*u\s*,\s*v\s*>|内积|点积',
+    'quadratic_value': r'Q(?:\(\s*x\s*\))?|x\.T\s*\*?\s*A\s*\*?\s*x|二次型的值',
+    'null_dimension': r'维数|解空间(?:的)?维数|零空间(?:的)?维数|自由变量(?:的)?个数|dim\s*(?:[Kk]er|N)\s*(?:\(\s*A\s*\)|A)|nullity\(\s*A\s*\)',
     'basis_dimension': r'维数|列空间(?:的)?维数|dim\s*(?:Col|col)\(\s*A\s*\)|(?:rank|r|R)\(\s*A\s*\)',
-    'defective_dimension': r'特征空间(?:的)?维数|几何重数',
+    'defective_dimension': r'维数|特征空间(?:的)?维数|几何重数',
 }
 _FLAG = re.compile(r'(?:矩阵\s*)?A\s*(?:为|是(?!不\s*是))?\s*(正定|非正定|不正定|不是正定)(?:矩阵|的)?')
 _HOW = {
@@ -151,9 +152,9 @@ def _scalar(spec, text):
             return ''
         m = _FLAG.fullmatch(raw)
         value = m[1] if m else raw
-        if value in ('正定', '正定矩阵'):
+        if value in ('正定', '正定矩阵', '是'):
             return spec['target'] + '=1'
-        if value in ('不正定', '非正定', '非正定矩阵', '不是正定', '不是正定的', '不是正定矩阵'):
+        if value in ('不正定', '非正定', '非正定矩阵', '不是正定', '不是正定的', '不是正定矩阵', '否'):
             return spec['target'] + '=0'
     pattern = _ONE.get(task)
     params = spec.get('parameters') or {}
@@ -166,7 +167,7 @@ def _scalar(spec, text):
         sub = re.escape(value.translate(str.maketrans('0123456789-', '₀₁₂₃₄₅₆₇₈₉₋')))
         pattern += rf'|dim\s*E(?:_\{{{n}\}}|_?{n}|{sub})'
     if pattern:
-        m = re.fullmatch('(?:' + pattern + r')\s*(?:=|为|是|[:：])\s*(.+)', text.strip())
+        m = re.fullmatch('(?:' + pattern + r')\s*(?:=|为|是|等于|[:：])\s*(.+)', text.strip())
         if m and _number(m[1]):
             return spec['target'] + '=' + m[1]
     return ''

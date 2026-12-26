@@ -32,8 +32,11 @@ class Reading:
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
-_CONCLUSION = re.compile(r'^(?:∴|所以|故|因此|从而|可得|得到|可知|于是)\s*[,，:：]?\s*')
-_ANSWER = re.compile(r'^(?:(?:最终|最后)?(?:答案|结果)(?:为|是)?|答|解为|计算得(?:到)?|最后为)\s*[:：]?\s*')
+_CONCLUSION = re.compile(r'^(?:∴|⇒|所以|故|因此|从而|由此(?:可得|得到)|可得|得到|可知|于是(?:可得)?)\s*[,，:：]?\s*')
+_ANSWER = re.compile(
+    r'^(?:(?:最终|最后|计算)?(?:答案|结果|结论)(?:为|是)?|答|解为|可?解得|解(?=\s*[:：])|计算得(?:到)?|求得|得|最后为)'
+    r'\s*[:：]?\s*'
+)
 
 
 def clean(text: str) -> tuple[str, bool]:
@@ -86,20 +89,21 @@ def read_steps(ex, steps):
     from .parameter_answers import parse_family, collect_family
     from .named_answers import collect_outputs
     from .characteristic import read as read_polynomial
+    from .result_phrases import read_exercise
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
     aliases = _aliases(ex)
     spec = ex.get('_check')
     cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s) for s in steps]
-    lines = [text for text, _ in cleaned]
+    lines = [read_exercise(ex, text, final=i == len(steps)-1) for i, (text, _) in enumerate(cleaned)]
     grouped = collect_components(spec, lines) or collect_rows(ex, lines)
     families = collect_family(spec,lines)
     labels = collect_outputs(spec, lines)
     result = []
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
-        value, caption = cleaned[i]
+        value, caption = lines[i], cleaned[i][1]
         if spec and spec.get('task') == 'characteristic_coefficients':
             carried = value.startswith('=')
             if not carried or not i or result[-1].target:

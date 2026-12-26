@@ -243,8 +243,11 @@ def expand_notation(spec, text):
 def variant_expression(payload, submitted):
     """Validate the final-answer format before an independent attempt is spent."""
     from .short_steps import clean, _aliases
+    from .result_phrases import read_exercise
+    from .written_math import incomplete_list
     from .curriculum import get_exercise
-    from .engine import normalize, parse_value
+    from .engine import equal, normalize, parse_value
+    from .parameter_answers import parse_family
     ex = get_exercise(payload['exercise_id'])
     if ex['kind'] == 'assumption':
         text = re.sub(r'[\s。.!！]', '', submitted)
@@ -255,10 +258,12 @@ def variant_expression(payload, submitted):
         return text
     goal = normalize(ex['goal'])
     raw, _ = clean(submitted)
-    spec = ex.get('_check')
-    if isinstance(payload.get('answer'), dict):
-        from .parameter_answers import parse_family
-        spec = payload['answer']
+    variant = payload.get('answer')
+    spec = variant if isinstance(variant, dict) else ex.get('_check')
+    raw = read_exercise(ex, raw, spec=spec)
+    if hint := incomplete_list(raw):
+        raise FormatIssue(hint)
+    if isinstance(variant, dict):
         # Keep all coefficients and restrictions for the actual generated
         # instance. A single representative cannot replace the submission.
         if parse_family(spec, raw):
@@ -291,6 +296,17 @@ def variant_expression(payload, submitted):
             raise FormatIssue('请检查分量编号是否连续，从 1 开始，每项之间用逗号隔开。')
     text = re.sub(r'^(行列式(?:的值)?|(?:矩阵)?A的秩|秩)\s*(?:为|是|[:：])\s*', r'\1=', text)
     entries = [p.strip() for p in text.split('=')]
+    # Only a named target may start a chain. Validate *every* adjacent
+    # equality using student numbers before grading the terminal expression.
+    if 3 <= len(entries) <= 5 and entries[0].replace(' ', '') in _aliases(ex) | {goal}:
+        try:
+            values = [parse_value(item) for item in entries[1:]]
+        except ValueError as exc:
+            raise FormatIssue('连等式每一步都要写完整，也可只填最后的数值或矩阵。') from exc
+        for position, (left, right) in enumerate(zip(values, values[1:]), 1):
+            if not equal(left, right):
+                raise FormatIssue(f'连等式中第 {position}、{position+1} 个计算结果不相等。请核对后再提交。')
+        entries = [entries[0], entries[-1]]
     if len(entries) == 2:
         symbols = _aliases(ex) | {goal}
         if entries[1].replace(' ', '') in symbols:

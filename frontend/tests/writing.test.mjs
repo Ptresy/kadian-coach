@@ -155,3 +155,11 @@ test('特征多项式的幂次键跟随输入的字母，保留系数分隔键',
   assert.deepEqual(keys('\\lambda'),['λ³','λ²','λ',',']);
   assert.deepEqual(notationKeys({...task,id:'linear-combination-01',concept_id:'linear-combination'},''),[]);
 })
+
+
+test('单元素乘积和带名称的连等式给出对应写法，不带原题答案', () => {
+  const help='结果只有一个元素，可直接填一个数，也可写 AB = [数值]。';
+  assert.equal(inputCue('product','A*B',help),help);
+  assert.match(independentHint({kind:'det',id:'det-01',input_help:'原题数据'}),/算式 = 数值/);
+  assert.match(inputCue('rank','rank(A)'),/秩为/);
+});

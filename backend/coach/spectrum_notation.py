@@ -65,7 +65,7 @@ def read(spec, text):
         values = _parts(body[1:-1])
     elif '∈' in text or '集合' in text:
         return None
-    elif '和' in body and text.startswith('特征值') and body != text:
+    elif '和' in body and text.startswith(('特征值', 'λ')) and body != text:
         values = _parts(body.replace('和', ','))
     elif '或' in body:
         # Do not treat a verbal guess or an unlabelled choice as a list.

@@ -65,8 +65,10 @@ export function inputCue(kind: string, goal: string, help?: string) {
   if (kind === 'course' && help) return help;
   if (kind === 'assumption') return '可以直接回答能否推出，也可以先写已知条件。';
   if (kind === 'row') return '可直接填变换后的矩阵，空格分列，分号或回车分行。也可以先写 R2 ← R2 − 倍数×R1。';
+  if (kind === 'product' && help?.includes('一个元素')) return help;
   if (kind === 'product') return '矩阵用方括号，空格分列，分号或回车分行。也可以点「填格作答」。';
-  if (kind === 'rank') return '可直接填秩。想检查过程时，把中间等式另写一行。';
+  if (kind === 'rank') return '直接填数，或写「秩为…」。想检查过程时，把中间等式另写一行。';
+  if (kind === 'det') return '直接填数，或写「行列式为…」。写连等式时用 |A| 开头，换行后可接着写等号。';
   if (!goal) return '逐行写数值等式，每行一步';
   return '接着上一行算时，可以用等号开头。省略的过程不会自动算对。';
 }
@@ -77,7 +79,7 @@ export function independentHint(ex?: {kind:string; id:string; input_help:string}
     return ex.input_help.replace('分行写时用', '也可用').replace('分行写 λ', '写 λ');
   }
   if (ex?.kind === 'row' || ex?.kind === 'product') return '矩阵用方括号，空格分列，分号或回车分行。';
-  if (ex?.kind === 'rank') return '填一个数，也可写 rank(A) = 数值。';
-  if (ex?.kind === 'det') return '填一个数，也可写 |A| = 数值。';
+  if (ex?.kind === 'rank') return '填一个数，也可写「秩为…」或 rank(A) = 数值。';
+  if (ex?.kind === 'det') return '填一个数，或写 |A| = 算式 = 数值。连等式中每一步都要相等。';
   return '填写这道题的最终结果。';
 }

@@ -98,8 +98,18 @@ def products(text):
     return '='.join(cells)
 
 
+def incomplete_list(text):
+    if re.search(r'[,;；、]\s*\]', text):
+        return '矩阵中有一项没写完。请补齐数值，或删掉方括号前多余的分隔符。'
+    if text.count('=') >= 2 and re.search(r'[,;；、]\s*$', text):
+        return '最后一个分隔符后没有内容。请补齐分量，或删掉末尾多余的分隔符。'
+    return ''
+
+
 def issue(text):
     """Give a concrete repair only when an arithmetic form could mean two things."""
+    if hint := incomplete_list(text):
+        return hint
     if re.search(r'/\s*\d+\s*\(', text):
         return '除号后紧接括号有两种读法。相乘可写 (1/2)*3，整体作分母可写 1/(2*3)。'
     if re.search(r'\\[dt]?frac', text):
