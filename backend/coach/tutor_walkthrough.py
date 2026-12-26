@@ -12,6 +12,10 @@ def _factor(value):
 
 def _details(task, result):
     a, b = task.a, task.b
+    if result.details:
+        for caption, action in result.details:
+            yield {'caption': caption, 'action': action}
+        return
     if result.operation == 'det' and a.rows > 1:
         # Minimise the number of nonzero terms but still account for every column.
         i = min(range(a.rows), key=lambda k: sum(bool(x) for x in a.row(k)))
@@ -65,6 +69,7 @@ def walkthrough(question: str, previous: str | None = None):
             caption = {
                 'inverse': '在右侧拼接单位矩阵。接下来整行变换，两边一起算。',
                 'system': '竖线左边是各未知数的系数，右边是常数项。',
+                'nullspace': '右端全为零，只需化简系数矩阵。先找主元列，再确定自由变量。',
             }.get(task.operation, '从原矩阵开始，每次只做一次初等行变换。')
         frames.append(
             {

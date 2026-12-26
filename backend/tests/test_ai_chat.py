@@ -249,3 +249,23 @@ def test_free_solver_does_not_grade_or_send_answers_before_consent(chat):
     assert 'x=1' in result['check']['detail'] and 'y=2' in result['check']['detail']
     assert before==api.get('/api/progress').json()
     assert api.get('/api/sessions').json()==[]
+
+
+def test_exact_spaces_match_manual_work_and_cloud_context(chat):
+    api, calls, _ = chat
+    before = api.get('/api/progress').json()
+    for number, (prompt, key) in enumerate([
+        ('A=[1 2 3;2 4 6]，求Ax=0的基础解系', '(-3,0,1)'),
+        ('A=[2 1;0 2]，求特征向量', '几何重数为 1'),
+        ('[2 1;1 2] 的相似对角化', 'AP=PD'),
+    ]):
+        preview = api.post(PATH + '/check', json={'question':prompt}).json()
+        assert len(calls) == number
+        assert preview['kind'] == 'math' and preview['details']
+        report = api.post(PATH, json={**ASK, 'question':prompt}).json()
+        assert key in report['check']['detail'] and report['check']['line'] == 0
+        sent = json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+        assert sent['数值验算']['结果'] == preview['answer']
+        assert sent['数值验算']['复核'] == preview['reason']
+        assert report['check'] == sent['本轮核对']
+    assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []

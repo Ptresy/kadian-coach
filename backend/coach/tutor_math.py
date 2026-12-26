@@ -4,89 +4,13 @@ Use bounded rational inputs only. Each result includes its givens and a
 calculation or a check that is independent of model output.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import sympy as sp
 
 from .tutor_inputs import Task, read_task
-
-
-def tex(value):
-    if isinstance(value, sp.MatrixBase):
-        return (
-            r'\begin{pmatrix}'
-            + r'\\'.join('&'.join(sp.latex(x) for x in row) for row in value.tolist())
-            + r'\end{pmatrix}'
-        )
-    return sp.latex(value)
-
-
-@dataclass(frozen=True)
-class Work:
-    operation: str
-    title: str
-    source: str
-    answer: str
-    reason: str
-    steps: tuple[str, ...] = ()
-    carried: bool = False
-
-    def note(self):
-        context = '沿用上一问的矩阵。' if self.carried else ''
-        return {
-            'state': 'ok',
-            'line': 0,
-            'title': self.title,
-            'detail': context + r'\[' + self.answer + r'\]' + self.reason,
-        }
-
-    def reference(self):
-        return {
-            '项目': self.title,
-            '按此计算': self.source,
-            '结果': self.answer,
-            '复核': self.reason,
-            '步骤': list(self.steps),
-            '沿用上一问': self.carried,
-        }
-
-
-def reduce_rows(matrix, columns, record=None):
-    """Return RREF, pivot positions and elementary operations on the entire row."""
-    r = matrix.copy()
-    pivots, actions = [], []
-    if record:
-        record(r, '', '', ())
-    for j in range(columns):
-        top = len(pivots)
-        k = next((i for i in range(top, r.rows) if r[i, j]), None)
-        if k is None:
-            continue
-        if k != top:
-            r.row_swap(k, top)
-            actions.append(rf'R_{top + 1}\leftrightarrow R_{k + 1}')
-            if record:
-                record(r, actions[-1], f'交换第 {top + 1} 行与第 {k + 1} 行，选取非零主元。', (top, k))
-        scale = r[top, j]
-        if scale != 1:
-            r[top, :] = r[top, :] / scale
-            actions.append(rf'R_{top + 1}\leftarrow {tex(1 / scale)}R_{top + 1}')
-            if record:
-                record(r, actions[-1], f'第 {top + 1} 行每个数都除以 {scale}，让主元变成 1。', (top,))
-        for i in range(r.rows):
-            factor = r[i, j]
-            if i == top or not factor:
-                continue
-            r[i, :] = r[i, :] - factor * r[top, :]
-            sign = '-' if factor > 0 else '+'
-            multiple = '' if abs(factor) == 1 else tex(abs(factor))
-            actions.append(rf'R_{i + 1}\leftarrow R_{i + 1}{sign}{multiple}R_{top + 1}')
-            if record:
-                record(
-                    r, actions[-1], f'用第 {top + 1} 行把第 {i + 1} 行第 {j + 1} 列的 {factor} 消成 0。', (i,)
-                )
-        pivots.append(j)
-    return r, tuple(pivots), tuple(actions)
+from .tutor_spaces import eigenspaces, kernel
+from .tutor_work import Work, reduce_rows, tex
 
 
 def _solution(task, record=None):
@@ -162,6 +86,8 @@ def _roots(a):
 def evaluate(task: Task, record=None):
     a, b, op = task.a, task.b, task.operation
     source = task.label[0] + '=' + tex(a)
+    if op == 'nullspace':
+        return kernel(task, record)
     if op == 'system':
         return _solution(task, record)
     if op == 'product':
@@ -234,11 +160,13 @@ def evaluate(task: Task, record=None):
             f'行列式为 {d}。原矩阵与结果按两种顺序相乘都得到单位矩阵。',
             actions,
         )
-    if op == 'spectrum':
+    if op in ('spectrum', 'eigenvectors', 'diagonalize'):
         checked = _roots(a)
         if not checked:
             return None
         polynomial, roots = checked
+        if op != 'spectrum':
+            return eigenspaces(task, polynomial, roots)
         tag = '包含非实根，按复数域列出。' if any(not x.is_real for x in roots) else ''
         return Work(
             op,

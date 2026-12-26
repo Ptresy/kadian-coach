@@ -32,6 +32,9 @@ _OPS = {
     'transpose': r'转置|transpose|\.T',
     'trace': '迹|trace|tr',
     'spectrum': '所有特征值|特征值|特征根',
+    'eigenvectors': r'(?:所有|全部)?(?:特征[值根](?:和|与|及|、|,|以及)(?:其)?(?:对应的?)?)?特征向量|特征空间的?(?:一组)?基',
+    'diagonalize': '相似对角化|对角化',
+    'nullspace': r'(?:零空间|核空间)(?:的?(?:一组)?基)?|基础解系(?:和通解|与通解|及通解)?|nullspace|null|ker',
     'rref': '化为行最简形|行最简形|行最简阶梯形|最简行阶梯形|rref',
 }
 
@@ -72,6 +75,14 @@ def _array(s):
 
 
 def _op(value, variable):
+    compact = _OMIT.sub('', value).removeprefix('矩阵')
+    # The explicit zero right side is essential. A nonzero or unknown b
+    # cannot be discarded when a student asks about a particular system.
+    prefix = r'(?:解)?(?:齐次(?:线性)?方程组)?'
+    equation = re.escape(variable) + r'\*?[xX]=0'
+    goal = r'(?:通解|基础解系(?:(?:和|与|及|、)通解)?)?'
+    if re.fullmatch(prefix + equation + goal, compact):
+        return 'nullspace'
     for op, root in _OPS.items():
         marker = re.sub(root, '#', value)
         if marker.count('#') != 1:
@@ -150,6 +161,16 @@ def _equations(text):
 
 
 def _plain(question):
+    # A complete diagonalizability question has an exact answer. Keep the
+    # normal exclusions for all other predicates and for hint-only requests.
+    if isinstance(question, str) and len(question) <= 800:
+        question, matched = re.subn(
+            r'(?:(?:是否可(?:以)?|能否|可否)(?:相似)?对角化|(?:可以|可|能)(?:相似)?对角化吗)',
+            '相似对角化',
+            question,
+        )
+        if matched == 1:
+            question = re.sub(r'^\s*(?:请)?判断', '', question)
     if (
         not isinstance(question, str)
         or not 1 <= len(question) <= 800

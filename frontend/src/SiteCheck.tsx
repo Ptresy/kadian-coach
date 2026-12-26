@@ -40,7 +40,7 @@ function Walk({ result }: { result: MathWork }) {
   const frames = result.frames;
   const inputs = result.source.split(',\\quad ');
   const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
-  const steps = frames.length ? frames : result.details;
+  const steps = [...frames, ...result.details];
   const item = steps[index];
   const title = frames.length
     ? index === 0 ? '起点' : '第 ' + index + ' 步'
@@ -90,6 +90,9 @@ function Walk({ result }: { result: MathWork }) {
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
   '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]',
+  'A=[1 2 3;2 4 6]，求 Ax=0 的基础解系',
+  '求 [2 1;0 2] 的特征值与特征向量',
+  '求 [2 1;1 2] 的相似对角化',
 ];
 
 export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (s: string) => void }) {
