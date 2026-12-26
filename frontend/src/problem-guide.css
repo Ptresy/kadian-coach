@@ -84,7 +84,13 @@
     linear-gradient(#45675f,#45675f) top right,linear-gradient(#45675f,#45675f) bottom right;
   background-size:6px 2px; background-repeat:no-repeat;
 }
-.solve-matrix input { width:4em; max-width:100%; border-radius:6px }
+.solve-matrix { flex:1 1 0; max-width:min(100%,24rem) }
+.solve-matrix[data-columns="1"] { max-width:min(100%,11rem) }
+.solve-matrix input { width:100%; min-width:0; border-radius:6px }
+.solve-single input { width:10em; max-width:100%; min-width:0 }
+.solve-practice input[aria-invalid=true] { border-color:#a7541c; background:#fff9f1 }
+.solve-practice input:focus-visible { outline:2px solid var(--solve-green); outline-offset:1px }
+.solve-guide .solve-preview { overflow-wrap:anywhere; white-space:pre-wrap }
 .solve-example .math-block { margin:5px 0 12px; color:#143f40; font-size:16px }
 .solve-example .solve-practice .math-block { margin:0 }
 .solve-example .solve-inline { margin-top:12px }

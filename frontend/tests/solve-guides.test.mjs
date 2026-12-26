@@ -50,7 +50,12 @@ test('entry fields preserve exact rationals and reject invalid input before touc
   assert.equal(numberText(' −０３ ／ ０４ '), '-3/4');
   assert.equal(numberText(' -0 '), '0');
   assert.equal(numberText(' +2 '), '2');
-  for (const value of ['', '1/0', '3/00', '22 3', '1+2', '1/2/3', '100000001', '1/100000001', '1.2', '-']) {
+  assert.equal(numberText('1.20'), '1.2');
+  assert.equal(numberText('−．５０'), '-0.5');
+  assert.equal(numberText('−２ ／ －３'), '2/3');
+  assert.equal(numberText('2/-3'), '-2/3');
+  assert.equal(numberText('0.0123456789012345678901'), '0.0123456789012345678901');
+  for (const value of ['', '1/0', '3/00', '22 3', '1+2', '1/2/3', '100000001', '1/100000001', '2²', '3₁', '⑤', '1.2.4', '100000000.000000001', '-']) {
     assert.equal(numberText(value), null, value);
   }
   assert.equal(starter('row', '2'), 'R2 <- R2 - 2*R1');

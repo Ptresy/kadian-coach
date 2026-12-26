@@ -86,6 +86,22 @@
 .settings-section .subtle,.settings-section .field-label {color:#4f646f; font-size:14px; line-height:1.6;}
 .settings-section input {font-size:16px;}
 .answer-sheet .step-verdict p {font-size:14px; line-height:1.6; overflow-wrap:anywhere;}
+.practice-paper form label[for="variant-answer"] {
+  display:block;color:#173749;font-size:16px;font-weight:650;margin:0 0 4px;
+}
+.practice-paper .variant-format {margin:0 0 10px;color:#465e67;font-size:14px;line-height:1.65;}
+.practice-paper form #variant-answer {
+  width:100%;font-size:16px;line-height:1.45;min-height:48px;padding:12px;outline-offset:3px;
+}
+.practice-paper form #variant-answer[aria-invalid=true] {border-color:#9e571d;background:#fffaf1;}
+.practice-paper #variant-response {margin-top:12px;padding:12px;gap:9px;color:#754008;}
+.practice-paper #variant-response.correct {color:#075748;}
+.practice-paper #variant-response strong {font-size:15px;color:inherit;}
+.practice-paper #variant-response p {margin:4px 0 0;font-size:14px;color:inherit;line-height:1.6;}
+.practice-paper #variant-response > svg {flex:none;}
+.practice-paper .practice-save {display:block;margin-top:5px;}
+.practice-paper form .button[type=submit] {font-size:16px;min-height:48px;}
+.practice-layout .practice-paper > p {font-size:15px;line-height:1.7;color:#294752;}
 .math-keys {display:flex; align-items:stretch; gap:5px; flex-wrap:wrap; padding:2px 0;}
 .math-keys button {
   flex:1 0 34px; min-height:40px; padding:3px; color:#213f49; font:600 17px 'Consolas',monospace;

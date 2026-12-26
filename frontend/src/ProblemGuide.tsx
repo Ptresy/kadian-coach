@@ -151,9 +151,12 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
           value={values[0]} onChange={e=>setEntries({'0-0':e.target.value})}/>
           : !!cols && <div className="solve-equation">
             <code>{exercise.goal} =</code>
-            <div className={matrix ? 'solve-matrix' : 'solve-single'} style={{gridTemplateColumns:'repeat(' + cols + ', minmax(0,1fr))'}}>
+            <div className={matrix ? 'solve-matrix' : 'solve-single'} data-columns={cols}
+              style={{gridTemplateColumns:'repeat(' + cols + ', minmax(0,1fr))'}}>
               {cellKeys.map((key,i)=><input key={key} type="text" spellCheck={false} autoComplete="off"
                 aria-label={matrix ? '结果第 ' + (Math.floor(i/cols)+1) + ' 行第 ' + (i%cols+1) + ' 列' : '最终数值'}
+                aria-invalid={!!values[i].trim() && numberText(values[i]) === null || undefined}
+                aria-describedby="solve-entry-format"
                 maxLength={24} value={values[i]} placeholder="?"
                 onChange={e=>setEntries({...entries,[key]:e.target.value})}/>)}
             </div>
@@ -165,8 +168,8 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
             onChange={e=>setFirst(e.target.value)} aria-label={row ? '消元倍数' : '这一步的数值'} placeholder="?"/>
           {row && <code>× R1</code>}
         </div>}
-      {!(statement || (row && !editingResult)) && <p className={invalid ? 'solve-warning' : ''}>
-        {invalid ? '请填写整数或分数，分母须为正整数，数值不超过一亿。' : '可以填负数或分数，如 −3 或 2/5。'}
+      {!(statement || (row && !editingResult)) && <p id="solve-entry-format" className={invalid ? 'solve-warning' : ''}>
+        {invalid ? '填整数、有限小数或分数。分母不能为零，数值不超过一亿。' : '可填负数、小数或分数，如 −3、0.5 或 2/5。'}
       </p>}
       {row && !editingResult && <p className={invalid ? 'solve-warning' : ''}>这里只填要减去的正整数倍数。</p>}
       {line ? <code className="solve-preview" aria-live="polite">{line}</code>

@@ -14,6 +14,7 @@ class Reading:
     text: str
     target: bool = False
     anchor: bool = False
+    component: bool = False
     continuation: bool = False
     row_result: bool = False
     display: str = ''
@@ -81,15 +82,23 @@ def _numeric(value: str) -> bool:
 def read_steps(ex, steps):
     """Infer a label only at an answer position or a recognizable expansion."""
     from .course_exercises import SAMPLE_PREFIX
+    from .math_input import collect_components, expand_notation
     from .process_coach import _expansion
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
     aliases = _aliases(ex)
+    spec = ex.get('_check')
+    cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s) for s in steps]
+    grouped = collect_components(spec, [text for text, _ in cleaned])
     result = []
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
-        value, caption = clean(original)
+        value, caption = cleaned[i]
+        if i in grouped and grouped[i] is None:
+            result.append(Reading(value, anchor=True, component=True))
+            continue
+        value = grouped.get(i) or expand_notation(spec, value)
         if kind == 'assumption':
             value = {'不一定': '不一定可逆', '不能': '不能推出可逆', '能': 'A一定可逆',
                      '不能推出': '不能推出可逆', '无法确定': '不能推出可逆'}.get(value, value)

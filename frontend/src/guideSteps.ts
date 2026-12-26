@@ -2,12 +2,23 @@
 export type Shape = 'number' | 'statement' | [rows: number, columns: number | null];
 
 export function numberText(input: string): string | null {
-  const text = input.normalize('NFKC').trim().replaceAll('−', '-');
-  const match = /^([+-]?\d+)(?:\s*\/\s*(\d+))?$/.exec(text);
+  // Translate only keyboard-width variants. NFKC would silently turn 2² into 22.
+  const text = input.trim().replace(/[０-９＋－／．]/g, ch =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replaceAll('−', '-');
+  if (text.length > 32) return null;
+  const decimal = /^([+-]?)(\d*)\.(\d+)$/.exec(text);
+  if (decimal) {
+    const whole = (decimal[2] || '0').replace(/^0+(?=\d)/, '');
+    const tail = decimal[3].replace(/0+$/, '');
+    if (+whole > 1e8 || (+whole === 1e8 && tail)) return null;
+    const sign = decimal[1] === '-' && (whole !== '0' || tail) ? '-' : '';
+    return sign + whole + (tail ? '.' + tail : '');
+  }
+  const match = /^([+-]?\d+)(?:\s*\/\s*([+-]?\d+))?$/.exec(text);
   if (!match) return null;
   const n = Number(match[1]), d = Number(match[2] ?? 1);
-  if (Math.abs(n) > 1e8 || d < 1 || d > 1e8) return null;
-  return String(n) + (match[2] ? '/' + d : '');
+  if (Math.abs(n) > 1e8 || !d || Math.abs(d) > 1e8) return null;
+  return String(d < 0 ? -n : n) + (match[2] ? '/' + Math.abs(d) : '');
 }
 
 export function starter(expr: string, value: string): string | null {
@@ -50,11 +61,23 @@ export function issueIndex(diagnosis: {first_issue: number | null} | null, dirty
   return dirty ? null : diagnosis?.first_issue ?? null;
 }
 
-export function inputCue(kind: string, goal: string) {
+export function inputCue(kind: string, goal: string, help?: string) {
+  if (kind === 'course' && help) return help;
   if (kind === 'assumption') return '可以直接回答能否推出，也可以先写已知条件。';
   if (kind === 'row') return '可直接填变换后的矩阵，也可以先写 R2 ← R2 − 倍数×R1。';
-  if (kind === 'product') return '每行放在一对方括号里。点「填格作答」可以逐格填写。';
+  if (kind === 'product') return '矩阵用方括号，同行用空格、换行用分号。也可以点「填格作答」。';
   if (kind === 'rank') return '可直接填秩。想检查过程时，把中间等式另写一行。';
   if (!goal) return '逐行写数值等式，每行一步';
   return '接着上一行算时，可以用等号开头。省略的过程不会自动算对。';
+}
+
+export function independentHint(ex?: {kind:string; id:string; input_help:string}) {
+  if (ex?.kind === 'assumption') return '填“能”或“不能”，判断给出的矩阵能否求逆。';
+  if (ex?.kind === 'course' || ex?.id === 'product-06') {
+    return ex.input_help.replace('分行写时用', '也可用').replace('分行写 λ', '写 λ');
+  }
+  if (ex?.kind === 'row' || ex?.kind === 'product') return '矩阵用方括号，同行用空格、换行用分号。';
+  if (ex?.kind === 'rank') return '填一个数，也可写 rank(A) = 数值。';
+  if (ex?.kind === 'det') return '填一个数，也可写 |A| = 数值。';
+  return '填写这道题的最终结果。';
 }

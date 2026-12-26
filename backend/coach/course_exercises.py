@@ -12,6 +12,7 @@ import random
 import sympy as sp
 
 from .course_catalog import NEW_TOPICS, TOPICS
+from .math_input import orientation
 
 
 PUBLIC_FIELDS = (
@@ -333,15 +334,25 @@ def _make_exercise(concept, number, q=1):
     latex = r',\quad '.join(name + '=' + sp.latex(sp.Matrix(rows)) for name, rows in matrices.items())
     if extra_latex:
         latex += r',\quad ' + extra_latex
-    result_format = ('列向量用 [[第一分量],[第二分量],...]' if mode in {'solution', 'nonzero-null', 'eigenvector', 'least-squares'}
-                     else '矩阵用 [[第一行],[第二行],...]，标量可用整数或分数')
+    if mode == 'spectrum':
+        help_text = '用逗号分隔特征值，顺序不限。重根按重数重复填，也可分行写 λ₁、λ₂ 等的值。'
+    elif orientation(check) == 'column':
+        help_text = '按列向量的分量顺序填数，用逗号隔开。也可以写成带转置符号的向量。'
+        if mode in {'solution', 'nonzero-null', 'eigenvector', 'least-squares'}:
+            help_text += f'分行写时用 {target}₁=…、{target}₂=…，每项写一次。'
+    elif orientation(check) == 'row':
+        help_text = '按题目要求的顺序写一行数，用逗号隔开。'
+    elif mode in {'basis', 'diagonalizer'} or task in {'quadratic_matrix2', 'quadratic_matrix3', 'quadratic_congruence'}:
+        help_text = '矩阵用方括号，同行用空格、换行用分号。' + ('每个向量写成一列。' if mode in {'basis', 'diagonalizer'} else '')
+    else:
+        help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
     return {
         'id': f'{concept}-{number:02d}', 'title': title, 'topic': TOPICS[concept]['title'],
         'concept_id': concept, 'chapter_id': TOPICS[concept]['chapter_id'], 'kind': 'course',
         'prompt': prompt + ' 所有向量与矩阵均在实数域。', 'latex': latex,
         'difficulty': '基础' if number <= 2 else '进阶', 'minutes': 6 if number == 1 else 8 if number == 2 else 10,
         'matrices': matrices, 'goal': target, 'sample_steps': [SAMPLE_PREFIX + target + ' = ' + _notation(wrong)],
-        'input_help': f'可直接填结果，也可写 {target} = 数值或矩阵。{result_format}。中间等式每行一步。中文证明保留为待核对。样例是需要你修正的错误教学示例。',
+        'input_help': help_text,
         '_check': check,
     }
 
@@ -396,12 +407,14 @@ def _matches(expected, value):
 
 def check_course_answer(expected: dict, submitted: str) -> bool:
     """Grade one numeric result; optional labels must name this task's exact target."""
-    from .engine import normalize, parse_value
+    from .engine import parse_value
+    from .math_input import expand_notation
+    from .short_steps import clean
 
     if not isinstance(submitted, str) or not submitted.strip() or len(submitted) > 800:
         return False
     try:
-        expression = normalize(submitted)
+        expression = expand_notation(expected, clean(submitted)[0])
         if '=' in expression:
             parts = expression.split('=')
             if len(parts) == 2 and parts[-1].strip() == expected['target']:
@@ -438,7 +451,9 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             result.append(item)
             continue
         if reading.anchor:
-            item.update(status='narration', channel='narration', confidence=0, reason='这一行写明要计算的量，下一行接着核对。')
+            item.update(status='narration', channel='narration', confidence=0,
+                        reason='这一项和后面连续编号的各项一起核对，结果见最后一项。' if reading.component
+                        else '这一行写明要计算的量，下一行接着核对。')
             result.append(item)
             continue
         try:
@@ -501,7 +516,7 @@ def build_variant(exercise: dict, seed: int | None = None) -> dict:
     rng = random.Random(seed)
     number = int(exercise['id'].rsplit('-', 1)[1])
     generated = _make_exercise(exercise['concept_id'], number, q=rng.randint(2, 18))
-    instruction = generated['prompt'] + f" 最终直接填写数值或矩阵，也可写 {generated['goal']} = 结果。"
+    instruction = generated['prompt']
     return {'exercise_id': exercise['id'], 'concept_id': exercise['concept_id'],
             'title': exercise['topic'] + ' · 独立检验', 'prompt': instruction + '\n' + generated['latex'],
             'instruction': instruction, 'latex': generated['latex'], 'answer': generated['_check'],

@@ -23,16 +23,20 @@ HINTS = {
 def normalize(text: str) -> str:
     text = text.strip().replace('−', '-').replace('–', '-').replace('×', '*').replace('÷', '/').replace('＝', '=')
     text = text.replace('（', '(').replace('）', ')').replace('，', ',').replace('²', '^2').replace('³', '^3')
-    text = text.replace('₁', '1').replace('₂', '2').replace('₃', '3').replace('←', '<-')
+    text = re.sub(r'(\\lambda|[rRxcvbpλ])([₁₂₃₄₅₆])(?![₀-₉])',
+                  lambda m: m[1] + str(ord(m[2]) - ord('₀')), text).replace('←', '<-')
     text = re.sub(r'\\(?:left|right|displaystyle|quad|qquad)', '', text)
     text = text.replace(r'\cdot', '*').replace(r'\times', '*').replace(r'\det', 'det')
     text = re.sub(r'\\operatorname\{(det|rank|tr)\}', r'\1', text)
     for _ in range(3):
         text = re.sub(r'\\frac\{([^{}]+)\}\{([^{}]+)\}', r'((\1)/(\2))', text)
     def matrix(match):
-        rows = match.group(1).split('\\\\')
-        return '[' + ','.join('[' + ','.join(row.strip().split('&')) + ']' for row in rows if row.strip()) + ']'
-    text = re.sub(r'\\begin\{[pbBvV]?matrix\}(.*?)\\end\{[pbBvV]?matrix\}', matrix, text, flags=re.S)
+        rows = [row.strip().split('&') for row in match[2].split('\\\\')]
+        if any(not x.strip() or ',' in x for row in rows for x in row):
+            return match[0]
+        return '[' + ','.join('[' + ','.join(row) + ']' for row in rows) + ']'
+    # Vertical bars around a matrix denote a determinant or norm, not the matrix.
+    text = re.sub(r'\\begin\{([pbB]?matrix)\}(.*?)\\end\{\1\}', matrix, text, flags=re.S)
     text = re.sub(r'\\lvert\s*([AB])\s*\\rvert\b', r'det(\1)', text)
     text = re.sub(r'\|\s*([AB])\s*\|', r'det(\1)', text)
     text = re.sub(r'\^\s*\{\s*(?:T|\\top|\\mathrm\{T\})\s*\}|ᵀ|\^\\top\b', '^T', text)
@@ -354,7 +358,7 @@ def generate_variant(exercise_id: str, seed: int | None = None) -> dict:
         latex = 'A=' + sp.latex(matrix)
     elif kind == 'product':
         other = sp.Matrix(matrix.cols, len(exercise['matrices']['B'][0]), lambda i, j: rng.randint(0, 4))
-        prompt, answer = '独立计算 AB。结果用 [[第一行],[第二行]] 填写。', str((matrix*other).tolist())
+        prompt, answer = '独立计算 AB。', str((matrix*other).tolist())
         latex = 'A=' + sp.latex(matrix) + r',\quad B=' + sp.latex(other)
     elif kind == 'row':
         k = rng.randint(1, 4)

@@ -87,7 +87,7 @@ import { useResource } from "./useResource";
 import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
-import { inputCue } from "./guideSteps";
+import { independentHint, inputCue } from "./guideSteps";
 import { choosePhoto, writingCue } from "./writing";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
@@ -216,6 +216,7 @@ export default function App() {
   const [answerResult, setAnswerResult] = useState<{
     correct: boolean;
     message: string;
+    format?: boolean;
   } | null>(null);
   const [thinkEnd, setThinkEnd] = useState(0);
   const [countdown, setCountdown] = useState(0);
@@ -675,8 +676,17 @@ export default function App() {
         first_correct: boolean;
         due_at: string | null;
         message: string;
-      }>(`/variants/${activeVariant.id}/answer`, "POST", { answer });
-      if (version !== workVersion.current) return;
+      }>(`/variants/${activeVariant.id}/answer`, "POST", { answer }).catch((err: unknown) => {
+        if (!(err instanceof APIError) || err.status !== 422) throw err;
+        if (version === workVersion.current) {
+          setAnswerResult({correct: false, format: true, message: err.message});
+          requestAnimationFrame(() => {
+            if (version === workVersion.current) document.getElementById('variant-answer')?.focus();
+          });
+        }
+        return null;
+      });
+      if (version !== workVersion.current || !result) return;
       variantDrafts.current.delete(activeVariant.id);
       if (variantEdit.current?.matches(drafts, "independent:" + activeVariant.id)) variantEdit.current.save(undefined);
       setVariantSaved("");
@@ -1557,7 +1567,7 @@ export default function App() {
                       )}
                       {!session && (inputMode === "text" || inputMode === "sample") && (
                         <div className="writing-example">
-                          <p>{inputCue(exercise.kind, exercise.goal)}</p>
+                          <p>{inputCue(exercise.kind, exercise.goal, exercise.input_help)}</p>
                           <button
                             className="text-button"
                             disabled={!!busy || !!session}
@@ -1814,24 +1824,36 @@ export default function App() {
                             onClick={()=>start(activeVariant.exercise_id,examReturn)}>重练原题</button>
                         </div> : <form onSubmit={submitAnswer}>
                           <label htmlFor="variant-answer">你的答案</label>
+                          <p id="variant-format" className="variant-format">
+                            {independentHint(exercises.find(e=>e.id===activeVariant.exercise_id))}
+                          </p>
                           <input
                             id="variant-answer"
                             autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            aria-describedby={"variant-format" + (answerResult?.format ? " variant-response" : "")}
+                            aria-invalid={answerResult?.format || undefined}
                             value={answer}
                             maxLength={800}
                             onChange={(e) => {
                               const value = e.target.value;
                               setAnswer(value);
+                              setAnswerResult(null);
                               const result = variantEdit.current?.save(value || undefined);
                               if (result === "unavailable") variantDrafts.current.set(activeVariant.id,value);
                               else variantDrafts.current.delete(activeVariant.id);
                               setVariantSaved(result === "conflict" ? "其他页面已更改答案，本页暂未保存"
                                 : result !== "saved" ? "草稿未保存，请勿离开" : value ? "已自动保存到本机" : "");
                             }}
-                            placeholder="填写数值、分数或 [[第一行],[第二行]]"
+                            placeholder="在这里填最终结果"
                             disabled={activeVariant.completed || !!busy}
                           />
                           {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
+                          {answerResult?.format && <div className="answer-result" id="variant-response" role="alert">
+                            <CircleDashed size={20} />
+                            <div><strong>请检查写法，答案已保留</strong><p>{answerResult.message}</p></div>
+                          </div>}
                           <button
                             className="button primary"
                             type="submit"
@@ -1851,8 +1873,9 @@ export default function App() {
                               : "提交我的答案"}
                           </button>
                         </form>}
-                        {answerResult && !variantLocked(activeVariant) && (
+                        {answerResult && !answerResult.format && !variantLocked(activeVariant) && (
                           <div
+                            id="variant-response"
                             className={
                               "answer-result " +
                               (answerResult.correct ? "correct" : "")

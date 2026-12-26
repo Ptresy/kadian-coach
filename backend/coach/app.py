@@ -678,7 +678,14 @@ def create_app(data_dir=None, testing=False):
         if not row: raise HTTPException(404, '练习不存在。')
         if row.completed: raise HTTPException(409, '这道练习已经完成，不会重复计入记录。')
         if not can_answer_variant(row): raise HTTPException(409, '本题尝试已达到上限，请回到知识卡复习。')
-        correct = check_answer(row.payload['answer'], body.answer)
+        from .math_input import FormatIssue, variant_expression
+        try:
+            expression = variant_expression(row.payload, body.answer)
+        except FormatIssue as issue:
+            raise HTTPException(422, f'本次不计作答。{issue}') from None
+        except (ValueError, TypeError, ArithmeticError, AttributeError):
+            raise HTTPException(422, '没有读懂答案格式，本次不计作答。请检查题目要求、括号和分母，只填最终结果。') from None
+        correct = check_answer(row.payload['answer'], expression)
         attempts = row.attempts + 1
         first_correct = correct if row.first_correct is None else row.first_correct
         due_at = now()+timedelta(days=3) if correct and not row.is_retest else row.due_at

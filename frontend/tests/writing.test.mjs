@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { insertSymbol, writingCue, editFormula, hasBlankSlot } from '../src/writing.ts';
-import { inputCue } from '../src/guideSteps.ts';
+import { independentHint, inputCue } from '../src/guideSteps.ts';
+
+test('练习页和独立变式共用写法提示，不把原题数据带给变式', () => {
+  const vector = {kind: 'course', id: 'linear-systems-01', input_help:'按分量顺序填数'};
+  assert.equal(independentHint(vector), inputCue(vector.kind, 'x', vector.input_help));
+  assert.match(independentHint({kind:'product', id:'product-06',input_help:'只填一个数'}), /一个数/);
+  assert.match(independentHint({kind:'product', id:'product-01',input_help:'原题算式'}), /分号/);
+  assert.match(independentHint({kind:'assumption', id:'inverse-01',input_help:'原题算式'}), /不能/);
+  assert.doesNotMatch(independentHint({kind:'det',id:'det-01',input_help:'原题算式'}), /原题/);
+});
 
 test('作答提示说明可以省略左侧名称，矩阵和判断题保留专用入口', () => {
   assert.match(writingCue('det', 'det(A)', 0), /直接填结果/);
