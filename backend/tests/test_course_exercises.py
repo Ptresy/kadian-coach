@@ -376,3 +376,75 @@ def test_public_exercises_hide_all_internal_validation_and_are_detached():
         assert len(hints) == len(set(hints)) == 3
         assert all(10 <= len(hint) <= 180 for hint in hints)
         assert all('答案是' not in hint for hint in hints)
+
+
+def _category(check):
+    """Group large answers by the mathematical distinction being practised."""
+    task, raw = check['task'], check['value']
+    if task in ('independence_det', 'inner_product'):
+        return int(sp.sign(int(raw)))
+    if task == 'positive_flag':
+        a = sp.Matrix(check['matrices']['A'])
+        if raw == '1':
+            return 'positive'
+        return 'singular' if not a.det() else 'negative direction'
+    if task == 'leading_minors':
+        m, d = json.loads(raw)[0]
+        return 'zero first' if not m else 'positive' if m > 0 and d > 0 else 'boundary' if not d else 'other'
+    if raw.startswith('['):
+        return tuple(json.loads(raw)[0])
+    return int(raw)
+
+
+@pytest.mark.parametrize('key,groups', [
+    ('linear-systems-03', {(1, 1), (1, 2), (2, 2), (2, 3)}),
+    ('homogeneous-systems-04', {1, 2, 3}),
+    ('linear-independence-01', {-1, 0, 1}),
+    ('linear-independence-03', {1, 2, 3}),
+    ('basis-dimension-04', {1, 2, 3}),
+    ('orthogonality-01', {-1, 0, 1}),
+    ('diagonalization-04', {1, 2, 3}),
+    ('positive-definite-01', {'positive', 'zero first', 'boundary', 'other'}),
+    ('positive-definite-02', {(1, 0, 1), (0, 1, 1), (1, 1, 0), (2, 0, 0), (0, 2, 0)}),
+    ('positive-definite-03', {(1, 1, 1), (2, 1, 0), (1, 2, 0)}),
+    ('positive-definite-04', {'positive', 'singular', 'negative direction'}),
+])
+def test_independent_questions_change_the_reasoning_not_just_the_numbers(key, groups):
+    source = BY_ID[key]
+    counts = Counter()
+    for seed in range(80):
+        payload = build_variant(source, seed)
+        private = payload['answer']
+        assert payload['latex'] != source['latex']
+        assert payload['prompt'] == payload['instruction'] + '\n' + payload['latex']
+        result = _category(private)
+        # Include cases beyond the first seeds, especially singular boundaries.
+        if counts[result] < 3 or seed % 11 == 0:
+            assert private['value'] == notation(independent_answer(private))
+            assert check_course_answer(private, private['value'])
+            if private['task'] == 'defective_dimension':
+                a = sp.Matrix(private['matrices']['A'])
+                assert a.eigenvals() == {private['parameters']['eigenvalue']: 3}
+            if key.startswith('positive-definite-'):
+                a = sp.Matrix(private['matrices']['A'])
+                assert a.is_symmetric()
+                if result == 'singular':
+                    assert a.is_positive_semidefinite
+        counts[result] += 1
+    assert set(counts) == groups and min(counts.values()) >= 3, counts
+    if key == 'positive-definite-04':
+        assert 24 <= counts['positive'] <= 56, counts
+        early = {build_variant(source, i)['answer']['value'] for i in range(25)}
+        assert early == {'0', '1'}
+
+
+def test_preexisting_variant_is_still_checked_with_the_original_givens():
+    from coach.math_input import variant_expression
+    old = json.loads(json.dumps({
+        'exercise_id': 'positive-definite-03',
+        'answer': {'mode': 'exact', 'target': 'n', 'task': 'inertia_indefinite',
+                   'matrices': {'A': [[10, 1], [1, -10]]}, 'parameters': {}, 'value': '[[1, 1, 0]]'},
+    }))
+    raw = variant_expression(old, '负=1，正=1，零=0')
+    assert check_course_answer(old['answer'], raw)
+    assert not check_course_answer(old['answer'], '[[1,1,1]]')

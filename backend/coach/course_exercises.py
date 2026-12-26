@@ -13,6 +13,7 @@ import sympy as sp
 
 from .course_catalog import NEW_TOPICS, TOPICS
 from .math_input import orientation
+from . import variant_patterns as patterns
 
 
 PUBLIC_FIELDS = (
@@ -31,7 +32,7 @@ def _rows(value):
     return [[int(entry) for entry in row] for row in sp.Matrix(value).tolist()]
 
 
-def _make_exercise(concept, number, q=1):
+def _make_exercise(concept, number, q=1, *, rng=None):
     matrices, parameters = {}, {}
     mode, target, value, extra_latex = 'exact', 'd', None, ''
     if concept == 'determinant-properties':
@@ -74,8 +75,10 @@ def _make_exercise(concept, number, q=1):
             prompt = 'Ax=b 有自由变量。本题只要求一个特解，提交三行一列的 x；任何满足全部方程的特解均可，不要求通解。'
         elif number == 3:
             task, title = 'system_inconsistent', '用两个秩识别矛盾方程'
-            a = sp.Matrix([[1, q], [2, 2 * q], [3, 3 * q]])
-            b = sp.Matrix([1, 2, 4])
+            if rng is None:
+                a, b = sp.Matrix([[1, q], [2, 2 * q], [3, 3 * q]]), sp.Matrix([1, 2, 4])
+            else:
+                a, b = patterns.augmented(q, rng)
             mode, target = 'exact', 'r'
             prompt = '检查 Ax=b 是否有解。提交一行两列 r=[[rank(A),rank([A|b])]]，按系数矩阵、增广矩阵的顺序填写。'
             value = sp.Matrix([[a.rank(), a.row_join(b).rank()]])
@@ -102,7 +105,8 @@ def _make_exercise(concept, number, q=1):
             prompt = '求 Ax=0 的完整基础解系。把基向量作为矩阵 B 的列，行数应为 4；需要覆盖整个解空间，不能只给一个解。'
         else:
             task, title = 'null_dimension', '秩与未知数个数决定解空间维数'
-            a = sp.Matrix([[1, q, 0, 1], [2, 2 * q, 0, 2], [0, 0, 1, 1]])
+            a = (sp.Matrix([[1, q, 0, 1], [2, 2 * q, 0, 2], [0, 0, 1, 1]])
+                 if rng is None else patterns.ranked_rows(q, 4, rng))
             mode, target, value = 'exact', 'd', a.cols - a.rank()
             prompt = 'A 有 4 列。求齐次方程 Ax=0 的解空间维数，提交 d 的数值。注意重复约束不会减少新的自由度。'
         matrices = {'A': _rows(a)}
@@ -135,7 +139,7 @@ def _make_exercise(concept, number, q=1):
     elif concept == 'linear-independence':
         if number == 1:
             task, title = 'independence_det', '用二阶行列式检查两个方向'
-            a = sp.Matrix([[1, q], [1, q + 2]])
+            a = sp.Matrix([[1, q], [1, q + 2]]) if rng is None else patterns.plane_pair(q, rng)
             value = a.det()
             prompt = 'A 的两列是平面向量。求 d=det(A) 的数值，用它检查两列是否线性无关。'
         elif number == 2:
@@ -145,7 +149,8 @@ def _make_exercise(concept, number, q=1):
             prompt = 'A 的三列是二维向量。给出一组非平凡线性关系：提交三行一列的非零 c，使 Ac=0。'
         elif number == 3:
             task, title = 'independence_rank', '三维向量组的独立信息数'
-            a = sp.Matrix([[1, q, 0], [0, 1, 1], [1, q + 1, 1]])
+            a = (sp.Matrix([[1, q, 0], [0, 1, 1], [1, q + 1, 1]])
+                 if rng is None else patterns.ranked_rows(q, 3, rng))
             target, value = 'r', a.rank()
             prompt = 'A 的三列是三维向量。通过消元求它们的秩，提交 r；不要仅根据向量个数断言无关。'
         else:
@@ -173,7 +178,8 @@ def _make_exercise(concept, number, q=1):
             prompt = 'A 的三列按顺序给出一组基。求向量 b 在这组有序基下的坐标，提交三行一列的 c。'
         else:
             task, title = 'basis_dimension', '生成向量个数与空间维数'
-            a = sp.Matrix([[1, 0, q, 1], [0, 1, 1, q], [0, 0, 1, 1]])
+            a = (sp.Matrix([[1, 0, q, 1], [0, 1, 1, q], [0, 0, 1, 1]])
+                 if rng is None else patterns.ranked_rows(q, 4, rng))
             value = a.rank()
             prompt = '四个生成向量作为 A 的列给出。求 span(A 的列) 的维数，提交 d；维数不一定等于生成向量个数。'
         if not matrices:
@@ -181,7 +187,8 @@ def _make_exercise(concept, number, q=1):
     elif concept == 'orthogonality':
         if number == 1:
             task, title = 'inner_product', '点积如何检查正交'
-            u, v = sp.Matrix([1, q, -1]), sp.Matrix([q, -1, 2])
+            u, v = ((sp.Matrix([1, q, -1]), sp.Matrix([q, -1, 2]))
+                    if rng is None else patterns.dot_pair(q, rng))
             matrices, target, value = {'u': _rows(u), 'v': _rows(v)}, 's', u.dot(v)
             prompt = '在标准欧氏内积下计算 s=uᵀv。提交点积数值，再根据它是否为零理解正交条件。'
         elif number == 2:
@@ -257,7 +264,8 @@ def _make_exercise(concept, number, q=1):
             a = change * sp.diag(q, q, q + 2) * change.inv()
         else:
             task, title = 'defective_dimension', '特征向量不足的三阶矩阵'
-            a = sp.Matrix([[q, 1, 0], [0, q, 1], [0, 0, q]])
+            a = (sp.Matrix([[q, 1, 0], [0, q, 1], [0, 0, q]])
+                 if rng is None else patterns.single_eigenvalue(q, rng))
             mode, target = 'exact', 'd'
             parameters = {'eigenvalue': q}
             value = a.rows - (a - q * sp.eye(a.rows)).rank()
@@ -293,23 +301,28 @@ def _make_exercise(concept, number, q=1):
     elif concept == 'positive-definite':
         if number == 1:
             task, title = 'leading_minors', '正定判别需要全部顺序主子式'
-            a = sp.Matrix([[q + 1, 1], [1, q + 2]])
+            a = sp.Matrix([[q + 1, 1], [1, q + 2]]) if rng is None else patterns.minor_pair(q, rng)
             target, value = 'm', sp.Matrix([[a[0, 0], a.det()]])
             prompt = 'A 是实对称矩阵。按一阶、二阶顺序提交顺序主子式 m=[[Δ₁,Δ₂]]，用 Sylvester 判据检查正定性。'
         elif number == 2:
             task, title = 'inertia_semidefinite', '半正定与正定的边界'
-            a = sp.Matrix([[q * q, q], [q, 1]])
-            target, value = 'n', sp.Matrix([[1, 0, 1]])
+            target = 'n'
+            a, value = ((sp.Matrix([[q * q, q], [q, 1]]), sp.Matrix([[1, 0, 1]]))
+                        if rng is None else patterns.inertia_form(q, rng, mixed=False))
             prompt = '求 A 的惯性计数，提交 n=[[正特征值个数,负特征值个数,零特征值个数]]，均按重数计。零特征值会影响是否严格正定。'
         elif number == 3:
             task, title = 'inertia_indefinite', '不定二次型包含两种符号'
-            a = sp.Matrix([[q, 1], [1, -q]])
-            target, value = 'n', sp.Matrix([[1, 1, 0]])
+            target = 'n'
+            a, value = ((sp.Matrix([[q, 1], [1, -q]]), sp.Matrix([[1, 1, 0]]))
+                        if rng is None else patterns.inertia_form(q, rng, mixed=True))
             prompt = '求实对称矩阵 A 的惯性计数，提交 n=[[正特征值个数,负特征值个数,零特征值个数]]，均按重数计。'
         else:
             task, title = 'positive_flag', '三阶矩阵不能只看前两阶主子式'
-            change = sp.Matrix([[1, 1, 0], [0, 1, 1], [0, 0, 1]])
-            a = change.T * sp.diag(q, q + 1, q - 2) * change
+            if rng is None:
+                change = sp.Matrix([[1, 1, 0], [0, 1, 1], [0, 0, 1]])
+                a = change.T * sp.diag(q, q + 1, q - 2) * change
+            else:
+                a = patterns.positive_form(q, rng)
             target, value = 'p', sp.Integer(int(all(a[:k, :k].det() > 0 for k in range(1, 4))))
             prompt = '判断三阶实对称矩阵 A 是否正定：正定提交 p=1，否则提交 p=0。检查全部顺序主子式；非正定并不自动表示不定。'
         matrices = {'A': _rows(a)}
@@ -558,7 +571,7 @@ def build_variant(exercise: dict, seed: int | None = None) -> dict:
     """Regenerate the actual mathematical givens; q=1 is reserved for the source."""
     rng = random.Random(seed)
     number = int(exercise['id'].rsplit('-', 1)[1])
-    generated = _make_exercise(exercise['concept_id'], number, q=rng.randint(2, 18))
+    generated = _make_exercise(exercise['concept_id'], number, q=rng.randint(2, 18), rng=rng)
     instruction = generated['prompt']
     return {'exercise_id': exercise['id'], 'concept_id': exercise['concept_id'],
             'title': exercise['topic'] + ' · 独立检验', 'prompt': instruction + '\n' + generated['latex'],
