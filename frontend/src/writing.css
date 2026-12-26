@@ -79,6 +79,14 @@
   overscroll-behavior-x:contain;
 }
 .answer-sheet .reading-line .katex-display {margin:0; width:max-content; min-width:100%;}
+.answer-sheet .reading-equality {
+  display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:center; gap:2px 5px;
+  min-width:0; padding-block:3px; color:#163842;
+}
+.answer-sheet .reading-equality .math-inline {
+  flex:none; max-width:100%; font-size:15px; overflow-x:auto; white-space:nowrap;
+  overscroll-behavior-x:contain; padding:2px 0;
+}
 .answer-sheet .step-verdict.separate-outcome p {color:#624317;}
 .answer-sheet .step-verdict {color:#106652;scroll-margin-top:90px;}
 .answer-sheet .step-verdict.incorrect {color:#974708;}

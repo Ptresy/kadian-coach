@@ -89,7 +89,7 @@ import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
-import { choosePhoto, writingCue, notationKeys, readbackMatrix } from "./writing";
+import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic } from "./writing";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
@@ -1467,7 +1467,10 @@ export default function App() {
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
                           const issue = reviewed?.first_issue === index;
-                          const readback = result?.interpreted_as && !dirty ? readbackMatrix(result.interpreted_as) : null;
+                          const interpreted = !dirty && result?.interpreted_as;
+                          const arithmetic = interpreted && (result.status === "verified" || result.status === "incorrect")
+                            ? readbackArithmetic(interpreted) : null;
+                          const readback = interpreted ? arithmetic ?? readbackMatrix(interpreted) : null;
                           // An implicit target may depend on which line is last.
                           const valid = (!dirty || (!result?.interpreted_as && result?.status !== "narration")) &&
                             (changedAt === -1 || index < changedAt) && result?.text === step;
@@ -1541,7 +1544,11 @@ export default function App() {
                                       : LABELS[state]}</strong>
                                       {result.interpreted_as && <div className="reading-line">
                                         <span>按此核对{readback ? " · " + readback.shape : ""}</span>
-                                        {readback ? <MathBlock value={readback.latex} /> : <code>{result.interpreted_as}</code>}
+                                        {arithmetic ? <div className="reading-equality">
+                                          {arithmetic.latex.split('=').map((part, n) => (
+                                            <MathBlock inline key={n} value={n ? '=' + part : part} />
+                                          ))}
+                                        </div> : readback ? <MathBlock value={readback.latex} /> : <code>{result.interpreted_as}</code>}
                                       </div>}
                                     <p>{last ? "只核对了末行结果。第 " + ((session?.diagnosis.first_issue ?? 0) + 1) + " 步仍需检查，整题尚未通过。"
                                       : state === "narration" && reviewed?.steps.some(s=>s.status!=="narration")

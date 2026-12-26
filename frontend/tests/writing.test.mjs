@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { insertSymbol, writingCue, editFormula, hasBlankSlot, notationKeys, readbackMatrix } from '../src/writing.ts';
+import { insertSymbol, writingCue, editFormula, hasBlankSlot, notationKeys, readbackMatrix, readbackArithmetic } from '../src/writing.ts';
+
+test('按核验后的乘除顺序显示算式，保留简单结果和无法确定的原文', () => {
+  assert.deepEqual(readbackArithmetic('det(A)=2*(4)-3*(1)=5'), {
+    shape: '算式', latex: '\\det(A)=2\\times (4)-3\\times (1)=5',
+  });
+  assert.equal(readbackArithmetic('d=((10)/(2))').latex, 'd=\\frac{10}{2}');
+  assert.equal(readbackArithmetic('d=-1/2').latex, 'd=\\frac{-1}{2}');
+  assert.equal(readbackArithmetic('d=2/(1+3)').latex, 'd=2/(1+3)');
+  for (const s of ['det(A)=5', 'x=[[2/3]]', 'x=t*(2)', 'd=2*3#comment', 'd=2**3', 'd=1 2*3',
+    'd=2*(4', 'd=3)*2', 'd=3*\\unknown', 'd=1.2..3*4', 'd=2//4']) {
+    assert.equal(readbackArithmetic(s), null, s);
+  }
+});
 
 test('用判题端给出的行列顺序显示矩阵，不替学生转置或合并相邻数字', () => {
   assert.deepEqual(readbackMatrix('B=[[1,-1/2],[0,3],[1,2.5]]'), {

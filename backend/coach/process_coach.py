@@ -178,7 +178,9 @@ def explain(ex, diagnosis):
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'
         i = diagnosis.get('first_issue')
-        if i is not None and ex.get('_check'):
+        if i is not None and steps[i].get('format_issue'):
+            label, detail = '请确认写法', steps[i]['reason']
+        elif i is not None and ex.get('_check'):
             from .vector_notation import notation_hint
 
             from .characteristic import hint as polynomial_hint

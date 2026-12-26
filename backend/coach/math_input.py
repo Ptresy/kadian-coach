@@ -293,7 +293,13 @@ def variant_expression(payload, submitted):
         entries.pop(0)
     if len(entries) != 1 or not entries[0]:
         raise FormatIssue('请填一个完整的最终结果，不需要写推导。')
-    value = parse_value(entries[0])
+    try:
+        value = parse_value(entries[0])
+    except ValueError as exc:
+        from .written_math import issue
+        if hint := issue(entries[0]):
+            raise FormatIssue(hint) from exc
+        raise
     if (ex['kind'] == 'product' and len(ex['matrices']['A']) == 1
             and len(ex['matrices']['B'][0]) == 1 and getattr(value, 'is_number', False)):
         return '[[' + entries[0] + ']]'

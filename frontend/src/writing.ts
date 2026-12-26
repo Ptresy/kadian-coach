@@ -86,6 +86,34 @@ export function readbackMatrix(reading: string) {
   };
 }
 
+// Only called for parsed equalities. Do not infer new grouping, simplify a
+// calculation, or accept arbitrary markup from the original line.
+export function readbackArithmetic(reading: string) {
+  if (reading.length > 240 || !/[*/]/.test(reading) || /(\*\*|\/\/)/.test(reading)) return null;
+  const parts = reading.split('=');
+  if (parts.length < 2 || parts.length > 6) return null;
+  const expressions: string[] = [];
+  for (const source of parts) {
+    const value = source.trim();
+    if (value === 'det(A)') { expressions.push('\\det(A)'); continue; }
+    if (value === 'rank(A)') { expressions.push('\\operatorname{rank}(A)'); continue; }
+    if (value === 'd' || value === 'r') { expressions.push(value); continue; }
+    if (!/^[0-9+*/(). -]+$/.test(value) || !/\d/.test(value) || /[\d.]\s+[\d.]|\.\./.test(value)) return null;
+    let depth = 0;
+    for (const ch of value) {
+      if (ch === '(') depth++;
+      if (ch === ')' && --depth < 0) return null;
+    }
+    if (depth) return null;
+    const shown = value
+      .replace(/^([+-]?\d+)\/([1-9]\d*)$/, '\\frac{$1}{$2}')
+      .replace(/\(\(([+-]?\d+)\)\/\(([+-]?\d+)\)\)/g, '\\frac{$1}{$2}')
+      .replaceAll('*', '\\times ');
+    expressions.push(shown);
+  }
+  return { shape: '算式', latex: expressions.join('=') };
+}
+
 export function notationKeys(exercise: WritingExercise | undefined, draft: string): [string, string][] {
   if (!exercise || exercise.kind !== 'course') return [];
   const { goal, concept_id } = exercise;

@@ -68,8 +68,24 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check(expanded.coach.process==='supported'&&expanded.goal_reached,'chained equality');
     await reading.nth(1).waitFor();
     await screen(320,reading.first(),'chain');
+    await button('删除第 2 步').click();
+    await step(1).fill('1/2(10)');
+    const unclear=await submit(true);
+    check(unclear.status==='uncertain'&&unclear.coach.detail.includes('分母'),'ask about ambiguous division');
+    await page.getByText(/除号后紧接括号有两种读法/).first().waitFor();
+    const original='\\[ |A|=2(4)−3(1)=\\boxed{5} \\]';
+    await step(1).fill(original);
+    const corrected=await submit(true);
+    check(corrected.goal_reached&&corrected.coach.process==='supported','formatted answer');
+    check((await step(1).inputValue())===original,'raw math was changed');
+    const math=reading.locator('.katex');
+    await math.nth(2).waitFor();
+    const shown=(await math.locator('annotation').allTextContents()).join('');
+    check(shown.includes('\\times')&&shown.endsWith('=5'),'missing product signs or final answer');
+    check(await reading.locator('.math-inline').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1)),'clipped numeric result');
+    await screen(320,reading.first(),'wrapped');
     check(!errors.length,'unexpected calls or errors '+errors);
-    return ['mixed','result_only','supported'];
+    return ['mixed','result_only','supported','ambiguous','wrapped'];
   }finally{
     const cleaned=await page.evaluate(async({endpoint,id})=>{
       const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};

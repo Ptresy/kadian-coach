@@ -8,6 +8,7 @@ import re
 from typing import TYPE_CHECKING
 
 from .engine import normalize, parse_value
+from .written_math import issue, presentation, products
 
 if TYPE_CHECKING:
     from .characteristic import Polynomial
@@ -32,7 +33,7 @@ class Reading:
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
 _CONCLUSION = re.compile(r'^(?:∴|所以|故|因此|从而|可得|得到|可知|于是)\s*[,，:：]?\s*')
-_ANSWER = re.compile(r'^(?:(?:最终)?(?:答案|结果)(?:为|是)?|答|解为)\s*[:：]?\s*')
+_ANSWER = re.compile(r'^(?:(?:最终|最后)?(?:答案|结果)(?:为|是)?|答|解为|计算得(?:到)?|最后为)\s*[:：]?\s*')
 
 
 def clean(text: str) -> tuple[str, bool]:
@@ -41,21 +42,8 @@ def clean(text: str) -> tuple[str, bool]:
     value, caption = _ANSWER.subn('', value, count=1)
     if value.endswith('。'):
         value = value[:-1].strip()
-    if value.startswith('$') and value.endswith('$') and value.count('$') == 2:
-        value = value[1:-1].strip()
-    if value.startswith(r'\(') and value.endswith(r'\)'):
-        value = value[2:-2].strip()
-    box = re.fullmatch(r'([^=\n]{1,70}=\s*)?\\boxed\{(.+)}', value, re.S)
-    if box:
-        body = box[2]
-        depth = 0
-        for ch in body:
-            depth += (ch == '{') - (ch == '}')
-            if depth < 0:
-                break
-        if not depth:
-            value = (box[1] or '') + body.strip()
-    return normalize(value), bool(caption)
+    value = presentation(value.replace('＝','='))
+    return products(normalize(value)), bool(caption)
 
 
 def _aliases(ex):
@@ -154,7 +142,7 @@ def read_steps(ex, steps):
 
         value = re.sub(r'^(行列式(?:的值)?|(?:矩阵)?A的秩|秩)\s*(?:为|是|[:：])\s*', r'\1=', value)
         sides = [part.strip() for part in value.split('=')]
-        continued = i+1 < len(steps) and normalize(steps[i+1]).startswith('=')
+        continued = i+1 < len(steps) and lines[i+1].startswith('=')
         terminal = i+1 == len(steps)
         # A bare target followed by a continuation names the quantity. It
         # supplies no numeric evidence of its own.
@@ -211,6 +199,11 @@ def row_matrix(ex):
 
 def compare_last(ex, diagnosis, readings):
     """Report a final value independently. Never clear a failed or unknown step."""
+    for step, reading in zip(diagnosis['steps'], readings):
+        if step['status'] == 'uncertain' and step['channel'] == 'unverified':
+            if hint := issue(reading.text):
+                step['reason'] = hint
+                step['format_issue'] = True
     first = diagnosis['first_issue']
     if first is None or first >= len(readings)-1 or not readings[-1].target:
         return diagnosis
