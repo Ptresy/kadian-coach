@@ -10,10 +10,10 @@ type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
 };
-type GivenMatrix = {
-  kind: 'matrix'; label: string; entries: string[][]; rows: number; columns: number; actions: string[];
-};
-type Result = MathWork | GivenMatrix | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
+type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
+  { kind: 'pair'; operands: MatrixInput[]; compatible: boolean; actions: string[] };
+type Result = MathWork | MatrixChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
 export type CheckBody = { question: string; previous?: string | string[] } |
   { context: { exercise_id: string; steps: string[] } };
 
@@ -55,7 +55,7 @@ function Walk({ result }: { result: MathWork }) {
       <div className="site-source">
         <span>{unknowns
           ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
-          : result.carried ? '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
+          : result.carried ? inputs.length === 2 ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
           {inputs.map((expr, i) => <MathBlock key={i} value={expr} />)}
         </div>
@@ -98,6 +98,7 @@ const samples = [
   'A=[1 2 3;2 4 6]，求 Ax=0 的基础解系',
   '求 [2 1;0 2] 的特征值与特征向量',
   '求 [2 1;1 2] 的相似对角化',
+  'A=[1 2;0 1]，B=[2 0;1 3]，求 2A−B',
 ];
 
 type Props = {
@@ -107,21 +108,32 @@ type Props = {
   canReselect: boolean;
 };
 
-function MatrixMenu({ matrix, choose }: { matrix: GivenMatrix; choose: (action: string) => void }) {
+function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action: string) => void }) {
+  const inputs = matrix.kind === 'pair' ? matrix.operands : [matrix];
+  const compare = matrix.kind === 'pair' && matrix.actions.includes('AB') && matrix.actions.includes('BA');
   return (
     <div className="matrix-choice">
-      <span>矩阵 {matrix.label} · {matrix.rows} 行 × {matrix.columns} 列</span>
-      <RowBoard rows={matrix.entries} label={matrix.label} />
+      <div className="choice-inputs">
+        {inputs.map(item => (
+          <div key={item.label}>
+            <span>矩阵 {item.label} · {item.rows} 行 × {item.columns} 列</span>
+            <RowBoard rows={item.entries} label={item.label} />
+          </div>
+        ))}
+      </div>
       {matrix.actions.length ? (
         <>
           <h4>想算什么？</h4>
-          <p>选一项加入问题并验算。可以随时换一项。</p>
-          <div role="group" aria-label="选择矩阵运算">
+          <p>{compare ? '换个顺序，AB 和 BA 可能不同。' : '选一项加入问题并验算。可以随时换一项。'}</p>
+          <div role="group" aria-label="选择矩阵运算"
+            className={matrix.kind === 'pair' && matrix.actions.length >= 3 ? 'pair-operations' : undefined}>
             {matrix.actions.map(name => (
               <button type="button" key={name} onClick={() => choose(name)}>{name}</button>
             ))}
           </div>
         </>
+      ) : matrix.kind === 'pair' && !matrix.compatible ? (
+        <p>两个矩阵行列数不同，无法直接相加减。两个顺序相乘时，左侧列数都和右侧行数不同。请核对行列或单独输入一个矩阵。</p>
       ) : <p>原文接近字数上限，请先返回精简一下。</p>}
     </div>
   );
@@ -149,7 +161,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
       <h3><Calculator size={18} />{free ? '本站验算' : '本站核对草稿'}</h3>
       <p className="site-note">由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。</p>
       {canReselect && <button type="button" className="matrix-return" onClick={() => calculate()}>
-        <ChevronLeft size={15} />同一矩阵，换个运算
+        <ChevronLeft size={15} />{result?.kind === 'math' && result.source.includes(',\\quad ') ? '用这两个矩阵，换个运算' : '同一矩阵，换个运算'}
       </button>}
       {blank ? (
         <div className="site-examples">
@@ -166,7 +178,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect }: Prop
         </div>
       ) : !result ? (
         <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>正在验算…</p>
-      ) : result.kind === 'matrix' ? (
+      ) : result.kind === 'matrix' || result.kind === 'pair' ? (
         <MatrixMenu matrix={result} choose={calculate} />
       ) : result.kind === 'math' ? (
         <Walk result={result} />

@@ -1218,10 +1218,16 @@ dialog.tutor-window[data-compact='true'] {
 .site-original p,.site-check blockquote {white-space:pre-wrap; overflow-wrap:anywhere; color:#25474e;}
 .site-check blockquote {padding:7px 9px; margin:6px 0; background:white; border-radius:8px; font-family:monospace;}
 .site-examples {margin-top:15px;}
-.matrix-choice > span {font-size:14px;color:#46646a;}
+.choice-inputs {display:flex; flex-wrap:wrap; gap:8px 12px;}
+.choice-inputs > div {flex:1 1 auto; min-width:0; max-width:100%;}
+.choice-inputs > div > span {font-size:14px;color:#46646a;}
 .matrix-choice h4 {margin:10px 0 3px; font-size:17px; color:#0a393b;}
 .matrix-choice p {font-size:14px; margin:0 0 12px; color:#425e65;}
 .matrix-choice [role=group] {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;}
+.matrix-choice [role=group].pair-operations {grid-template-columns:repeat(6,minmax(0,1fr));}
+.pair-operations > button {grid-column:span 2;}
+.pair-operations > button:nth-child(n+4) {grid-column:span 3;}
+.matrix-choice [role=group] > button:only-child {grid-column:1/-1;}
 .tutor-window .matrix-choice button {
   color:#006253; background:white; border-radius:10px; border:1px solid #bcdbd2;
   padding:7px 4px; min-height:46px; font-size:15px; font-weight:600;

@@ -72,7 +72,7 @@ def test_understands_observed_free_question_shapes(prompt, operation, expected):
         '求 [1# 2;3 4] 的秩',
         '求 [1;2;3;4;5] 的秩',
         '求 [1 2;3 4] 和 [2 1;1 2] 的逆',
-        'A=[1 2;3 4]，B=[2 1;1 2]，求 A+B',
+        'A=[1 2;3 4]，B=[2 1;1 2]，求 A+B 的秩',
         'x²+y=1,x-y=2',
         'xy=2, x+y=1',
         'x+y=2, x>0',

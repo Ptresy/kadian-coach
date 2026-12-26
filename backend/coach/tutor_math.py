@@ -9,6 +9,7 @@ from dataclasses import replace
 import sympy as sp
 
 from .tutor_inputs import Task, read_task
+from .tutor_operations import matrix_operation
 from .tutor_spaces import eigenspaces, kernel
 from .tutor_work import Work, reduce_rows, tex
 
@@ -84,34 +85,14 @@ def _roots(a):
 
 
 def evaluate(task: Task, record=None):
-    a, b, op = task.a, task.b, task.operation
+    a, op = task.a, task.operation
     source = task.label[0] + '=' + tex(a)
     if op == 'nullspace':
         return kernel(task, record)
     if op == 'system':
         return _solution(task, record)
-    if op == 'product':
-        order = task.label if len(task.label) == 2 else 'AB'
-        source += r',\quad ' + order[1] + '=' + tex(b)
-        if a.cols != b.rows:
-            return Work(
-                op,
-                '乘积未定义',
-                source,
-                rf'{a.cols}\ne {b.rows}',
-                '按相乘顺序，左矩阵的列数与右矩阵的行数不相等。',
-            )
-        out = a * b
-        check = sum((a[0, k] * b[k, 0] for k in range(a.cols)), sp.Integer(0))
-        if check != out[0, 0]:
-            return None
-        return Work(
-            op,
-            '矩阵乘积 ' + order,
-            source,
-            tex(out),
-            f'结果为 {a.rows} 行 {b.cols} 列。第一行与第一列做内积得到左上角的 {check}。',
-        )
+    if op in ('combination', 'product', 'square', 'cube', 'ata', 'aat'):
+        return matrix_operation(task, source)
     if op == 'transpose':
         return Work(op, '转置矩阵', source, tex(a.T), f'原来的每一行变成一列，得到 {a.cols} 行 {a.rows} 列。')
     if op in ('rank', 'rref'):

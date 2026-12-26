@@ -1,6 +1,6 @@
 """Read a narrow, unambiguous subset of free questions about small rational matrices."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 import sympy as sp
@@ -17,6 +17,8 @@ class Task:
     names: tuple[str, ...] = ()
     carried: bool = False
     label: str = 'A'
+    weights: tuple[sp.Rational, ...] = ()
+    named_pair: bool = False
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -31,6 +33,10 @@ _OPS = {
     'inverse': r'逆矩阵|逆|求逆|inv|\*\*-1',
     'transpose': r'转置|transpose|\.T',
     'trace': '迹|trace|tr',
+    'ata': '转置乘自身',
+    'aat': '自身乘转置',
+    'square': r'平方|二次方|\*\*2',
+    'cube': r'立方|三次方|\*\*3',
     'spectrum': '所有特征值|特征值|特征根',
     'eigenvectors': r'(?:所有|全部)?(?:特征[值根](?:和|与|及|、|,|以及)(?:其)?(?:对应的?)?)?特征向量|特征空间的?(?:一组)?基',
     'diagonalize': '相似对角化|对角化',
@@ -76,6 +82,11 @@ def _array(s):
 
 def _op(value, variable):
     compact = _OMIT.sub('', value).removeprefix('矩阵')
+    if variable in ('A', 'B'):
+        if compact in (variable + '.T' + variable, variable + '.T*' + variable):
+            return 'ata'
+        if compact in (variable + variable + '.T', variable + '*' + variable + '.T'):
+            return 'aat'
     # The explicit zero right side is essential. A nonzero or unknown b
     # cannot be discarded when a student asks about a particular system.
     prefix = r'(?:解)?(?:齐次(?:线性)?方程组)?'
@@ -91,6 +102,68 @@ def _op(value, variable):
         if marker in {'#', '#' + variable, variable + '#', '#(' + variable + ')'}:
             return op
     return None
+
+
+_OP_START = re.compile(r'^(?:请问|帮我|请)?(?:求出|求解|求|计算一下|计算|算一下)?(?:矩阵)?[:：]?')
+_PAIR = re.compile(r'(?:已知|给定)?(?:矩阵)?([AB])=@[,;；]?(?:矩阵)?([AB])=~')
+_TERM = r'(?:(' + _NUM + r')\*?)?([AB])(?:/([0-9]{1,5}))?'
+_SUM = re.compile(r'([+-]?)' + _TERM + r'([+-])' + _TERM)
+
+
+def _pair_task(rest, left, right):
+    """Read two complete declarations or a literal two-matrix expression.
+
+    Never remove words or decimal separators between digits of a coefficient.
+    Keep the operand order, including B-A and BA when A was declared first.
+    """
+    if re.search(r'(?<=[\d.])\s+(?=[\d.])', rest):
+        return None
+    text = re.sub(r'\s+', '', rest).rstrip('。?？!')
+    data = _PAIR.search(text)
+    if data:
+        if data[1] == data[2]:
+            return None
+        operands = {data[1]: left, data[2]: right}
+        before = text[: data.start()].rstrip(',;；')
+        after = text[data.end() :].lstrip(',;；')
+        if before and after:
+            return None
+        if not before and not after:
+            return Task('pair', operands['A'], operands['B'], label='AB', named_pair=True)
+        expression = before or after
+    else:
+        if re.search(r'[AB]', text):
+            return None
+        operands = {'A': left, 'B': right}
+        expression = text.replace('@', 'A').replace('~', 'B')
+    expression = _OP_START.sub('', expression)
+    if not data and expression in ('AB', 'BA'):
+        return None
+    if expression in ('AB', 'BA', 'A*B', 'B*A'):
+        order = expression.replace('*', '')
+        return Task('product', operands[order[0]], operands[order[1]], label=order, named_pair=bool(data))
+    match = _SUM.fullmatch(expression)
+    if not match or match[3] == match[7]:
+        return None
+    first, second = match[3], match[7]
+
+    def coefficient(sign, number, divisor):
+        value = _scalar(sign + (number or '1'))
+        if divisor is not None:
+            if int(divisor) == 0:
+                raise ValueError
+            value = _scalar(str(value / int(divisor)))
+        return value
+
+    coeffs = tuple(coefficient(match[i], match[i + 1], match[i + 3]) for i in (1, 5))
+    return Task(
+        'combination',
+        operands[first],
+        operands[second],
+        label=first + second,
+        weights=coeffs,
+        named_pair=bool(data),
+    )
 
 
 def _matrices(text):
@@ -110,6 +183,8 @@ def _matrices(text):
     left = matrices[0]
     if len(matrices) == 2:
         right = matrices[1]
+        if pair := _pair_task(rest, left, right):
+            return pair
         compact = _OMIT.sub('', rest).replace('矩阵', '')
         if compact == '@*~':
             return Task('product', left, right, label='AB')
@@ -119,7 +194,9 @@ def _matrices(text):
             for product in ('AB', 'BA'):
                 order = '*'.join(product)
                 if compact in {data + order, order + data, data + product, product + data}:
-                    return Task('product', operands[product[0]], operands[product[1]], label=product)
+                    return Task(
+                        'product', operands[product[0]], operands[product[1]], label=product, named_pair=True
+                    )
         if compact in ('Ax=bA=@b=~', 'A=@b=~Ax=b', 'A*x=bA=@b=~', 'A=@b=~A*x=b'):
             if right.rows == 1 and right.cols > 1 and not re.search(r'b\s*=\s*\[\s*\[', text):
                 right = right.T
@@ -227,7 +304,16 @@ def read_task(question, previous=()):
             # Resolve only a contiguous chain of requests about the same original
             # matrix. No assistant text, guesses across a topic change or label swaps.
             prior = read_task(previous[-1], previous[-4:-1])
-            if prior and (prior.operation in _OPS or prior.operation == 'given'):
+            if prior and prior.named_pair:
+                # Only carry named A,B into another explicit two-operand expression.
+                # The immediately preceding operation may have reversed the order.
+                expr = re.sub(r'^(?:那么|那)?(?:再|继续)?', '', text)
+                expr = re.sub(r'呢?[?？。]?$', '', expr).strip()
+                if 'A' not in expr or 'B' not in expr:
+                    return None
+                pair = _pair_task(prior.label[0] + '=@,' + prior.label[1] + '=~,' + expr, prior.a, prior.b)
+                return replace(pair, carried=True) if pair else None
+            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat')):
                 marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
                 if op := _op(marker, prior.label):

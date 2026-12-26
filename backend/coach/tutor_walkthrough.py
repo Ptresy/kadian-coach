@@ -11,7 +11,7 @@ def _factor(value):
 
 
 def _details(task, result):
-    a, b = task.a, task.b
+    a = task.a
     if result.details:
         for caption, action in result.details:
             yield {'caption': caption, 'action': action}
@@ -28,7 +28,7 @@ def _details(task, result):
             total += term
             yield {
                 'caption': f'沿第 {i + 1} 行展开。去掉第 {i + 1} 行和第 {j + 1} 列，'
-                f'行列编号之和为 {i+j+2}，余子式前的符号因子为 {sign}。',
+                f'行列编号之和为 {i + j + 2}，余子式前的符号因子为 {sign}。',
                 'action': ('-' if sign == -1 else '')
                 + _factor(factor)
                 + r'\cdot'
@@ -38,15 +38,6 @@ def _details(task, result):
             }
         if total != a.det():
             raise ValueError
-    elif result.operation == 'product' and a.cols == b.rows:
-        for i in range(a.rows):
-            for j in range(b.cols):
-                products = [a[i, k] * b[k, j] for k in range(a.cols)]
-                terms = [_factor(a[i, k]) + r'\cdot' + _factor(b[k, j]) for k in range(a.cols)]
-                yield {
-                    'caption': f'左边第 {i + 1} 行与右边第 {j + 1} 列对应相乘，再相加。',
-                    'action': rf'c_{{{i + 1}{j + 1}}}=' + '+'.join(terms) + '=' + tex(sum(products)),
-                }
     elif result.operation == 'trace':
         yield {
             'caption': '从左上到右下，取主对角线。',
@@ -58,9 +49,9 @@ def _details(task, result):
 
 def _choose_matrix(task, question):
     a = task.a
-    actions = ['秩', '行最简形', '转置', '零空间']
+    actions = ['秩', '行最简形', '转置', '零空间', '转置乘自身', '自身乘转置']
     if a.rows == a.cols:
-        actions = ['行列式', '逆矩阵', *actions, '迹', '特征值', '特征向量', '相似对角化']
+        actions = ['行列式', '逆矩阵', *actions, '迹', '特征值', '特征向量', '相似对角化', '平方', '立方']
     return {
         'kind': 'matrix',
         'source': task.label + '=' + tex(a),
@@ -72,12 +63,39 @@ def _choose_matrix(task, question):
     }
 
 
+def _choose_pair(task, question):
+    a, b = task.a, task.b
+    choices = []
+    if a.shape == b.shape:
+        choices.extend(['A+B', 'A−B', 'B−A'])
+    if a.cols == b.rows:
+        choices.append('AB')
+    if b.cols == a.rows:
+        choices.append('BA')
+    return {
+        'kind': 'pair',
+        'operands': [
+            {
+                'label': label,
+                'entries': [[str(x) for x in row] for row in value.tolist()],
+                'rows': value.rows,
+                'columns': value.cols,
+            }
+            for label, value in [('A', a), ('B', b)]
+        ],
+        'compatible': bool(choices),
+        'actions': [name for name in choices if len(question) + len(name) + 2 <= 800],
+    }
+
+
 def walkthrough(question: str, previous: str | list[str] | None = None):
     unavailable = {'kind': 'unsupported'}
     trail = previous if isinstance(previous, list) else [previous] if previous else []
     task = read_task(question, trail)
     if not task:
         return unavailable
+    if task.operation == 'pair':
+        return _choose_pair(task, question)
     if task.operation == 'given':
         return _choose_matrix(task, question)
     frames = []
