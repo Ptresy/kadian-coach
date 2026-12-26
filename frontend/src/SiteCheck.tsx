@@ -47,15 +47,30 @@ function Walk({ result, calculate }: { result: MathWork; calculate: Props['calcu
   useEffect(() => {
     const choices = picker.current;
     if (!choices) return;
-    // The matrix preview can fill a short phone screen. Reveal the new
-    // choices inside the chat scroller without taking focus or scrolling the page.
-    const frame = requestAnimationFrame(() => {
-      const scroll = choices.closest<HTMLElement>('.chat-body');
-      if (!scroll || scroll.scrollTop > 0) return;
+    // KaTeX and its fonts can arrive well after the first paint. Keep the
+    // choices above the fixed footer until the student takes over scrolling.
+    const scroll = choices.closest<HTMLElement>('.chat-body');
+    const card = choices.closest<HTMLElement>('.site-check');
+    if (!scroll || !card) return;
+    let active = true;
+    const reveal = () => {
+      if (!active) return;
       const gap = choices.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom;
       if (gap > 0) scroll.scrollTop += gap + 16;
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    const frame = requestAnimationFrame(reveal);
+    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal);
+    sizes?.observe(card);
+    sizes?.observe(scroll);
+    const gestures = ['wheel', 'pointerdown', 'touchstart', 'keydown'];
+    const release = () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      sizes?.disconnect();
+      gestures.forEach(name => scroll.removeEventListener(name, release));
+    };
+    gestures.forEach(name => scroll.addEventListener(name, release, { passive: true }));
+    return release;
   }, [result]);
   const frames = result.frames;
   const inputs = result.source.split(',\\quad ');
