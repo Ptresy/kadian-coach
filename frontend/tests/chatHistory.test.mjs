@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, beforeEach } from 'node:test';
-import { ChatArchive, empty, snapshot } from '../src/chatHistory.ts';
+import { ChatArchive, empty, snapshot, fallbackCheck } from '../src/chatHistory.ts';
 import { exerciseTopic, makeRequest, paperTopic } from '../src/aiChat.ts';
 import { StudyDrafts } from '../src/studyDrafts.ts';
 
@@ -30,8 +30,23 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: storage() });
   globalThis.window = { localStorage, sessionStorage };
 });
+test('only a matching, bounded local check can appear on a failed question', () => {
+  const valid = { state: 'ok', line: 0, title: '矩阵的迹', detail: '4' };
+  assert.deepEqual(fallbackCheck({...valid, answer: 'ignored'},'free'), valid);
+  const step = {...valid, line:1, state:'issue'};
+  assert.deepEqual(fallbackCheck(step, 'steps', task),step);
+  assert.equal(fallbackCheck(step,'free'),undefined);
+  assert.equal(fallbackCheck(step,'problem',task),undefined);
+  assert.equal(fallbackCheck(step,'steps',{...task,unconfirmed:true}),undefined);
+  assert.equal(fallbackCheck(step,'steps',{...task,ref:{attempt_id:'a',index:1}}),undefined);
+  assert.equal(fallbackCheck({...step,line:2},'steps',task),undefined);
+  for (const input of [null,false,[],{},'ok',{...valid,line:-1},{...valid,state:'bad'},
+    {...valid,detail:'x'.repeat(381)}, {...valid,title:4}, {...valid,line:'0'}])
+    assert.equal(fallbackCheck(input,'free'),undefined);
+});
 test('reload restores unsent input and turns without reusing consent or failure state', () => {
-  const saved = store().save({ ...one(), approved: 'yes', error: 'failed' });
+  const saved = store().save({ ...one(), approved: 'yes', error: 'failed',
+    fallback: {state:'ok',line:0,title:'temporary',detail:'4'} });
   const restored = store().resume();
   assert.equal(restored.id, saved.id);
   assert.deepEqual(makeRequest('free', undefined, restored.turns, restored.draft).history, [
@@ -40,6 +55,7 @@ test('reload restores unsent input and turns without reusing consent or failure 
   assert.equal(restored.draft, '继续讲讲');
   assert.equal(restored.approved, undefined);
   assert.equal(restored.error, undefined);
+  assert.equal(restored.fallback, undefined);
   assert.equal(store('bob').resume(), undefined);
   assert.equal(store('alice', 'b').resume(), undefined);
   assert.ok(store('').save(one()).warning);

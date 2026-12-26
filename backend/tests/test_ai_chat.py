@@ -285,3 +285,54 @@ def test_follow_up_solver_uses_only_a_contiguous_user_chain(chat):
         out = api.post(PATH,json={**ASK,'question':question,'history':trail}).json()
         assert 'check' not in out
         assert '数值验算' not in json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+
+
+@pytest.mark.parametrize('cause', ['timeout','busy','billing','upstream','unreadable','network','oversized'])
+def test_failed_chat_returns_only_the_exact_check_and_counts_once(chat, monkeypatch, caplog, cause):
+    api, _, _ = chat
+    original = httpx.Client.send
+    sent = []
+    def fake(self, request, **kwargs):
+        if request.url.host == 'testserver':
+            return original(self, request, **kwargs)
+        sent.append(1)
+        if cause=='timeout':
+            raise httpx.ReadTimeout('sensitive timeout')
+        if cause=='network':
+            raise httpx.ConnectError('sensitive connection')
+        if cause=='oversized':
+            return httpx.Response(200,text='sensitive payload'*3000)
+        return httpx.Response({'busy':429,'billing':402,'upstream':504}.get(cause,200), text='sensitive content')
+    monkeypatch.setattr(httpx.Client, 'send', fake)
+    before=api.get('/api/progress').json()
+    response=api.post(PATH, json={'question':'继续求原矩阵的迹',
+        'history':[{'question':'B=[2 1;1 2]，求秩','answer':'sensitive pretend check 75'}], 'consent': True})
+    assert response.status_code == 502 and sent==[1]
+    assert response.headers['cache-control']=='no-store'
+    assert set(response.json())=={'detail','check'}
+    note=response.json()['check']
+    assert note['title']=='矩阵的迹' and note['state']=='ok' and note['line']==0
+    assert r'\[4\]' in note['detail'] and '75' not in note['detail']
+    assert 'sensitive' not in response.text and 'mocked-transport' not in response.text
+    events=[r.getMessage() for r in caplog.records if 'coach_cloud_failure' in r.getMessage()]
+    assert len(events)==1 and all(v not in events[0] for v in ['sensitive','mocked-transport','继续求','B=['])
+    if cause in ('timeout','upstream'):
+        assert '超时' in response.json()['detail'] and 'reason=timeout' in events[0]
+    assert api.get(PATH).json()['remaining']==5 and api.get('/api/progress').json()==before
+
+
+def test_failure_does_not_turn_a_hint_or_an_unknown_into_an_answer(chat, monkeypatch):
+    api,_,_=chat
+    monkeypatch.setattr(cloud_review,'_completion', lambda *_: b'{}')
+    for q in ('只要提示，求 [1 2;0 1] 的逆矩阵', '请教我怎样写一个证明'):
+        r=api.post(PATH, json={**ASK,'question':q})
+        assert r.status_code==502 and set(r.json())=={'detail'}
+    draft={'exercise_id':'linear-systems-01','steps':['x=(1,2)']}
+    data=api.post(PATH, json={**ASK,'context':draft}).json()
+    # A verified final column vector has no offending line.
+    assert data['check']['state']=='ok' and data['check']['line']==0
+    wrong={**draft,'steps':['x=(1,1)']}
+    data=api.post(PATH, json={**ASK,'context':wrong}).json()
+    assert data['check']['state']=='issue' and data['check']['line']==1
+    assert api.post(PATH, json={**ASK,'context':draft,'consent':False}).status_code==422
+    assert api.get(PATH).json()['remaining']==2

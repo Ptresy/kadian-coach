@@ -29,13 +29,14 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { api } from './api';
+import { api, APIError } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
 import { makeRequest, matrixHistory, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
 import AnswerMath from './AnswerMath';
 import {
   ChatArchive,
+  fallbackCheck,
   empty,
   fresh,
   labels as label,
@@ -176,16 +177,22 @@ function QuestionText({ text, original = false }: { text: string; original?: boo
   );
 }
 
+function CheckSummary({ check, free }: { check: DraftCheck; free: boolean }) {
+  return (
+    <section className={'chat-check ' + check.state} aria-label={free ? '数值验算' : '提问时的草稿核对'}>
+      <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
+      <strong>{check.title}</strong>
+      {free ? <div className="chat-checked-math"><AnswerMath text={check.detail} /></div> : <p>{check.detail}</p>}
+    </section>
+  );
+}
+
 function ResponseText({ text, check, free }: { text: string; check?: DraftCheck; free: boolean }) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
       {check && <>
-        <section className={'chat-check ' + check.state} aria-label={free ? '数值验算' : '提问时的草稿核对'}>
-          <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
-          <strong>{check.title}</strong>
-          {free ? <div className="chat-checked-math"><AnswerMath text={check.detail} /></div> : <p>{check.detail}</p>}
-        </section>
+        <CheckSummary check={check} free={free}/>
         <span className="chat-source"><Sparkles size={14}/>AI 讲解</span>
       </>}
       <AnswerMath text={text} />
@@ -351,8 +358,9 @@ export function TutorDock({
   const checkable = mode === 'steps' && topic && 'exercise_id' in topic.ref;
   const canInspect = mode === 'free' ||
     (checkable && !tooLong && topic.steps.length > 0 && topic.steps.every(s => s.length <= 800));
-  const latestCheck = mode === 'free' || (checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps))
-    ? thread.turns.at(-1)?.check : undefined;
+  const sameInput = mode === 'free' || (checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps));
+  const latestCheck = sameInput ? thread.turns.at(-1)?.check : undefined;
+  const fallback = thread.error && sameInput ? thread.fallback : undefined;
   const unavailable = reading || !options?.available || !options.remaining;
   const disabled = !!sending || unavailable || tooLong || !payload.question;
   const revisiting = thread.turns.length > 0;
@@ -362,7 +370,7 @@ export function TutorDock({
   }
   function edit(fields: Partial<Thread>) {
     const original = recalled ?? threads[mode];
-    const row = archive.save({ ...original, topic: original.topic ?? snapshot(mode, topic), ...fields });
+    const row = archive.save({ ...original, topic: original.topic ?? snapshot(mode, topic), fallback: undefined, ...fields });
     if (row.id !== original.id && !recalled) setThreads((prev) => ({ ...prev, [mode]: row }));
     else put(row);
   }
@@ -551,7 +559,7 @@ export function TutorDock({
     const target = mode;
     setSending(target);
     show(undefined);
-    const pending = archive.save({ ...thread, error: '', topic: snapshot(mode, topic, true) });
+    const pending = archive.save({ ...thread, error: '', fallback: undefined, topic: snapshot(mode, topic, true) });
     put(pending);
     input.current?.blur();
     try {
@@ -575,7 +583,9 @@ export function TutorDock({
       if (!visible.current) setUnread(target);
     } catch (e) {
       if (id !== request.current) return;
-      put({ ...pending, error: e instanceof Error ? e.message : '未收到回答，请检查网络。' });
+      put({ ...pending,
+        fallback: e instanceof APIError ? fallbackCheck(e.check, target, topic) : undefined,
+        error: e instanceof Error ? e.message : '未收到回答，请检查网络。' });
       setReload((n) => n + 1);
     } finally {
       if (id === request.current) setSending(undefined);
@@ -809,7 +819,7 @@ export function TutorDock({
                   </div>
                 ) : (
                   <>
-                    {!revisiting && !waiting && (
+                    {!revisiting && !waiting && !thread.error && (
                       <div className="chat-start">
                         <div className="chat-motif" aria-hidden="true">
                           ∑<span>λ</span>
@@ -883,7 +893,16 @@ export function TutorDock({
                         {thread.error} 已保留问题。
                       </div>
                     )}
-                    {revisiting && !sending && (
+                    {fallback && (
+                      <section className="chat-fallback" aria-label="本站已完成核对">
+                        <CheckSummary check={fallback} free={mode === 'free'}/>
+                        {canInspect && (mode === 'free' || fallback.line > 0) && <button type="button" onClick={verify}>
+                          {mode === 'free' ? '看本站演算' : '查看对应原稿'}<ChevronRight size={16}/>
+                        </button>}
+                        <p>本站核对不扣 AI 次数，不改分。</p>
+                      </section>
+                    )}
+                    {revisiting && !sending && !thread.error && (
                       <div className="chat-next">
                         {latestCheck && !thread.draft.trim() && nextQuestions(latestCheck, mode === 'free').map(([label, draft]) =>
                           <button key={label} type="button" className="ask-next" onClick={() => {

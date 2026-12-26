@@ -1152,6 +1152,13 @@ dialog.tutor-window[data-compact='true'] {
   flex-wrap: wrap;
   margin: 7px 0;
 }
+.chat-fallback {margin:12px 0 4px; overflow-wrap:anywhere; min-width:0;}
+.chat-fallback > p {margin:6px 0 0; font-size:13px; color:#456269;}
+.tutor-window .chat-fallback > button {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  font-weight:620; color:#075d50; background:#e1f3ee; border-radius:12px;
+  width:100%; min-height:46px; margin-top:8px;
+}
 .tutor-window .chat-math-tools button {
   min-height: 41px;
   min-width: 42px;

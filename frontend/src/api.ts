@@ -322,6 +322,7 @@ export class APIError extends Error {
   constructor(
     public status: number,
     message: string,
+    public readonly check?: unknown,
   ) {
     super(message);
   }
@@ -357,13 +358,15 @@ export async function api<T>(
     assertConnection(current);
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
+      assertConnection(current);
       const detail =
-        typeof body.detail === "string"
+        typeof body?.detail === "string"
           ? body.detail
-          : Array.isArray(body.detail)
-            ? body.detail.map((d: { msg: string }) => d.msg).join("；")
+          : Array.isArray(body?.detail)
+            ? body.detail.map((d: { msg: string }) => d?.msg).filter(Boolean).join("；") || "请求失败，请重试。"
             : "请求失败，请重试。";
-      throw new APIError(response.status, detail);
+      throw new APIError(response.status, detail,
+        path === "/ai-chat" && response.status === 502 ? body?.check : undefined);
     }
     const result = (await response.json()) as T;
     assertConnection(current);

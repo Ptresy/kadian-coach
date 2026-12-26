@@ -1,9 +1,11 @@
 """Opt-in tutoring. The client selects the text, history sync is a separate operation."""
 import json
+import logging
 from threading import BoundedSemaphore
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import Field, StringConstraints, model_validator
 
 from . import cloud_review
@@ -132,7 +134,14 @@ def _answer(settings, history, material):
             raise ValueError('invalid response')
         text.encode('utf-8')
         return text.strip(), choice.get('finish_reason') == 'length'
-    except (ValueError, KeyError, IndexError, TypeError, RecursionError, HTTPException):
+    except cloud_review.ProviderFailure as exc:
+        message = {
+            'timeout': '这次等待云端回复超时了。',
+            'capacity': '云端答疑正忙，请稍后再试。',
+        }.get(exc.reason, '这次没有收到云端回复。')
+        raise HTTPException(502, message+'本次已计入答疑次数。') from None
+    except (ValueError, KeyError, IndexError, TypeError, RecursionError, AttributeError, HTTPException):
+        logging.getLogger(__name__).warning('coach_cloud_failure reason=invalid_reply')
         raise HTTPException(502, '暂时没有收到有效回复。可稍后重试，失败也可能计次。') from None
 
 
@@ -172,7 +181,17 @@ def install(app, current_user, db_session, slots):
         try:
             material = _material(db, user, body)
             cloud_review._reserve(db, user, chat=True)
-            answer, truncated = _answer(settings, body.history, material)
+            try:
+                answer, truncated = _answer(settings, body.history, material)
+            except HTTPException as exc:
+                if exc.status_code != 502:
+                    raise
+                # The deterministic check is already complete. A failed provider
+                # call is still an error, never a made-up answer or history turn.
+                failure = {'detail': exc.detail}
+                if '本轮核对' in material:
+                    failure['check'] = material['本轮核对']
+                return JSONResponse(status_code=502, content=failure, headers={'Cache-Control':'no-store'})
             reply = {**cloud_review.status(db, user, chat=True), 'answer':answer, 'truncated':truncated}
             if '本轮核对' in material:
                 reply['check'] = material['本轮核对']

@@ -8,7 +8,7 @@ export type SavedChat = {
   turns: Turn[];
   topic?: Topic;
 };
-export type Thread = SavedChat & { approved?: string; error?: string; warning?: string };
+export type Thread = SavedChat & { approved?: string; error?: string; warning?: string; fallback?: DraftCheck };
 export const modes = ['free', 'problem', 'steps'] as const;
 export const labels = { free: '自由提问', problem: '只带题目', steps: '题目和步骤' };
 export const titleOf = (chat: SavedChat) => chat.turns[0]?.question || chat.draft;
@@ -60,13 +60,26 @@ function validTopic(t?: Topic) {
         t.ref.index >= 0 &&
         t.ref.index < 18;
 }
-function archivedCheck(value?: DraftCheck) {
-  if (!value || !['ok','issue','pending'].includes(value.state) ||
+function archivedCheck(input?: unknown) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const value = input as DraftCheck;
+  if (!['ok','issue','pending'].includes(value.state) ||
       !Number.isInteger(value.line) || value.line < 0 || value.line > 30 ||
       typeof value.title !== 'string' || !value.title || value.title.length > 60 ||
       typeof value.detail !== 'string' || !value.detail || value.detail.length > 380) return {};
   const {state, line, title, detail} = value;
   return {check: {state, line, title, detail}};
+}
+
+// A server check that survives a failed explanation belongs only to this
+// in-memory draft. Keep it out of history, synchronization and later prompts.
+export function fallbackCheck(input: unknown, mode: Mode, topic?: Topic) {
+  const { check } = archivedCheck(input);
+  if (!check) return;
+  if (mode === 'free') return check.line === 0 ? check : undefined;
+  if (mode !== 'steps' || !topic || !('exercise_id' in topic.ref) || topic.unconfirmed ||
+    !topic.steps.length || check.line > topic.steps.length) return;
+  return check;
 }
 function cleanThread(raw: string | null, id: string): SavedChat | undefined {
   if (!raw || raw.length > 120000) return;

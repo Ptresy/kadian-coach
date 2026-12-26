@@ -1,6 +1,7 @@
 """Optional, per-submission teaching feedback. This module never writes assessment results."""
 
 import json
+import logging
 import os
 import threading
 import time
@@ -197,28 +198,52 @@ class ProofPayload(dict):
     """Local request type. Never send service timing controls to the provider."""
 
 
+class ProviderFailure(HTTPException):
+    """Keep transport diagnostics separate from student-facing responses."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(502, 'AI 暂时未能完成讲解。原来的核验、解析和得分不受影响。')
+
+
 def _completion(settings, payload):
     key, _ = settings
     # One attempt only. The browser deadline is 70 s, the proxy allows 75 s.
     read, limit = (45, 50) if isinstance(payload, ProofPayload) else (24, 30)
+    start = time.monotonic()
+    failure = 'transport'
     try:
         with httpx.Client(
             timeout=httpx.Timeout(read, connect=5), follow_redirects=False, trust_env=False
         ) as client:
-            start = time.monotonic()
             with client.stream(
                 'POST', URL, headers={'Authorization': 'Bearer ' + key}, json=payload
             ) as response:
                 if response.status_code != 200:
+                    failure = {
+                        401: 'authorization', 403: 'authorization', 402: 'billing',
+                        408: 'timeout', 429: 'capacity', 504: 'timeout',
+                    }.get(response.status_code, 'upstream')
                     raise ValueError('upstream')
                 raw = bytearray()
                 for chunk in response.iter_bytes():
-                    if len(raw) + len(chunk) > MAX_BYTES or time.monotonic() - start > limit:
-                        raise ValueError('oversized or slow response')
+                    if len(raw) + len(chunk) > MAX_BYTES:
+                        failure = 'oversized'
+                        raise ValueError('oversized')
+                    if time.monotonic() - start > limit:
+                        failure = 'timeout'
+                        raise ValueError('slow response')
                     raw.extend(chunk)
         return bytes(raw)
-    except (httpx.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
-        raise HTTPException(502, 'AI 暂时未能完成讲解。原来的核验、解析和得分不受影响。') from None
+    except (httpx.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError) as exc:
+        if isinstance(exc, httpx.TimeoutException):
+            failure = 'timeout'
+        # Only a controlled category and duration. Never log the exception,
+        # the provider response, headers or any part of the student's request.
+        logging.getLogger(__name__).warning(
+            'coach_cloud_failure reason=%s ms=%d', failure, int((time.monotonic()-start)*1000)
+        )
+        raise ProviderFailure(failure) from None
 
 
 def install(app, current_user, db_session):
