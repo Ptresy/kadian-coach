@@ -125,3 +125,21 @@ test('clearing an unsent draft removes it without leaving empty rows behind', ()
   assert.equal(a.save({ ...first, draft: ' ' }).modified, 0);
   assert.equal(a.list().chats.length, 0);
 });
+
+
+test('核对摘要随本次草稿归档，追问只发送当前步骤和旧问答', async () => {
+  const { makeRequest, nextQuestions }=await import('../src/aiChat.ts');
+  const check={state:'issue',line:2,title:'代回检查',detail:'第 2 个方程不符合。'};
+  const turn={question:'哪里不对',answer:'先看第二式。',check};
+  store().save({...one(),mode:'steps',topic:snapshot('steps',task,true),turns:[turn]});
+  const saved=store().resume();
+  assert.deepEqual(saved.turns[0].check,check);
+  const request=makeRequest('steps',task,saved.turns,'我改过了，帮我再看一遍');
+  assert.deepEqual(request.history,[{question:turn.question,answer:turn.answer}]);
+  assert.match(nextQuestions(check)[0][1],/第 2 步/);
+  assert.match(nextQuestions({...check,state:'ok',line:0})[0][1],/为什么/);
+  assert.match(nextQuestions({...check,state:'pending'})[0][1],/补充/);
+  const before={...saved,turns:[{...turn,check:{...check,detail:{not:'text'}}}]};
+  store().save(before);
+  assert.equal(store().resume().turns[0].check,undefined);
+});

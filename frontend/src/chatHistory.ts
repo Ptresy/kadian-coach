@@ -1,4 +1,4 @@
-import type { Mode, Topic, Turn } from './aiChat';
+import type { DraftCheck, Mode, Topic, Turn } from './aiChat';
 
 export type SavedChat = {
   id: string;
@@ -60,6 +60,14 @@ function validTopic(t?: Topic) {
         t.ref.index >= 0 &&
         t.ref.index < 18;
 }
+function archivedCheck(value?: DraftCheck) {
+  if (!value || !['ok','issue','pending'].includes(value.state) ||
+      !Number.isInteger(value.line) || value.line < 0 || value.line > 30 ||
+      typeof value.title !== 'string' || !value.title || value.title.length > 60 ||
+      typeof value.detail !== 'string' || !value.detail || value.detail.length > 380) return {};
+  const {state, line, title, detail} = value;
+  return {check: {state, line, title, detail}};
+}
 function cleanThread(raw: string | null, id: string): SavedChat | undefined {
   if (!raw || raw.length > 120000) return;
   try {
@@ -93,10 +101,11 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
       modified: t.modified,
       mode: t.mode,
       draft: t.draft,
-      turns: t.turns.map(({ question, answer, truncated }) => ({
+      turns: t.turns.map(({ question, answer, truncated, check }) => ({
         question,
         answer,
         truncated: !!truncated,
+        ...(t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref ? archivedCheck(check) : {}),
       })),
       topic: snapshot(t.mode, t.topic, true),
     };

@@ -156,7 +156,11 @@ def explain(ex, diagnosis):
         i = diagnosis['first_issue']
         kind, label, detail = _cause(ex, steps, i)
         process = 'error'
-        if kind != 'unclassified':
+        if kind == 'unclassified':
+            # A failed substitution can be located without guessing its cause.
+            from .tutor_feedback import mismatch
+            label, detail = mismatch(ex, steps[i]) or (label, detail)
+        if kind != 'unclassified' or detail != steps[i]['reason']:
             steps[i].update(reason=detail, issue_label=label)
     elif status == 'verified':
         process = 'result_only'

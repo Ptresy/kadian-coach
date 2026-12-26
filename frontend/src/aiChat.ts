@@ -2,7 +2,23 @@ import type { Exercise } from './api';
 import type { Answer, Question } from './assessment';
 
 export type Mode = 'free' | 'problem' | 'steps';
-export type Turn = { question: string; answer: string; truncated?: boolean };
+export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; title: string; detail: string };
+export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck };
+
+export function nextQuestions(check: DraftCheck) {
+  if (check.state === 'issue') return [
+    ['带我验算', '沿着我的方法，带我验算第 ' + check.line + ' 步。先让我自己改，不要直接给最终结果。'],
+    ['给个反例', '用另一组简单的数举个例子，说明为什么这里容易出错。'],
+  ];
+  if (check.state === 'pending') return [
+    ['该补哪一步', '你还需要我补充哪一个条件或中间式？请给一个具体的写法。'],
+    ['换种方法检查', '换一种独立的方法核对我的结论，说明哪些条件已经用到。'],
+  ];
+  return [
+    ['解释为什么', '请把省略的关键推导补全，并说明每一步为什么成立。'],
+    ['换一道练习', '给我一道结构相同、数据不同的练习，先不要给答案。'],
+  ];
+}
 export type Topic = {
   key: string;
   title: string;

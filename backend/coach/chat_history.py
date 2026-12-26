@@ -17,10 +17,19 @@ Short = Annotated[str, Field(max_length=800)]
 STALE = '另一台设备更新了历史，请同步后重试。'
 
 
+class ArchivedCheck(StrictBody):
+    """A display-only snapshot. Live tutoring always recomputes the check."""
+    state: Literal['issue', 'pending', 'ok']
+    line: int = Field(ge=0, le=30)
+    title: str = Field(min_length=1, max_length=60)
+    detail: str = Field(min_length=1, max_length=380)
+
+
 class Turn(StrictBody):
     question: Short
     answer: str = Field(max_length=2400)
     truncated: bool = False
+    check: ArchivedCheck | None = None
 
 
 class Exercise(StrictBody):
@@ -57,6 +66,10 @@ class Chat(StrictBody):
             steps = self.topic.steps
             if (steps and self.mode != 'steps') or sum(map(len, steps)) > 3000:
                 raise ValueError('请检查已确认的步骤。')
+        if any(t.check for t in self.turns) and (
+            self.mode != 'steps' or not self.topic or not isinstance(self.topic.ref, Exercise)
+        ):
+            raise ValueError('仅练习步骤对话可以附带核对记录。')
         if len(self.model_dump_json()) > 110000:
             raise ValueError('对话过长。')
         return self

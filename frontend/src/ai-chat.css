@@ -343,6 +343,29 @@ dialog.tutor-window.expanded {
   padding: 13px 14px 6px;
   line-height: 1.82;
 }
+.tutor-window .chat-check {
+  padding:8px 11px 10px;
+  border-left:3px solid #66538d;
+  background:#f6f4fb;
+  color:#55417c;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+.tutor-window .chat-check.issue {border-color:#a75513;background:#fff7e9;color:#864608;}
+.tutor-window .chat-check.ok {border-color:#087d67;background:#eaf7f2;color:#075e51;}
+.tutor-window .chat-check > span {display:block;font-size:13px;}
+.tutor-window .chat-check > strong {display:block;color:inherit;font-size:16px;margin-block:2px;}
+.tutor-window .chat-check > p {font-size:14px;color:#253f47;margin:0;line-height:1.65;}
+.tutor-window .chat-source {
+  display:flex;align-items:center;gap:5px;font-weight:600;font-size:13px;color:#17685d;
+  margin:12px 0 3px;
+}
+.tutor-window .chat-next {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;}
+.tutor-window .chat-next .ask-next {
+  border-radius:18px;border:1px solid #bcdcd5;background:white;color:#075c53;
+  font-size:14px;padding:7px 12px;min-height:40px;
+}
+.tutor-window .chat-next .ask-next:hover {background:#e5f5ee;}
 .chat-reply > div {
   white-space: pre-wrap;
   user-select: text;

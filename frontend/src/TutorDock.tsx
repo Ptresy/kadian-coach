@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { MathBlock } from './components';
-import { makeRequest, tokens, questionLines, type Mode, type Topic } from './aiChat';
+import { makeRequest, tokens, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
 import {
   ChatArchive,
   empty,
@@ -54,7 +54,7 @@ type Options = {
   remaining: number;
   daily_limit: number;
 };
-type Reply = Options & { answer: string; truncated: boolean };
+type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck };
 const tips = {
   free: ['矩阵的秩，能用直观的例子讲吗？', '什么时候两个向量线性相关？', '给我出一道行列式易错题'],
   problem: ['这道题第一步怎么想？', '应该用哪个知识点？', '给一点提示，先别说答案'],
@@ -174,10 +174,18 @@ function QuestionText({ text, original = false }: { text: string; original?: boo
   );
 }
 
-function ResponseText({ text }: { text: string }) {
+function ResponseText({ text, check }: { text: string; check?: DraftCheck }) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
+      {check && <>
+        <section className={'chat-check ' + check.state} aria-label="提问时的草稿核对">
+          <span>草稿核对{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
+          <strong>{check.title}</strong>
+          <p>{check.detail}</p>
+        </section>
+        <span className="chat-source"><Sparkles size={14}/>AI 讲解</span>
+      </>}
       <div>
         {tokens(text).map((t, i) =>
           t.type === 'text' ? (
@@ -346,6 +354,9 @@ export function TutorDock({
     !!payload.context &&
     (payload.context.steps.length > 30 || payload.context.steps.reduce((n, s) => n + s.length, 0) > 3000);
   const needsConsent = thread.approved !== signature;
+  const checkable = mode === 'steps' && topic && 'exercise_id' in topic.ref;
+  const latestCheck = checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps)
+    ? thread.turns.at(-1)?.check : undefined;
   const unavailable = reading || !options?.available || !options.remaining;
   const disabled = !!sending || unavailable || tooLong || !payload.question;
   const revisiting = thread.turns.length > 0;
@@ -537,7 +548,8 @@ export function TutorDock({
     input.current?.blur();
     try {
       const result = await api<Reply>('/ai-chat', 'POST', payload);
-      const turn = { question: payload.question, answer: result.answer, truncated: result.truncated };
+      const turn = { question: payload.question, answer: result.answer, truncated: result.truncated,
+        ...(checkable && result.check ? {check: result.check} : {}) };
       const done = {
         ...pending,
         draft: '',
@@ -755,6 +767,7 @@ export function TutorDock({
                         ))}
                       </details>
                     )}
+                    {checkable && <p>本次会先核对所选步骤。可核对时，附上计算摘要让 AI 解释。答疑不会提交作答或改变得分。</p>}
                     <p>不附带原图、账号或其他题目。请先去掉姓名、学号等隐私信息。</p>
                     <p>
                       {sync.enabled
@@ -783,7 +796,8 @@ export function TutorDock({
                             ? '可以聊概念、问解法，也可以让我举个例子。'
                             : mode === 'problem'
                               ? '我可以根据题干提示思路，暂时不看你的作答。'
-                              : '我会结合你写下的文字，沿着你的思路讲。'}
+                              : checkable ? '先核对你写的算式，再沿着你的思路讲。未写的部分不会判错。'
+                                : '我会结合你写下的文字，沿着你的思路讲。'}
                         </p>
                         <div className="chat-ideas">
                           {tips[mode].map((s, i) => (
@@ -818,7 +832,7 @@ export function TutorDock({
                           <div className="chat-question">
                             <QuestionText text={t.question} />
                           </div>
-                          <ResponseText text={t.answer} />
+                          <ResponseText text={t.answer} check={t.check} />
                           {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
                         </div>
                       ))}
@@ -840,9 +854,16 @@ export function TutorDock({
                       </div>
                     )}
                     {revisiting && !sending && (
-                      <button className="chat-continue" onClick={() => input.current?.focus()}>
-                        继续追问 <ChevronDown size={14} />
-                      </button>
+                      <div className="chat-next">
+                        {latestCheck && !thread.draft.trim() && nextQuestions(latestCheck).map(([label, draft]) =>
+                          <button key={label} type="button" className="ask-next" onClick={() => {
+                            edit({draft, error:''});
+                            input.current?.focus();
+                          }}>{label}</button>)}
+                        <button className="chat-continue" onClick={() => input.current?.focus()}>
+                          继续追问 <ChevronDown size={14} />
+                        </button>
+                      </div>
                     )}
                   </>
                 )}

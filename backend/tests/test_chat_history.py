@@ -117,3 +117,22 @@ def test_reject_non_history_fields(account):
         assert put(1, save=invalid).status_code == 422
     assert put(1, 'clear', save=[chat()]).status_code == 422
     assert api.get(PATH).json()['revision'] == 1
+
+
+def test_archived_check_round_trips_without_changing_an_answer_or_grade(account):
+    api, put, _, other = account
+    before=api.get('/api/progress').json()
+    assert put(0, 'enable').json()['enabled']
+    topic=dict(key='snapshot',title='解方程组',prompt='求值',latex='',parts=[],steps=['x=(2,1)'],
+               ref={'exercise_id':'linear-systems-01'})
+    check=dict(state='issue',line=1,title='代回检查',detail='第 2 个方程不符合。')
+    turn=dict(question='哪里错了',answer='先检查第二式。',truncated=False,check=check)
+    row=chat(mode='steps',topic=topic,turns=[turn])
+    assert put(1,save=[row]).status_code==200
+    assert api.get(PATH,headers=other).json()['entries'][0]['chat']==row
+    assert api.get('/api/progress').json()==before
+    for bad in [{'line':-1},{'line':31},{'state':'score'},{'title':''},{'detail':'长'*381},{'raw':'隐藏'}]:
+        wrong={**row,'turns':[{**turn,'check':{**check,**bad}}]}
+        assert put(2,save=[wrong]).status_code==422
+    assert put(2,save=[chat(turns=[turn])]).status_code==422
+    assert api.get(PATH).json()['entries'][0]['chat']==row
