@@ -67,4 +67,6 @@ def characteristic(task, source):
         reason,
         tuple(act for _, act in details),
         details=tuple(details),
+        coefficients=tuple(map(str, coefficients)),
+        reverse=task.reverse,
     )

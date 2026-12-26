@@ -3,7 +3,7 @@ import type { Answer, Question } from './assessment';
 
 export type Mode = 'free' | 'problem' | 'steps';
 export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; title: string; detail: string };
-export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck };
+export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site' };
 
 export function nextQuestions(check: DraftCheck, free = false) {
   if (free) return [

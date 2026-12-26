@@ -25,6 +25,8 @@ class Work:
     steps: tuple[str, ...] = ()
     carried: bool = False
     details: tuple[tuple[str, str], ...] = ()
+    coefficients: tuple[str, ...] = ()
+    reverse: bool = False
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -39,7 +41,7 @@ class Work:
         }
 
     def reference(self):
-        return {
+        data = {
             '项目': self.title,
             '按此计算': self.source,
             '结果': self.answer,
@@ -47,6 +49,14 @@ class Work:
             '步骤': list(self.steps),
             '沿用上一问': self.carried,
         }
+        if self.coefficients:
+            data['多项式核对'] = {
+                '矩阵名': self.source.partition('=')[0],
+                '矩阵在前': self.reverse,
+                '降幂系数': list(self.coefficients),
+                '步骤说明': [caption for caption, _ in self.details],
+            }
+        return data
 
 
 def reduce_rows(matrix, columns, record=None):

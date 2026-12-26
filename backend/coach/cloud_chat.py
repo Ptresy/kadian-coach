@@ -34,6 +34,8 @@ SYSTEM = (
     '区分代数重数和几何重数，说明所用数域。对角化时按列核对特征值与特征向量，验证 AP=PD 和 P 可逆。'
     '特征多项式保留提问中的行列式顺序。换序会引入 (−1) 的 n 次方，方程同根不代表多项式系数相同。'
     '解释系数来源时说明主子式是同一组行列编号，求特征方程时写明等于零。'
+    '若附有多项式核对，降幂系数已经按本题所用顺序计算。常数项直接代入变量为零核对。'
+    '先用一种合适的方法讲清楚，不在结尾重复推导。检查每个等号左右相等，不能靠后文临时改符号。'
     '核对摘要已单独展示，不要复述字段名或逐字照抄。'
     '初次求助先保留已正确的思路，点明最早需要核对的地方并给出可尝试的一步。'
     '学生明确要求详细推导或举例时，分步解释并给一种验算方法。题意不足就提出简短的澄清问题。'
@@ -195,6 +197,9 @@ def install(app, current_user, db_session, slots):
                     failure['check'] = material['本轮核对']
                 return JSONResponse(status_code=502, content=failure, headers={'Cache-Control':'no-store'})
             reply = {**cloud_review.status(db, user, chat=True), 'answer':answer, 'truncated':truncated}
+            from .tutor_review import reviewed_steps
+            if replacement := reviewed_steps(material.get('数值验算'),answer):
+                reply.update(answer=replacement, truncated=False, origin='site')
             if '本轮核对' in material:
                 reply['check'] = material['本轮核对']
             return reply

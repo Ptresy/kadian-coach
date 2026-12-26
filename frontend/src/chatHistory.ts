@@ -114,13 +114,15 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
       modified: t.modified,
       mode: t.mode,
       draft: t.draft,
-      turns: t.turns.map(({ question, answer, truncated, check }) => ({
-        question,
-        answer,
-        truncated: !!truncated,
-        ...((t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref) ||
-          (t.mode === 'free' && check?.state === 'ok' && check.line === 0) ? archivedCheck(check) : {}),
-      })),
+      turns: t.turns.map(({ question, answer, truncated, check, origin }) => {
+        const verified = t.mode === 'free' && check?.state === 'ok' && check.line === 0;
+        const snapshot = (t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref) || verified
+          ? archivedCheck(check) : {};
+        return {
+          question, answer, truncated: !!truncated, ...snapshot,
+          ...(verified && 'check' in snapshot && !truncated && origin === 'site' ? { origin } : {}),
+        };
+      }),
       topic: snapshot(t.mode, t.topic, true),
     };
   } catch {

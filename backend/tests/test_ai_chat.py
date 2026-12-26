@@ -355,3 +355,22 @@ def test_characteristic_feedback_matches_exact_walkthrough_and_user_history(chat
     assert material['数值验算']['步骤']==[r['action'] for r in preview['details']]
     assert material['本轮核对']==report['check'] and '奇数阶' in report['check']['detail']
     assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]
+
+
+def test_conflicting_polynomial_explanation_is_replaced_without_second_call_or_score(chat, monkeypatch):
+    api,calls,_=chat
+    before=api.get('/api/progress').json()
+    raw=r'$\det(B-tI)=(1-t)(2-t)(3-t)$，$c_{0}=-6$'
+    monkeypatch.setitem(globals(),'ANSWER',raw)
+    user={'question':'B=[1 1 0;0 2 1;0 0 3]，求 det(B-tI)','consent':True}
+    preview=api.post(PATH+'/check',json={'question':user['question']}).json()
+    r=api.post(PATH,json=user).json()
+    assert len(calls)==1 and r['remaining']==5 and not r['truncated']
+    assert r['origin']=='site' and raw not in r['answer'] and '常数项' in r['answer']
+    assert preview['answer'] in r['answer'] and preview['answer'] in r['check']['detail']
+    assert all(item['action'] in r['answer'] for item in preview['details'])
+    assert api.get('/api/progress').json()==before
+    good=r'$\det(B-tI)=(1-t)(2-t)(3-t)$，$c_{0}=6$'
+    monkeypatch.setitem(globals(),'ANSWER',good)
+    other=api.post(PATH,json=user).json()
+    assert len(calls)==2 and other['answer']==good and 'origin' not in other

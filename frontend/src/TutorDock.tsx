@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   ArrowUp,
+  Calculator,
   Camera,
   Image as ImageIcon,
   History,
@@ -57,7 +58,7 @@ type Options = {
   remaining: number;
   daily_limit: number;
 };
-type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck };
+type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck; origin?: 'site' };
 const tips = {
   free: ['矩阵的秩，能用直观的例子讲吗？', '求 [2 3;1 4] 的逆矩阵', '解方程组 x+y=3，2x+3y=8'],
   problem: ['这道题第一步怎么想？', '应该用哪个知识点？', '给一点提示，先别说答案'],
@@ -187,13 +188,13 @@ function CheckSummary({ check, free }: { check: DraftCheck; free: boolean }) {
   );
 }
 
-function ResponseText({ text, check, free }: { text: string; check?: DraftCheck; free: boolean }) {
+function ResponseText({ text, check, free, site }: { text: string; check?: DraftCheck; free: boolean; site: boolean }) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
       {check && <>
         <CheckSummary check={check} free={free}/>
-        <span className="chat-source"><Sparkles size={14}/>AI 讲解</span>
+        <span className="chat-source">{site ? <><Calculator size={14}/>本站重新验算</> : <><Sparkles size={14}/>AI 讲解</>}</span>
       </>}
       <AnswerMath text={text} />
       <button
@@ -565,6 +566,7 @@ export function TutorDock({
     try {
       const result = await api<Reply>('/ai-chat', 'POST', payload);
       const turn = { question: payload.question, answer: result.answer, truncated: result.truncated,
+        ...(mode==='free' && result.origin==='site' && result.check ? {origin:result.origin} : {}),
         ...((mode === 'free' || checkable) && result.check ? {check: result.check} : {}) };
       const done = {
         ...pending,
@@ -872,7 +874,7 @@ export function TutorDock({
                           <div className="chat-question">
                             <QuestionText text={t.question} />
                           </div>
-                          <ResponseText text={t.answer} check={t.check} free={mode === 'free'} />
+                          <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'} />
                           {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
                         </div>
                       ))}

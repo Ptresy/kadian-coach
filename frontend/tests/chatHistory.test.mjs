@@ -172,3 +172,18 @@ test('自由提问验算与讲解分别恢复，重新发送时不带旧的数�
   assert.deepEqual(makeRequest('free',undefined,row.turns,'再求秩').history,[{question:'求逆',answer:'消元'}]);
   assert.equal(nextQuestions(check,true)[0][0],'展开步骤');
 });
+
+
+test('本站重新验算的来源标注随记录保存，追问不会回传核验字段', () => {
+  const check={state:'ok',line:0,title:'特征多项式',detail:'按主子式核对'};
+  const turn={question:'求矩阵的特征多项式',answer:'按本站结果重新计算。',truncated:false,check,origin:'site'};
+  store().save({...one(),turns:[turn]});
+  const row=store().resume();
+  assert.deepEqual(row.turns,[turn]);
+  const history=makeRequest('free',undefined,row.turns,'为什么？').history;
+  assert.deepEqual(history,[{question:turn.question,answer:turn.answer}]);
+  for(const extra of [{check:undefined},{truncated:true},{origin:'other'}]){
+    store().save({...one(),turns:[{...turn,...extra}]});
+    assert.equal(store().resume().turns[0].origin,undefined);
+  }
+})

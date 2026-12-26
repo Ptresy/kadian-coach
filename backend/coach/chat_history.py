@@ -30,6 +30,7 @@ class Turn(StrictBody):
     answer: str = Field(max_length=2400)
     truncated: bool = False
     check: ArchivedCheck | None = None
+    origin: Literal['site'] | None = None
 
 
 class Exercise(StrictBody):
@@ -67,6 +68,9 @@ class Chat(StrictBody):
             if (steps and self.mode != 'steps') or sum(map(len, steps)) > 3000:
                 raise ValueError('请检查已确认的步骤。')
         for t in self.turns:
+            if t.origin and (self.mode != 'free' or t.truncated or not t.check or
+                             t.check.state != 'ok' or t.check.line != 0):
+                raise ValueError('本站演算需附本轮数值验算记录。')
             if not t.check:
                 continue
             if self.mode == 'free' and t.check.state == 'ok' and t.check.line == 0:

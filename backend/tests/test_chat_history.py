@@ -145,3 +145,15 @@ def test_free_numeric_calculation_restores_separately_from_ai_prose(account):
                           check=dict(state='ok',line=0,title='行列式',detail=r'\[5\]交叉相减。'))])
     assert put(1,save=[item]).status_code==200
     assert api.get(PATH,headers=other).json()['entries'][0]['chat']==item
+
+
+def test_recalculation_label_reaches_another_device_only_with_a_valid_site_check(account):
+    api, put, _, other = account
+    assert put(0,'enable').json()['enabled']
+    check=dict(state='ok',line=0,title='特征方程',detail=r'\[p(t)=t-3\]')
+    turn=dict(question='求 [3] 的特征方程',answer='重新计算。',origin='site',truncated=False,check=check)
+    item=chat(turns=[turn])
+    assert put(1,save=[item]).status_code==200
+    assert api.get(PATH,headers=other).json()['entries'][0]['chat']==item
+    for change in [dict(check=None),dict(origin='score'),dict(truncated=True),dict(check={**check,'line':2})]:
+        assert put(2,save=[chat(turns=[{**turn,**change}])]).status_code==422
