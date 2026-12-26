@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { MathBlock } from './components';
+import SiteCheck, { type CheckBody } from './SiteCheck';
 import { makeRequest, tokens, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
 import {
   ChatArchive,
@@ -312,7 +313,8 @@ export function TutorDock({
   const picker = useRef<HTMLInputElement>(null);
   const topic = recalled ? recalled.topic : currentTopic;
   const [linkProblem, setLinkProblem] = useState(true);
-  const [panel, show] = useState<'consent' | 'preview' | 'clear' | 'history'>();
+  const [panel, show] = useState<'consent' | 'preview' | 'clear' | 'history' | 'check'>();
+  const [inspection, inspect] = useState<CheckBody>();
   const [sending, setSending] = useState<Mode>();
   const [unread, setUnread] = useState<Mode>();
   const sync = useChatSync();
@@ -351,6 +353,8 @@ export function TutorDock({
     (payload.context.steps.length > 30 || payload.context.steps.reduce((n, s) => n + s.length, 0) > 3000);
   const needsConsent = thread.approved !== signature;
   const checkable = mode === 'steps' && topic && 'exercise_id' in topic.ref;
+  const canInspect = mode === 'free' ||
+    (checkable && !tooLong && topic.steps.length > 0 && topic.steps.every(s => s.length <= 800));
   const latestCheck = mode === 'free' || (checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps))
     ? thread.turns.at(-1)?.check : undefined;
   const unavailable = reading || !options?.available || !options.remaining;
@@ -532,6 +536,18 @@ export function TutorDock({
       return;
     }
     void send();
+  }
+  function verify() {
+    if (sending || !canInspect) return;
+    input.current?.blur();
+    if (mode === 'free') {
+      const previous = /那|它|再求|这个矩阵|刚才|上面/.test(payload.question)
+        ? payload.history.at(-1)?.question : undefined;
+      inspect({ question: payload.question, ...(previous ? { previous } : {}) });
+    } else if (topic && 'exercise_id' in topic.ref) {
+      inspect({ context: { exercise_id: topic.ref.exercise_id, steps: [...topic.steps] } });
+    } else return;
+    show('check');
   }
   async function send() {
     if (disabled) return;
@@ -723,7 +739,14 @@ export function TutorDock({
                 </div>
               )}
               <div className="chat-body" ref={list} tabIndex={0}>
-                {panel === 'clear' ? (
+                {panel === 'check' && inspection ? (
+                  <SiteCheck body={inspection} sample={draft => {
+                    if (thread.draft.trim()) return;
+                    edit({ draft, error: '', approved: undefined });
+                    show(undefined);
+                    requestAnimationFrame(() => input.current?.focus());
+                  }} />
+                ) : panel === 'clear' ? (
                   <div className="chat-info">
                     <h3>开始新对话？</h3>
                     <p>
@@ -790,7 +813,7 @@ export function TutorDock({
                         </h3>
                         <p>
                           {mode === 'free'
-                            ? '可以问概念，也可以直接发算式。小型数值矩阵和方程组支持验算。'
+                            ? '输入概念或算式。数值矩阵和方程组可先点「本站验算」，不占 AI 次数。'
                             : mode === 'problem'
                               ? '我可以根据题干提示思路，暂时不看你的作答。'
                               : checkable ? '先核对你写的算式，再沿着你的思路讲。未写的部分不会判错。'
@@ -868,8 +891,16 @@ export function TutorDock({
               {panel ? (
                 <div className="chat-bottom chat-confirm">
                   <button onClick={() => show(undefined)}>
-                    {panel === 'consent' ? '返回修改' : panel === 'clear' ? '取消' : '返回对话'}
+                    {panel === 'consent' || panel === 'check' ? '返回修改' : panel === 'clear' ? '取消' : '返回对话'}
                   </button>
+                  {panel === 'check' && !unavailable && (payload.question || checkable) && (
+                    <button type="button" className="chat-primary" disabled={!!sending || tooLong} onClick={() => {
+                      if (!payload.question) edit({ draft: '请沿着我的步骤讲解，先指出需要核对的地方。', error: '' });
+                      show('consent');
+                    }}>
+                      请 AI 讲解
+                    </button>
+                  )}
                   {panel === 'consent' && (
                     <button className="chat-primary" disabled={disabled} onClick={() => void send()}>
                       确认发送
@@ -984,6 +1015,11 @@ export function TutorDock({
                         }
                       }}
                     />
+                    {canInspect && (
+                      <button type="button" className="chat-inspect" disabled={!!sending} onClick={verify}>
+                        {mode === 'free' ? '本站验算' : '核对草稿'}
+                      </button>
+                    )}
                     <button
                       className="chat-send"
                       type="submit"

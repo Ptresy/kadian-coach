@@ -1173,3 +1173,48 @@ dialog.tutor-window[data-compact='true'] {
 .tutor-window .chat-correction textarea {
   scroll-margin-block: 10px;
 }
+
+
+.tutor-window button.chat-inspect {
+  min-height:40px; flex:none; font-size:14px; font-weight:620; padding:0 10px;
+  color:#065f54; background:#e4f5f0; border-radius:13px; white-space:nowrap;
+}
+.site-check {color:var(--chat-ink); font-size:15px; overflow-wrap:anywhere; line-height:1.65;}
+.site-check h3 {display:flex; align-items:center; gap:7px; font-size:17px; line-height:1.45;}
+.site-check .site-note {font-size:13px; color:#456269; margin:5px 0 14px;}
+.site-source {padding-block:6px 2px;}
+.site-source>span,.site-original summary {font-size:14px; color:#46646a;}
+.site-check .math-block {padding:5px 1px; margin:2px 0; font-size:16px; background:none; color:inherit; max-width:100%;}
+.site-check .katex-display {margin:4px 0;}
+.site-check .site-answer {margin:8px 0 14px; padding:12px 14px; border-radius:12px; background:#ecf8f4;}
+.site-answer h3 {color:#006453; font-size:16px;}
+.site-answer p,.site-walk p {font-size:14px; line-height:1.65;}
+.site-check .site-walk-nav {display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:9px;}
+.site-walk-nav span {font-size:14px; font-weight:650; color:#25464c; font-variant-numeric:tabular-nums;}
+.tutor-window .site-walk-nav button {
+  font-size:14px; min-height:42px; color:var(--chat-teal); padding:0 6px;
+  border-radius:10px; border:1px solid #bfdad4;
+}
+.tutor-window .site-walk-nav button:disabled {color:#637b80; opacity:.72; background:#f9fbfb;}
+.site-board {overflow-x:auto; max-width:100%; padding:9px 2px; margin-top:3px; overscroll-behavior-x:contain;}
+.site-board table {
+  border-collapse:collapse; border-inline:2px solid #2c5156; margin:0 auto;
+  font:500 16px/1.45 Consolas,monospace; text-align:center; font-variant-numeric:tabular-nums;
+}
+.site-board td {min-width:30px; padding:5px 8px; white-space:nowrap; border:none;}
+.site-board td.divider {border-left:1.5px solid #719891;}
+.site-board tr.changed td {color:#005747; background:#d8f3eb; font-weight:750;}
+.site-check .site-original {margin-top:14px; border-top:1px solid #dae8e5; font-size:14px;}
+.site-original summary {line-height:42px; cursor:pointer;}
+.site-original p,.site-check blockquote {white-space:pre-wrap; overflow-wrap:anywhere; color:#25474e;}
+.site-check blockquote {padding:7px 9px; margin:6px 0; background:white; border-radius:8px; font-family:monospace;}
+.site-examples {margin-top:15px;}
+.site-examples p {font-size:14px; color:#416269; margin:6px 0;}
+.tutor-window .site-examples button {
+  width:100%; padding:10px 0; gap:6px; border-top:1px solid #dce9e6; border-radius:0;
+  color:#006557; min-height:48px; font-size:15px; text-align:left; justify-content:space-between;
+}
+@media(max-width:360px) {
+  .tutor-window button.chat-inspect {padding-inline:6px; font-size:13px;}
+  .site-board td {min-width:27px; padding:4px 6px;}
+}

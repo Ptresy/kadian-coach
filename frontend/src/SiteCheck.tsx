@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+import { Calculator, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { api } from './api';
+import type { DraftCheck } from './aiChat';
+import { MathBlock } from './components';
+
+type Detail = { caption: string; action: string };
+type Frame = Detail & { rows: string[][]; changed: number[] };
+type MathWork = {
+  kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
+  frames: Frame[]; split: number; details: Detail[];
+};
+type Result = MathWork | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+export type CheckBody = { question: string; previous?: string } |
+  { context: { exercise_id: string; steps: string[] } };
+
+function RowBoard({ frame, split }: { frame: Frame; split: number }) {
+  return (
+    <div className="site-board" tabIndex={0} role="region" aria-label="当前矩阵，可横向滚动">
+      <table aria-label="消元后的各行">
+        <tbody>
+          {frame.rows.map((row, i) => (
+            <tr key={i} className={frame.changed.includes(i) ? 'changed' : ''}>
+              {row.map((value, j) => (
+                <td key={j} className={split && j === split ? 'divider' : ''}>
+                  {value.replace('-', '−')}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Walk({ result }: { result: MathWork }) {
+  const [index, setIndex] = useState(0);
+  const frames = result.frames;
+  const steps = frames.length ? frames : result.details;
+  const item = steps[index];
+  const title = frames.length
+    ? index === 0 ? '起点' : '第 ' + index + ' 步'
+    : '第 ' + (index + 1) + ' 项';
+  return (
+    <>
+      <div className="site-source">
+        <span>{result.carried ? '沿用上一问的矩阵' : '按下面的数据验算'}</span>
+        <MathBlock value={result.source} />
+      </div>
+      <section className="site-answer">
+        <h3>{result.title}</h3>
+        <MathBlock value={result.answer} />
+        <p>{result.reason}</p>
+      </section>
+      {item && (
+        <section className="site-walk" aria-label="验算过程">
+          <div className="site-walk-nav">
+            <button type="button" aria-label="上一步验算" disabled={!index} onClick={() => setIndex(index - 1)}>
+              <ChevronLeft size={18} />上一步
+            </button>
+            <span>{title}{steps.length > 1 && ' / ' + (steps.length - (frames.length ? 1 : 0))}</span>
+            <button type="button" aria-label="下一步验算" disabled={index + 1 >= steps.length}
+              onClick={() => setIndex(index + 1)}>下一步<ChevronRight size={18} /></button>
+          </div>
+          <div aria-live="polite" aria-atomic="true">
+            <p>{item.caption}</p>
+            {item.action && <MathBlock value={item.action} />}
+            {frames[index] && <RowBoard frame={frames[index]} split={result.split} />}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+const samples = ['解方程组 x+y=3，2x+3y=8', '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]'];
+
+export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (s: string) => void }) {
+  const [result, setResult] = useState<Result>();
+  const [failure, setFailure] = useState('');
+  const [trial, setTrial] = useState(0);
+  const request = useRef<{ trial: number; promise: Promise<Result> } | null>(null);
+  const free = 'question' in body;
+  const blank = free && !body.question;
+  useEffect(() => {
+    if (blank) return;
+    let active = true;
+    if (request.current?.trial !== trial)
+      request.current = { trial, promise: api<Result>('/ai-chat/check', 'POST', body) };
+    request.current.promise
+      .then(reply => { if (active) setResult(reply); })
+      .catch(e => { if (active) setFailure(e instanceof Error ? e.message : '验算未完成。'); });
+    return () => { active = false; };
+  }, [body, trial, blank]);
+  return (
+    <section className="site-check" aria-label="本站验算">
+      <h3><Calculator size={18} />{free ? '本站验算' : '本站核对草稿'}</h3>
+      <p className="site-note">由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。</p>
+      {blank ? (
+        <div className="site-examples">
+          <strong>先填一道数值题</strong>
+          <p>例题只放入输入框，可以先改数字。矩阵中空格分列，分号分行。</p>
+          {samples.map(text => (
+            <button key={text} type="button" onClick={() => sample(text)}>{text}<ChevronRight size={16}/></button>
+          ))}
+        </div>
+      ) : failure ? (
+        <div role="alert" className="chat-warning">
+          {failure}
+          <button type="button" onClick={() => { setFailure(''); setTrial(t => t + 1); }}>重新验算</button>
+        </div>
+      ) : !result ? (
+        <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>正在验算…</p>
+      ) : result.kind === 'math' ? (
+        <Walk result={result} />
+      ) : result.kind === 'draft' ? (
+        <section className={'chat-check ' + result.check.state}>
+          <span>草稿核对{result.check.line ? ' · 第 ' + result.check.line + ' 步' : ''}</span>
+          <strong>{result.check.title}</strong>
+          {'context' in body && result.check.line > 0 && (
+            <blockquote>{body.context.steps[result.check.line - 1]}</blockquote>
+          )}
+          <p>{result.check.detail}</p>
+        </section>
+      ) : (
+        <div className="site-examples">
+          <strong>暂时无法验算，已保留原文</strong>
+          <p>{free
+            ? '一次写一个问题，试试四阶以内的数值矩阵或 2 到 4 行线性方程。概念、证明和只要提示的提问可交给 AI 讲解。'
+            : '这份草稿还不能按规则核对。请检查式子的符号和行列，或带上步骤向 AI 提问。'}</p>
+        </div>
+      )}
+      {!blank && (
+        <details className="site-original">
+          <summary>核对本次原文</summary>
+          {free ? <><p>{body.question}</p>{body.previous && <p>上一问 · {body.previous}</p>}</>
+            : body.context.steps.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}
+        </details>
+      )}
+    </section>
+  );
+}

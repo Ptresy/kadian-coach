@@ -1,5 +1,6 @@
 """Opt-in tutoring. The client selects the text, history sync is a separate operation."""
 import json
+from threading import BoundedSemaphore
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -10,6 +11,7 @@ from .assessments import StrictBody, find
 from .curriculum import get_exercise
 from .tutor_feedback import draft_note
 from .tutor_math import calculation
+from .tutor_walkthrough import walkthrough
 
 SYSTEM = (
     '你是卡点教练里的中文学习助教，擅长大学数学和线性代数。用简体中文直接回答学生的自由提问，'
@@ -51,6 +53,22 @@ class Paper(StrictBody):
     attempt_id: str = Field(min_length=32, max_length=32)
     index: int = Field(ge=0, le=17)
     steps: list[Step] = Field(default_factory=list, max_length=30)
+
+
+class ManualCheck(StrictBody):
+    question: Question | None = None
+    previous: Question | None = None
+    context: Exercise | None = None
+
+    @model_validator(mode='after')
+    def one_input(self):
+        if self.question and self.context is None:
+            return self
+        if self.context and not self.question and not self.previous:
+            steps = self.context.steps
+            if steps and max(map(len, steps)) <= 800 and sum(map(len, steps)) <= 3000:
+                return self
+        raise ValueError('请只核对当前作答，或只输入一道数值题。')
 
 
 class ChatRequest(StrictBody):
@@ -116,6 +134,25 @@ def _answer(settings, history, material):
 
 
 def install(app, current_user, db_session, slots):
+    # Site checks have their own small concurrency limit, no model or quota.
+    checks = BoundedSemaphore(1)
+
+    @app.post('/api/ai-chat/check')
+    def check(body: ManualCheck, user=Depends(current_user)):
+        if not checks.acquire(blocking=False):
+            raise HTTPException(429, '验算正忙，请稍后重试。')
+        try:
+            if body.context is None:
+                return walkthrough(body.question, body.previous)
+            try:
+                question = get_exercise(body.context.exercise_id)
+            except ValueError:
+                raise HTTPException(422, '当前题目不可用，请重新选题。') from None
+            note = draft_note(question, body.context.steps)
+            return {'kind': 'draft', 'check': note} if note else {'kind': 'unsupported'}
+        finally:
+            checks.release()
+
     @app.get('/api/ai-chat')
     def chat_options(user=Depends(current_user), db=Depends(db_session)):
         return cloud_review.status(db, user, chat=True)

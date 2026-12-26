@@ -51,10 +51,12 @@ class Work:
         }
 
 
-def reduce_rows(matrix, columns):
+def reduce_rows(matrix, columns, record=None):
     """Return RREF, pivot positions and elementary operations on the entire row."""
     r = matrix.copy()
     pivots, actions = [], []
+    if record:
+        record(r, '', '', ())
     for j in range(columns):
         top = len(pivots)
         k = next((i for i in range(top, r.rows) if r[i, j]), None)
@@ -63,10 +65,14 @@ def reduce_rows(matrix, columns):
         if k != top:
             r.row_swap(k, top)
             actions.append(rf'R_{top + 1}\leftrightarrow R_{k + 1}')
+            if record:
+                record(r, actions[-1], f'交换第 {top + 1} 行与第 {k + 1} 行，选取非零主元。', (top, k))
         scale = r[top, j]
         if scale != 1:
             r[top, :] = r[top, :] / scale
             actions.append(rf'R_{top + 1}\leftarrow {tex(1 / scale)}R_{top + 1}')
+            if record:
+                record(r, actions[-1], f'第 {top + 1} 行每个数都除以 {scale}，让主元变成 1。', (top,))
         for i in range(r.rows):
             factor = r[i, j]
             if i == top or not factor:
@@ -75,16 +81,20 @@ def reduce_rows(matrix, columns):
             sign = '-' if factor > 0 else '+'
             multiple = '' if abs(factor) == 1 else tex(abs(factor))
             actions.append(rf'R_{i + 1}\leftarrow R_{i + 1}{sign}{multiple}R_{top + 1}')
+            if record:
+                record(
+                    r, actions[-1], f'用第 {top + 1} 行把第 {i + 1} 行第 {j + 1} 列的 {factor} 消成 0。', (i,)
+                )
         pivots.append(j)
     return r, tuple(pivots), tuple(actions)
 
 
-def _solution(task):
+def _solution(task, record=None):
     a, b = task.a, task.b
     if b.shape != (a.rows, 1):
         return None
     aug = a.row_join(b)
-    r, pivots, actions = reduce_rows(aug, a.cols)
+    r, pivots, actions = reduce_rows(aug, a.cols, record)
     source = 'A=' + tex(a) + r',\quad b=' + tex(b) + r',\quad (' + ','.join(task.names) + ')'
     steps = (*actions, tex(r))
     bad = next((i for i in range(len(pivots), a.rows) if r[i, -1]), None)
@@ -149,11 +159,11 @@ def _roots(a):
     return expression, roots
 
 
-def evaluate(task: Task):
+def evaluate(task: Task, record=None):
     a, b, op = task.a, task.b, task.operation
     source = task.label[0] + '=' + tex(a)
     if op == 'system':
-        return _solution(task)
+        return _solution(task, record)
     if op == 'product':
         order = task.label if len(task.label) == 2 else 'AB'
         source += r',\quad ' + order[1] + '=' + tex(b)
@@ -179,7 +189,7 @@ def evaluate(task: Task):
     if op == 'transpose':
         return Work(op, '转置矩阵', source, tex(a.T), f'原来的每一行变成一列，得到 {a.cols} 行 {a.rows} 列。')
     if op in ('rank', 'rref'):
-        r, pivots, actions = reduce_rows(a, a.cols)
+        r, pivots, actions = reduce_rows(a, a.cols, record)
         if r != a.rref()[0] or len(pivots) != a.rank():
             return None
         ans = tex(r) if op == 'rref' else str(len(pivots))
@@ -212,7 +222,7 @@ def evaluate(task: Task):
         if not d:
             return Work(op, '逆矩阵不存在', source, r'\det(' + task.label + ')=0', '行列式为零，矩阵不可逆。')
         n = a.rows
-        r, pivots, actions = reduce_rows(a.row_join(sp.eye(n)), n)
+        r, pivots, actions = reduce_rows(a.row_join(sp.eye(n)), n, record)
         inverse = r[:, n:]
         if r[:, :n] != sp.eye(n) or inverse * a != sp.eye(n) or a * inverse != sp.eye(n):
             return None
@@ -242,11 +252,14 @@ def evaluate(task: Task):
 
 
 def calculation(question, previous=()):
-    task = read_task(question, previous)
+    return checked(read_task(question, previous))
+
+
+def checked(task, record=None):
     if not task:
         return None
     try:
-        work = evaluate(task)
+        work = evaluate(task, record)
         if (
             not work
             or len(work.note()['detail']) > 360
