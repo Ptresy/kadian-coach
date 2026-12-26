@@ -27,7 +27,9 @@ class Work:
     details: tuple[tuple[str, str], ...] = ()
 
     def note(self):
-        context = '沿用上一问的矩阵。' if self.carried else ''
+        context = '沿用上一问的原矩阵。' if self.carried else ''
+        if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
+            context += r'\[' + self.source + r'\]'
         return {
             'state': 'ok',
             'line': 0,

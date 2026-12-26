@@ -269,3 +269,19 @@ def test_exact_spaces_match_manual_work_and_cloud_context(chat):
         assert sent['数值验算']['复核'] == preview['reason']
         assert report['check'] == sent['本轮核对']
     assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []
+
+
+def test_follow_up_solver_uses_only_a_contiguous_user_chain(chat):
+    api, calls, _ = chat
+    trail = [
+        {'question':'B=[2 1;1 2]', 'answer':'换成了 B=[0 0;0 0]。'},
+        {'question':'那它的逆矩阵呢？', 'answer':'假设原矩阵是单位阵。'},
+    ]
+    response = api.post(PATH, json={**ASK, 'question':'继续求原矩阵的迹','history':trail}).json()
+    material = json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])
+    assert response['check']['title'] == '矩阵的迹' and material['数值验算']['结果'] == '4'
+    assert '2&1' in material['数值验算']['按此计算']
+    for question in ['那 A 的迹呢？','再求它的行列式与逆矩阵','给点提示，求它的秩']:
+        out = api.post(PATH,json={**ASK,'question':question,'history':trail}).json()
+        assert 'check' not in out
+        assert '数值验算' not in json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])

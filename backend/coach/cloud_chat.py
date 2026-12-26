@@ -26,6 +26,7 @@ SYSTEM = (
     '证明题区分必要和充分条件，指出缺少依据的具体推论。有反例时给一个能代入核实的小例子。'
     '学生只要提示时不透露最终结果。追问完整解答时给出可检查的计算步骤和结论，避免重复上轮。'
     '自由提问中的数值验算来自受限的精确计算。先确认所读数据和本轮问题一致，依照验算结果解释方法和关键操作。'
+    '如果只发了一个矩阵且没有说明任务，先问要计算什么。追问时明确使用的是原矩阵还是运算结果，不要混用。'
     '若读法有歧义就请学生确认原式，不能偷偷改变数值。无解给出矛盾行，无穷多解写出自由参数。'
     '基础解系不唯一，检查代回、线性无关与维数。零空间只有零向量时基是空集。'
     '区分代数重数和几何重数，说明所用数域。对角化时按列核对特征值与特征向量，验证 AP=PD 和 P 可逆。'
@@ -59,7 +60,7 @@ class Paper(StrictBody):
 
 class ManualCheck(StrictBody):
     question: Question | None = None
-    previous: Question | None = None
+    previous: Question | Annotated[list[Question], Field(min_length=1, max_length=4)] | None = None
     context: Exercise | None = None
 
     @model_validator(mode='after')

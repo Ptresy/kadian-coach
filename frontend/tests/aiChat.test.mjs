@@ -81,3 +81,20 @@ test('OCR question display preserves source, typesets standalone math and leaves
   assert.equal(chatSnippet('求行列式\n' + formula), '求行列式 〔矩阵〕');
   assert.equal(chatSnippet('答案是 \\(0.375\\)。'), '答案是 0.375。');
 });
+
+
+test('只有连续追问才带上最近的矩阵原文，不附带助手回复、旧题和其他话题', async () => {
+  const { matrixHistory } = await code();
+  const turn = question => ({question, answer: 'A=[9 0;0 9]，不是学生输入'});
+  const origin = 'B=[2 1;1 2]';
+  const last = '那它的逆呢';
+  const trail = ['旧题',origin,last].map(turn);
+  assert.deepEqual(matrixHistory('继续求原矩阵的迹',trail), [origin,last]);
+  assert.equal(matrixHistory('那它的秩呢', trail.slice(0,2)), origin);
+  assert.equal(matrixHistory('求 B 的逆', trail.slice(0,2)), origin);
+  assert.equal(matrixHistory('求 A=[1 0;0 1] 的秩',trail), undefined);
+  assert.equal(matrixHistory('再求上面的特征值',[...trail,turn('我有另一个问题')]), undefined);
+  assert.equal(matrixHistory('那它的行列式呢',[...trail,turn(last),turn(last),turn(last)]),undefined);
+  assert.equal(matrixHistory('怎么理解秩？',trail),undefined);
+  assert.equal(trail[0].question,'旧题');
+});

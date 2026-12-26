@@ -10,17 +10,22 @@ type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
 };
-type Result = MathWork | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
-export type CheckBody = { question: string; previous?: string } |
+type GivenMatrix = {
+  kind: 'matrix'; label: string; entries: string[][]; rows: number; columns: number; actions: string[];
+};
+type Result = MathWork | GivenMatrix | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+export type CheckBody = { question: string; previous?: string | string[] } |
   { context: { exercise_id: string; steps: string[] } };
 
-function RowBoard({ frame, split }: { frame: Frame; split: number }) {
+function RowBoard({ rows, changed, split, label }: {
+  rows: string[][]; changed?: number[]; split?: number; label?: string;
+}) {
   return (
     <div className="site-board" tabIndex={0} role="region" aria-label="当前矩阵，可横向滚动">
-      <table aria-label="消元后的各行">
+      <table aria-label={label ? '原矩阵 ' + label : '消元后的各行'}>
         <tbody>
-          {frame.rows.map((row, i) => (
-            <tr key={i} className={frame.changed.includes(i) ? 'changed' : ''}>
+          {rows.map((row, i) => (
+            <tr key={i} className={changed?.includes(i) ? 'changed' : ''}>
               {row.map((value, j) => (
                 <td key={j} className={split && j === split ? 'divider' : ''}>
                   {value.replace('-', '−')}
@@ -50,7 +55,7 @@ function Walk({ result }: { result: MathWork }) {
       <div className="site-source">
         <span>{unknowns
           ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
-          : result.carried ? '沿用上一问的矩阵' : '按下面的数据验算'}</span>
+          : result.carried ? '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
           {inputs.map((expr, i) => <MathBlock key={i} value={expr} />)}
         </div>
@@ -79,7 +84,7 @@ function Walk({ result }: { result: MathWork }) {
           <div aria-live="polite" aria-atomic="true">
             <p>{item.caption}</p>
             {item.action && <MathBlock value={item.action} />}
-            {frames[index] && <RowBoard frame={frames[index]} split={result.split} />}
+            {frames[index] && <RowBoard rows={frames[index].rows} changed={frames[index].changed} split={result.split} />}
           </div>
         </section>
       )}
@@ -95,7 +100,34 @@ const samples = [
   '求 [2 1;1 2] 的相似对角化',
 ];
 
-export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (s: string) => void }) {
+type Props = {
+  body: CheckBody;
+  sample: (s: string) => void;
+  calculate: (operation?: string) => void;
+  canReselect: boolean;
+};
+
+function MatrixMenu({ matrix, choose }: { matrix: GivenMatrix; choose: (action: string) => void }) {
+  return (
+    <div className="matrix-choice">
+      <span>矩阵 {matrix.label} · {matrix.rows} 行 × {matrix.columns} 列</span>
+      <RowBoard rows={matrix.entries} label={matrix.label} />
+      {matrix.actions.length ? (
+        <>
+          <h4>想算什么？</h4>
+          <p>选一项加入问题并验算。可以随时换一项。</p>
+          <div role="group" aria-label="选择矩阵运算">
+            {matrix.actions.map(name => (
+              <button type="button" key={name} onClick={() => choose(name)}>{name}</button>
+            ))}
+          </div>
+        </>
+      ) : <p>原文接近字数上限，请先返回精简一下。</p>}
+    </div>
+  );
+}
+
+export default function SiteCheck({ body, sample, calculate, canReselect }: Props) {
   const [result, setResult] = useState<Result>();
   const [failure, setFailure] = useState('');
   const [trial, setTrial] = useState(0);
@@ -116,6 +148,9 @@ export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (
     <section className="site-check" aria-label="本站验算">
       <h3><Calculator size={18} />{free ? '本站验算' : '本站核对草稿'}</h3>
       <p className="site-note">由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。</p>
+      {canReselect && <button type="button" className="matrix-return" onClick={() => calculate()}>
+        <ChevronLeft size={15} />同一矩阵，换个运算
+      </button>}
       {blank ? (
         <div className="site-examples">
           <strong>先填一道数值题</strong>
@@ -131,6 +166,8 @@ export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (
         </div>
       ) : !result ? (
         <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>正在验算…</p>
+      ) : result.kind === 'matrix' ? (
+        <MatrixMenu matrix={result} choose={calculate} />
       ) : result.kind === 'math' ? (
         <Walk result={result} />
       ) : result.kind === 'draft' ? (
@@ -153,7 +190,9 @@ export default function SiteCheck({ body, sample }: { body: CheckBody; sample: (
       {!blank && (
         <details className="site-original">
           <summary>核对本次原文</summary>
-          {free ? <><p>{body.question}</p>{body.previous && <p>上一问 · {body.previous}</p>}</>
+          {free ? <><p>{body.question}</p>{body.previous && (Array.isArray(body.previous)
+            ? body.previous.map((q,i) => <p key={i}>前文 {i+1} · {q}</p>)
+            : <p>上一问 · {body.previous}</p>)}</>
             : body.context.steps.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}
         </details>
       )}

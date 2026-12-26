@@ -56,11 +56,30 @@ def _details(task, result):
         yield {'caption': '令特征多项式为零，按重数取根。', 'action': result.steps[0]}
 
 
-def walkthrough(question: str, previous: str | None = None):
+def _choose_matrix(task, question):
+    a = task.a
+    actions = ['秩', '行最简形', '转置', '零空间']
+    if a.rows == a.cols:
+        actions = ['行列式', '逆矩阵', *actions, '迹', '特征值', '特征向量', '相似对角化']
+    return {
+        'kind': 'matrix',
+        'source': task.label + '=' + tex(a),
+        'label': task.label,
+        'entries': [[str(cell) for cell in row] for row in a.tolist()],
+        'rows': a.rows,
+        'columns': a.cols,
+        'actions': [name for name in actions if len(question) + len(name) + 2 <= 800],
+    }
+
+
+def walkthrough(question: str, previous: str | list[str] | None = None):
     unavailable = {'kind': 'unsupported'}
-    task = read_task(question, [previous] if previous else [])
+    trail = previous if isinstance(previous, list) else [previous] if previous else []
+    task = read_task(question, trail)
     if not task:
         return unavailable
+    if task.operation == 'given':
+        return _choose_matrix(task, question)
     frames = []
     split = task.a.cols if task.operation in ('system', 'inverse') else 0
 

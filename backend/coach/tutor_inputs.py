@@ -130,6 +130,9 @@ def _matrices(text):
     var = match[1] if match else '@'
     if match:
         rest = rest[: match.start()] + rest[match.end() :]
+    bare = re.sub(r'\s+', '', rest)
+    if re.fullmatch(r'(?:已知|给定)?(?:矩阵)?[:：]?' + ('' if match else '@') + r'[,。]?', bare):
+        return Task('given', left, label=var if match else 'A')
     op = _op(rest, var)
     return Task(op, left, label=var if match else 'A') if op else None
 
@@ -220,12 +223,15 @@ def read_task(question, previous=()):
             return _matrices(text)
         if '=' in text:
             return _equations(text)
-        if previous and re.search('那|它|再求|这个矩阵|刚才|上面', text):
-            marker = re.sub(r'那|它|这个矩阵|刚才|上面', '', text).replace('再求', '求')
-            op = _op(marker, 'A')
-            prior = read_task(previous[-1]) if op else None
-            if prior and prior.operation in _OPS:
-                return Task(op, prior.a, carried=True, label=prior.label)
+        if previous and re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]', text):
+            # Resolve only a contiguous chain of requests about the same original
+            # matrix. No assistant text, guesses across a topic change or label swaps.
+            prior = read_task(previous[-1], previous[-4:-1])
+            if prior and (prior.operation in _OPS or prior.operation == 'given'):
+                marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
+                marker = re.sub(r'(?:再|继续)求', '求', marker)
+                if op := _op(marker, prior.label):
+                    return Task(op, prior.a, carried=True, label=prior.label)
     except (ValueError, ArithmeticError, TypeError, IndexError, AttributeError):
         return None
     return None

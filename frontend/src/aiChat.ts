@@ -87,6 +87,21 @@ export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[],
   };
 }
 
+// Only pass prior user questions for a matrix follow-up. A fresh matrix
+// or an intervening topic ends the chain. Assistant text is never included.
+export function matrixHistory(question: string, history: Turn[]) {
+  const explicit = /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/;
+  const follow = /那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]/;
+  if (explicit.test(question) || !follow.test(question)) return;
+  const trail = [];
+  for (const turn of history.slice(-4).reverse()) {
+    const previous = turn.question;
+    trail.unshift(previous);
+    if (explicit.test(previous)) return trail.length === 1 ? previous : trail;
+    if (!follow.test(previous)) return;
+  }
+}
+
 export type Piece = { type: 'inline' | 'block' | 'text' | 'bold'; value: string };
 // Keep model text as React text nodes. Only explicitly delimited math enters KaTeX.
 export function tokens(text: string, budget = { remaining: 60 }) {

@@ -32,7 +32,7 @@ import {
 import { api } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
-import { makeRequest, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
+import { makeRequest, matrixHistory, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
 import AnswerMath from './AnswerMath';
 import {
   ChatArchive,
@@ -310,6 +310,7 @@ export function TutorDock({
   const [linkProblem, setLinkProblem] = useState(true);
   const [panel, show] = useState<'consent' | 'preview' | 'clear' | 'history' | 'check'>();
   const [inspection, inspect] = useState<CheckBody>();
+  const [matrixInput, setMatrixInput] = useState<string>();
   const [sending, setSending] = useState<Mode>();
   const [unread, setUnread] = useState<Mode>();
   const sync = useChatSync();
@@ -509,7 +510,7 @@ export function TutorDock({
       const last = box.querySelector('.chat-stream > div:last-child .chat-reply');
       if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 12;
     }
-  }, [open, mode, panel, capture, thread.id, thread.turns.length, sending, thread.error]);
+  }, [open, mode, panel, capture, thread.id, thread.turns.length, sending, thread.error, inspection]);
   useLayoutEffect(() => {
     if (!input.current) return;
     input.current.style.height = 'auto';
@@ -535,9 +536,9 @@ export function TutorDock({
   function verify() {
     if (sending || !canInspect) return;
     input.current?.blur();
+    setMatrixInput(undefined);
     if (mode === 'free') {
-      const previous = /那|它|再求|这个矩阵|刚才|上面/.test(payload.question)
-        ? payload.history.at(-1)?.question : undefined;
+      const previous = matrixHistory(payload.question, payload.history);
       inspect({ question: payload.question, ...(previous ? { previous } : {}) });
     } else if (topic && 'exercise_id' in topic.ref) {
       inspect({ context: { exercise_id: topic.ref.exercise_id, steps: [...topic.steps] } });
@@ -735,12 +736,26 @@ export function TutorDock({
               )}
               <div className="chat-body" ref={list} tabIndex={0}>
                 {panel === 'check' && inspection ? (
-                  <SiteCheck body={inspection} sample={draft => {
-                    if (thread.draft.trim()) return;
-                    edit({ draft, error: '', approved: undefined });
-                    show(undefined);
-                    requestAnimationFrame(() => input.current?.focus());
-                  }} />
+                  <SiteCheck
+                    key={'question' in inspection ? inspection.question : 'steps'}
+                    body={inspection}
+                    canReselect={matrixInput !== undefined}
+                    calculate={operation => {
+                      if (mode !== 'free' || !('question' in inspection) || sending) return;
+                      const original = matrixInput ?? inspection.question;
+                      const draft = operation ? original + '，求' + operation : original;
+                      if (!draft || draft.length > 800) return;
+                      setMatrixInput(operation ? original : undefined);
+                      edit({ draft, error: '', approved: undefined });
+                      inspect({ question: draft });
+                    }}
+                    sample={draft => {
+                      if (thread.draft.trim()) return;
+                      edit({ draft, error: '', approved: undefined });
+                      show(undefined);
+                      requestAnimationFrame(() => input.current?.focus());
+                    }}
+                  />
                 ) : panel === 'clear' ? (
                   <div className="chat-info">
                     <h3>开始新对话？</h3>

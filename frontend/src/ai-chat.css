@@ -1204,6 +1204,10 @@ dialog.tutor-window[data-compact='true'] {
 .site-board {overflow-x:auto; max-width:100%; padding:9px 2px; margin-top:3px; overscroll-behavior-x:contain;}
 .site-board table {
   border-collapse:collapse; border-inline:2px solid #2c5156; margin:0 auto;
+  --corner:linear-gradient(#2c5156 0 0);
+  background:var(--corner) left top, var(--corner) left bottom, var(--corner) right top, var(--corner) right bottom;
+  background-size:8px 2px;
+  background-repeat:no-repeat;
   font:500 16px/1.45 Consolas,monospace; text-align:center; font-variant-numeric:tabular-nums;
 }
 .site-board td {min-width:30px; padding:5px 8px; white-space:nowrap; border:none;}
@@ -1214,6 +1218,20 @@ dialog.tutor-window[data-compact='true'] {
 .site-original p,.site-check blockquote {white-space:pre-wrap; overflow-wrap:anywhere; color:#25474e;}
 .site-check blockquote {padding:7px 9px; margin:6px 0; background:white; border-radius:8px; font-family:monospace;}
 .site-examples {margin-top:15px;}
+.matrix-choice > span {font-size:14px;color:#46646a;}
+.matrix-choice h4 {margin:10px 0 3px; font-size:17px; color:#0a393b;}
+.matrix-choice p {font-size:14px; margin:0 0 12px; color:#425e65;}
+.matrix-choice [role=group] {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;}
+.tutor-window .matrix-choice button {
+  color:#006253; background:white; border-radius:10px; border:1px solid #bcdbd2;
+  padding:7px 4px; min-height:46px; font-size:15px; font-weight:600;
+}
+.tutor-window .matrix-choice button:is(:focus-visible,:hover) {background:#e7f6f1;}
+.tutor-window .matrix-choice button:active {background:#076a5b; color:white;}
+.tutor-window .site-check .matrix-return {
+  display:flex; gap:5px; align-items:center; min-height:44px; padding:0 8px 0 0;
+  color:#016557; font-size:15px; font-weight:600;
+}
 .site-examples p {font-size:14px; color:#416269; margin:6px 0;}
 .tutor-window .site-examples button {
   width:100%; padding:10px 0; gap:6px; border-top:1px solid #dce9e6; border-radius:0;
