@@ -117,6 +117,27 @@ def _unambiguous(text, facts):
     return True
 
 
+def review_reply(question, previous, reply):
+    """Recompute from the selected student's questions; the reply is untrusted."""
+    from .tutor_math import calculation
+    trail = previous if isinstance(previous, list) else [previous] if previous else []
+    work = calculation(question, trail)
+    if not work:
+        return {'kind': 'unsupported'}
+    ref = work.reference()
+    correction = reviewed_steps(ref, reply)
+    # A missing contradiction is not evidence that the full answer is correct.
+    return {
+        'kind': 'review',
+        'scope': 'eigen' if work.eigen_check else 'polynomial' if work.coefficients else 'calculation',
+        'source': work.source,
+        'correction': correction,
+        'title': work.title,
+        'answer': work.answer,
+        'reason': work.reason,
+    }
+
+
 def reviewed_steps(reference, text):
     """If a checkable contradiction is found, rebuild the explanation from site data."""
     if reference and '特征值核对' in reference:

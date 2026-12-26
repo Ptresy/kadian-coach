@@ -34,7 +34,8 @@ import {
 import { api, APIError } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
-import { makeRequest, matrixHistory, questionLines, nextQuestions, type DraftCheck, type Mode, type Topic } from './aiChat';
+import { makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Topic } from './aiChat';
+import ReplyReview from './ReplyReview';
 import AnswerMath from './AnswerMath';
 import {
   ChatArchive,
@@ -189,7 +190,9 @@ function CheckSummary({ check, free }: { check: DraftCheck; free: boolean }) {
   );
 }
 
-function ResponseText({ text, check, free, site }: { text: string; check?: DraftCheck; free: boolean; site: boolean }) {
+function ResponseText({ text, check, free, site, review }: {
+  text: string; check?: DraftCheck; free: boolean; site: boolean; review?: ReplyReviewBody;
+}) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
@@ -212,6 +215,7 @@ function ResponseText({ text, check, free, site }: { text: string; check?: Draft
         {copy === '已复制' ? <Check size={14} /> : <Copy size={14} />}
         {copy || '复制回答'}
       </button>
+      {review && <ReplyReview key={JSON.stringify(review)} data={review} />}
     </div>
   );
 }
@@ -904,7 +908,8 @@ export function TutorDock({
                           <div className="chat-question">
                             <QuestionText text={t.question} />
                           </div>
-                          <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'} />
+                          <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'}
+                            review={replyReview(mode, thread.turns, i)} />
                           {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
                         </div>
                       ))}

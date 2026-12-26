@@ -133,6 +133,20 @@ export function matrixHistory(question: string, history: Turn[]) {
   }
 }
 
+export type ReplyReviewBody = { question: string; reply: string; previous?: string | string[] };
+
+// Expose only the selected answer and its numerical question chain to the
+// read-only site check. Never include a later turn, a draft or a stored check.
+export function replyReview(mode: Mode, turns: Turn[], index: number): ReplyReviewBody | undefined {
+  const turn = turns[index];
+  if (mode !== 'free' || !turn || turn.origin || !turn.answer.trim() || !turn.question.trim()) return;
+  const question = turn.question;
+  const previous = matrixHistory(question, turns.slice(Math.max(index - 4, 0), index));
+  const {explicit, system} = matrixTurn(question);
+  if (!turn.check && !previous && !explicit && !system) return;
+  return { question, reply: turn.answer, ...(previous ? {previous} : {}) };
+}
+
 export type Piece = { type: 'inline' | 'block' | 'text' | 'bold'; value: string };
 // Keep model text as React text nodes. Only explicitly delimited math enters KaTeX.
 export function tokens(text: string, budget = { remaining: 60 }) {

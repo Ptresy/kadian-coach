@@ -1312,3 +1312,30 @@ dialog.tutor-window[data-compact='true'] {
   flex:1; min-height:44px; font-size:15px; color:#21454d; background:#f1f6f4; border:1px solid #c6dcd7; border-radius:10px;
 }
 .tutor-window :is(.trial-entry,.vector-edit-keys button):active {background:#d8efe6;}
+
+
+.tutor-window .chat-reply > button {
+  min-height:44px; font-size:14px; display:inline-flex; gap:5px; padding-inline:5px;
+}
+.tutor-window .chat-reply .audit-trigger {
+  color:#026857; margin-left:10px; font-weight:650;
+}
+.tutor-window .chat-reply .audit-trigger[aria-expanded="true"] {text-decoration:underline; text-underline-offset:4px;}
+.reply-audit {
+  padding:0 11px 12px; border-radius:12px; border:1px solid #c1ded4;
+  margin-block:4px 6px; background:#f3faf7; line-height:1.65; font-size:15px;
+  color:#193d46; overflow-wrap:anywhere; user-select:text;
+}
+.reply-audit .audit-title {display:flex; align-items:center; justify-content:space-between; color:#005c50;}
+.tutor-window .audit-title button {color:#36565c; width:44px; min-height:44px; margin-right:-10px;}
+.reply-audit p {margin:0; color:#37545b; font-size:14px; line-height:1.6;}
+.reply-audit details {font-size:14px; margin-block:4px; color:#006354;}
+.reply-audit details p {padding:6px 4px; white-space:pre-wrap; user-select:text;}
+.reply-audit summary {cursor:pointer; line-height:1.5; padding-block:12px; font-weight:600;}
+.reply-audit p[role="alert"], .reply-audit .audit-conflict {color:#944807;}
+.reply-audit .audit-limit {padding-top:8px; margin-top:8px; border-top:1px solid #c1ded4;}
+.tutor-window .chat-reply .audit-submit {
+  color:#fff; font-size:15px; font-weight:650; width:100%; min-height:46px;
+  border-radius:10px; background:#006c5d; display:flex; justify-content:center; gap:6px;
+}
+.tutor-window .chat-reply .audit-submit:disabled {background:#466860;}

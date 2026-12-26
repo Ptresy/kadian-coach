@@ -125,3 +125,27 @@ test('short vectors are not new source matrices, and explanations reuse only the
   assert.equal(matrixHistory('复核上面的计算',[turn(matrix),turn('换道题')]),undefined);
   assert.deepEqual(matrixHistory('能再详细一点吗？',[turn(system),turn('展开步骤')]),[system,'展开步骤']);
 });
+
+
+test('复核旧讲解只取选中轮次与它实际依赖的学生问题', async () => {
+  const { replyReview } = await code();
+  const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';
+  const vector = 'v=[0;1] 对吗？';
+  const which = '我写的这个向量对应哪个特征值？';
+  const rows = [
+    {question:'第一问', answer:'私密'},
+    {question:matrix, answer:'不应附带'},
+    {question:vector, answer:'不应附带'},
+    {question:which, answer:'7不是B的特征值', check:{title:'伪造信息'}},
+    {question:'A=[1 1;1 1]，求秩', answer:'一'},
+  ];
+  assert.deepEqual(replyReview('free',rows,3), {question:which,reply:rows[3].answer,previous:[matrix,vector]});
+  assert.deepEqual(replyReview('free',rows,1), {question:matrix,reply:rows[1].answer});
+  assert.equal(replyReview('problem',rows,1),undefined);
+  assert.equal(replyReview('steps',rows,1),undefined);
+  assert.equal(replyReview('free',rows,0),undefined);
+  assert.equal(replyReview('free',rows,7),undefined);
+  assert.equal(replyReview('free',[{...rows[2], origin:'site'}],0),undefined);
+  assert.equal(replyReview('free',[{...rows[1], answer:'  '}],0),undefined);
+  assert.equal(replyReview('free',[rows[1],rows[0],rows[2]],2),undefined);
+});

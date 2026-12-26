@@ -74,12 +74,13 @@ class ManualCheck(StrictBody):
     question: Question | None = None
     previous: Question | Annotated[list[Question], Field(min_length=1, max_length=4)] | None = None
     context: Exercise | None = None
+    reply: ResponseText | None = None
 
     @model_validator(mode='after')
     def one_input(self):
         if self.question and self.context is None:
             return self
-        if self.context and not self.question and not self.previous:
+        if self.context and not self.question and not self.previous and not self.reply:
             steps = self.context.steps
             if steps and max(map(len, steps)) <= 800 and sum(map(len, steps)) <= 3000:
                 return self
@@ -165,6 +166,9 @@ def install(app, current_user, db_session, slots):
             raise HTTPException(429, '验算正忙，请稍后重试。')
         try:
             if body.context is None:
+                if body.reply is not None:
+                    from .tutor_review import review_reply
+                    return review_reply(body.question, body.previous, body.reply)
                 return walkthrough(body.question, body.previous)
             try:
                 question = get_exercise(body.context.exercise_id)

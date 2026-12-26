@@ -453,3 +453,41 @@ def test_recheck_eigen_claims_using_student_data_and_no_second_request(
     assert facts['指定值属于矩阵的特征值'] if '指定值' in facts else state == 'ok'
     assert facts['学生的向量'] == ['0', '1'] and facts['此向量对应的特征值'] == '4'
     assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []
+
+
+def test_recheck_old_response_is_read_only_and_rereads_the_actual_question(chat):
+    api, calls, _ = chat
+    usage = api.get(PATH).json()
+    before = api.get('/api/progress').json()
+    data = {
+        'question': '我写的这个向量对应哪个特征值？',
+        'previous': ['B=[7 0;5 4]，求λ=7对应的特征向量', 'v=[0;1] 对吗？'],
+        'reply': r'它对应4。若解 \((B-7I)v=0\)，会得到零向量，即 \(\lambda=7\) 不是该矩阵的特征值。',
+    }
+    result = api.post(PATH+'/check', json=data).json()
+    assert result['kind'] == 'review' and result['scope'] == 'eigen'
+    assert 'w=(3,5)' in result['correction'] and 'Bv=4v' in result['answer']
+    assert '7&0' in result['source'] and '0,1' in result['source']
+    for other in [
+        {'question': 'B=[1 1 0;0 2 1;0 0 3]，求 det(B-tI)', 'reply': r'$c_{0}=-6$'},
+        {'question': 'A=[1 2;3 4]，求逆', 'reply': '上面的答案是不是错了？'},
+        {**data, 'reply': '它没有对应 7，但 7 是 B 的特征值。'},
+    ]:
+        value = api.post(PATH + '/check', json=other).json()
+        assert value['kind'] == 'review'
+        if value['scope'] == 'polynomial':
+            assert '常数项' in value['correction']
+        else:
+            assert value['correction'] is None and 'correct' not in value
+    for change in [
+        {'previous':[]}, {'reply':' '}, {'reply':'x'*2401}, {'reply':[]},
+        {'question':None}, {'origin':'site'}, {'previous':[{'answer':'wrong'}]},
+        {'context':EX}, {'state':'ok'}, {'draft':'hidden'},
+    ]:
+        assert api.post(PATH+'/check', json={**data, **change}).status_code == 422
+    assert api.post(PATH+'/check', json={'context':EX,'reply':'bad'}).status_code == 422
+    for raw in ['讲一个概念', '只给提示，不要告诉我结果', 'A=[7 0;5 4]']:
+        value = api.post(PATH+'/check', json={'question':raw, 'reply':data['reply']}).json()
+        assert value == {'kind':'unsupported'}
+    assert not calls and usage == api.get(PATH).json()
+    assert before == api.get('/api/progress').json() and api.get('/api/sessions').json() == []
