@@ -224,3 +224,26 @@ body:has(.paper-dialog[open]) {overflow:hidden;}
 @media(max-width:360px) {
   .paper-question .math-block {font-size:clamp(14px,4.4vw,16px);}
 }
+
+
+.open-grid, .paper-transfer .text-button, .paper-transfer-done .text-button, .pending-transfer .text-button {
+  display:inline-flex; gap:6px; align-items:center; min-height:44px; font-size:14px;
+}
+.work-transfers {scroll-margin:16px;}
+.work-transfers:focus-visible {outline:2px solid var(--accent); outline-offset:4px;}
+.paper-transfer,.pending-transfer,.paper-transfer-done {
+  margin-top:12px; background:#edf8f4; color:#163842; padding:12px 14px; border-radius:12px;
+  overflow-wrap:anywhere; line-height:1.6; font-size:15px;
+}
+.pending-transfer p {margin:0;}
+.paper-transfer strong, .paper-bulk label {display:block; font-weight:650; font-size:16px;}
+.paper-bulk textarea {font-weight:400;}
+.paper-transfer p {font-size:14px; color:#425e64; margin:6px 0;}
+.paper-transfer .transfer-issue, .transfer-issue {color:#904300; font-size:14px;}
+.transfer-row {display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:6px 0; padding:6px 0; border-bottom:1px solid #d0e7df;}
+.transfer-row small {font-size:13px; color:#496269;}
+.transfer-values {display:grid; min-width:0; max-width:100%; gap:4px; margin-left:auto; font:600 16px/1.4 Consolas,monospace;}
+.transfer-values span {text-align:center; color:#006253; background:white; padding:4px 8px; min-width:34px; border-radius:5px;}
+.transfer-values .kept {background:transparent; font-weight:400; color:#496269;}
+.paper-transfer .button {width:100%; margin-top:4px;}
+.paper-transfer-done {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; padding-block:4px;}

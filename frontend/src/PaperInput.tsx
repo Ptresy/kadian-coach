@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { Camera, Keyboard, PenLine, ScanLine, Upload } from 'lucide-react';
+import { Camera, ClipboardPaste, Keyboard, PenLine, ScanLine, Undo2, Upload } from 'lucide-react';
 import { ProofLines } from './ProofLines';
 import { api, type Health, type OCRReview, type OCRResult } from './api';
 import { fields, size, type Answer, type Question } from './assessment';
@@ -10,6 +10,7 @@ import { OCRControls, FormulaPreview, ReviewPrompt } from './OCRControls';
 import { recognizeSteps } from './recognition';
 import { choosePhoto } from './writing';
 import { useResource } from './useResource';
+import { applyOffers, offersFromWork, stageGrid, type Offer } from './paperResults';
 
 type InputProps = {
   question: Question;
@@ -178,7 +179,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
         <>
           <p className="paper-note">
             图片在本站识别，30 天内清理。核对后再加入过程，
-            {proof ? '请写清推理依据。' : '结果请另填上方得分格。'}
+            {proof ? '请写清推理依据。' : '用小问名称标明结果，确认后可填入得分格。'}
           </p>
           <OCRControls
             mode={format}
@@ -339,7 +340,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
           placeholder={
             proof
               ? '从已知条件写起。每一行写一个推论和理由，最后写明结论。'
-              : '可以分行记录消元、配方或验算步骤。'
+              : '分行写过程。用“小问名称 = 结果”单独写一行，可预览并填入得分格。'
           }
           onChange={(e) => onChange({ ...value, work: e.target.value })}
         />
@@ -348,10 +349,88 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   );
 }
 
+function TransferPreview({ question, value, items, apply }: {
+  question: Question; value: Answer; items: Offer[]; apply: (offers: Offer[]) => void;
+}) {
+  const count = items.reduce((total, item) => total + item.count, 0);
+  return (
+    <>
+      {items.map(item => {
+        const part = question.parts[item.part];
+        return (
+          <div className="transfer-row" key={item.part}>
+            <span>{item.line > 0 && <small>第 {item.line} 行 · </small>}{part.label}</span>
+            <div className="transfer-values" style={{ gridTemplateColumns: 'repeat(' + (part.shape?.[1] || 1) + ',minmax(0,1fr))' }}>
+              {item.cells.map((cell, j) => {
+                const saved = value.cells[item.part]?.[j];
+                return <span key={j} className={saved?.trim() ? 'kept' : ''}>{saved?.trim() || cell}</span>;
+              })}
+            </div>
+          </div>
+        );
+      })}
+      <p>只补空格，保留已填内容。交卷后再判对错。</p>
+      <button type="button" className="button primary" onClick={() => apply(items)}>填入 {count} 个空格</button>
+    </>
+  );
+}
+
 export default function PaperInput(props: InputProps) {
   const { question: q, value, onChange } = props;
   const focus = useRef<Record<number, number>>({});
   const refs = useRef<Record<string, HTMLInputElement | null>>({});
+  const process = useRef<(() => boolean) | null>(null);
+  const [bulk, setBulk] = useState<{ i: number; text: string }>();
+  const [undo, setUndo] = useState<{ before: string[][]; after: string[][]; count: number; target: number }>();
+  const [alert, setAlert] = useState('');
+  const staged = bulk && stageGrid(q, value, bulk.i, bulk.text);
+  const work = offersFromWork(q, value);
+  const hasBulk = !!bulk?.text.trim();
+  useImperativeHandle(props.pending, () => () => hasBulk || !!process.current?.());
+  useEffect(() => {
+    if (!hasBulk) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasBulk]);
+  function openGrid(i: number, text = '') {
+    if (hasBulk) {
+      setAlert('请先填入或取消上一组整块输入。');
+    } else if (text.length > 3000) {
+      setAlert('内容超过 3000 字，请只复制这一组数值。');
+      return;
+    } else {
+      setAlert('');
+      setBulk({ i, text });
+    }
+    requestAnimationFrame(() => {
+      const box = document.querySelector<HTMLTextAreaElement>('.paper-bulk textarea');
+      box?.focus({ preventScroll: true });
+      box?.scrollIntoView({ block: 'center' });
+    });
+  }
+  function accept(items: Offer[]) {
+    const next = applyOffers(q, value, items);
+    if (!next) return;
+    const target = items[0].line ? -1 : items[0].part;
+    setUndo({ before: value.cells, after: next.cells, count: items.reduce((n, o) => n + o.count, 0), target });
+    setBulk(undefined);
+    setAlert('');
+    onChange(next);
+    requestAnimationFrame(() => document.querySelector('.paper-transfer-done')?.scrollIntoView({ block: 'nearest' }));
+  }
+  function receipt(target: number) {
+    if (!undo || undo.target !== target || undo.after !== value.cells) return null;
+    return (
+      <div className="paper-transfer-done" role="status">
+        已补入 {undo.count} 个得分格
+        <button type="button" className="text-button" onClick={() => {
+          onChange({ ...value, cells: undo.before });
+          setUndo(undefined);
+        }}><Undo2 size={16} />撤销填入</button>
+      </div>
+    );
+  }
   function write(i: number, j: number, next: string) {
     const cells = q.parts.map((part, k) => fields(part, value.cells[k]));
     cells[i][j] = next;
@@ -434,6 +513,13 @@ export default function PaperInput(props: InputProps) {
                       }}
                       maxLength={80}
                       placeholder={scalar ? '填写结果' : '·'}
+                      onPaste={e => {
+                        if (!part.shape || q.kind !== 'work') return;
+                        const text = e.clipboardData.getData('text/plain');
+                        if (!/[,，;；\t\n&[\]、]|\\begin|[0-9０-９]\s+[-+−0-9０-９]/.test(text.trim())) return;
+                        e.preventDefault();
+                        openGrid(i, text);
+                      }}
                       onChange={(e) => write(i, j, e.target.value)}
                     />
                   ))}
@@ -444,12 +530,45 @@ export default function PaperInput(props: InputProps) {
                   field={() => refs.current[i + '-' + activeCell()]}
                   onEdit={(next) => write(i, activeCell(), next)}
                 />
+                {part.shape && q.kind === 'work' && (bulk?.i === i ? (
+                  <section className="paper-transfer paper-bulk">
+                    <label>整块输入 · {part.shape.join(' × ')}
+                      <textarea rows={3} value={bulk.text} maxLength={3000} spellCheck={false}
+                        onChange={e => { setBulk({ i, text: e.target.value }); setAlert(''); }}
+                        placeholder={cols === 1 ? '每行一个数，或用逗号隔开' : '空格分列，换行或分号分行。也可以粘贴表格。'} />
+                    </label>
+                    <p>确认填入后才会保存。</p>
+                    {(alert || staged?.issue) && <p className="transfer-issue" role="status">{alert || staged?.issue}</p>}
+                    {staged?.offer && <TransferPreview question={q} value={value} items={[staged.offer]} apply={accept} />}
+                    <button type="button" className="text-button" onClick={() => { setBulk(undefined); setAlert(''); }}>取消整块输入</button>
+                  </section>
+                ) : (
+                  <button type="button" className="text-button open-grid" onClick={() => openGrid(i)}>
+                    <ClipboardPaste size={16} />整块输入 {part.shape.join(' × ')}
+                  </button>
+                ))}
+                {receipt(i)}
               </>
             )}
           </fieldset>
         );
       })}
-      {(q.kind === 'work' || q.kind === 'proof') && <ProcessInput {...props} />}
+      {!bulk && alert && <p role="alert" className="transfer-issue">{alert}</p>}
+      {(q.kind === 'work' || q.kind === 'proof') && <ProcessInput {...props} pending={process} />}
+      {q.kind === 'work' && (
+        <div className="work-transfers" tabIndex={-1}>
+          {receipt(-1)}
+          {(work.offers.length > 0 || work.issues.length > 0) && (
+            <section className="paper-transfer">
+              <strong>{work.offers.length ? '从过程填入得分格' : '请核对过程与得分格'}</strong>
+              {work.issues.map(issue => <p key={issue} className="transfer-issue">{issue}</p>)}
+              {work.offers.length > 0 && (bulk
+                ? <p>先完成或取消整块输入，再从过程填入。</p>
+                : <TransferPreview question={q} value={value} items={work.offers} apply={accept} />)}
+            </section>
+          )}
+        </div>
+      )}
     </div>
   );
 }

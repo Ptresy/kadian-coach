@@ -14,6 +14,7 @@ import {
 } from './assessment';
 import { usePaper } from './usePaper';
 import PaperInput from './PaperInput';
+import { pendingTransfers } from './paperResults';
 import { PaperReview, ReportSummary } from './PaperReview';
 import type { ReviewCache } from './AiReview';
 import { TutorDock } from './TutorDock';
@@ -157,6 +158,7 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
   const index = graded ? reviewIndex : sheet.position;
   const q = a.questions[index];
   const missing = incompleteSections(a.questions, sheet.answers);
+  const transfers = panel === 'submit' ? pendingTransfers(a.questions, sheet.answers) : [];
   const marked = sheet.flags.includes(index);
   const answered = a.count - missing.length;
   const totalQuestions = a.questions.length;
@@ -176,16 +178,24 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
     if (!graded && unfinished.current?.()) setDiscard(() => action);
     else action();
   }
-  function go(next: number) {
+  function go(next: number, preview = false) {
     setPanel(undefined);
+    const position = () => {
+      if (!preview) return top();
+      requestAnimationFrame(() => {
+        const target = scroll.current?.querySelector<HTMLElement>('.work-transfers');
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center' });
+      });
+    };
     if (next === index) {
-      top();
+      position();
       return;
     }
     guard(() => {
       if (graded) setReviewIndex(next);
       else edit({ ...sheet, position: next });
-      top();
+      position();
     });
   }
   function back() {
@@ -420,6 +430,14 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
             {missing.length > 0 && (
               <>
                 <p>还有 {missing.length} 题未填完整，未填的得分格不计分。</p>
+                {transfers.length > 0 && (
+                  <div className="pending-transfer">
+                    <p>有 {transfers.length} 题的过程写了结果，还没填入得分格。</p>
+                    <button type="button" className="text-button" onClick={() => go(transfers[0], true)}>
+                      {drill ? '查看待填结果' : '查看第 ' + a.numbers[transfers[0]] + ' 题待填结果'}
+                    </button>
+                  </div>
+                )}
                 <button type="button" className="text-button" onClick={() => go(missing[0])}>
                   {drill ? '继续填写' : '回到第 ' + a.numbers[missing[0]] + ' 题'}
                 </button>
@@ -464,9 +482,9 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
         </Modal>
       )}
       {discard && (
-        <Modal title="还有未追加的笔迹或图片" close={() => setDiscard(undefined)}>
+        <Modal title="还有内容没加入答卷" close={() => setDiscard(undefined)}>
           <div className="paper-confirm">
-            <p>只有得分格和正文会进入答卷。离开这道题会放弃本次未核对的图片和笔迹。</p>
+            <p>离开后，未填入的整块输入、未追加的图片和笔迹会丢失。已写的正文和得分格会保留。</p>
             <div className="picture-actions">
               <button
                 type="button"
