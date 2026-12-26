@@ -121,3 +121,14 @@ test('多个输出的名称按题目给出，不预填数值', () => {
   assert.deepEqual(task('positive-definite-04','p = '),['1','0']);
   assert.deepEqual(task('positive-definite-04','非正定'),[]);
 })
+
+
+test('特征多项式的幂次键跟随输入的字母，保留系数分隔键', () => {
+  const task={kind:'course',goal:'c',concept_id:'eigenvalues',id:'eigenvalues-04'};
+  const keys=text=>notationKeys(task,text).map(([,value])=>value);
+  assert.deepEqual(keys(''),['t³','t²','t',',']);
+  assert.deepEqual(keys('f(x)='),['x³','x²','x',',']);
+  assert.deepEqual(keys('det(λI-A)='),['λ³','λ²','λ',',']);
+  assert.deepEqual(keys('\\lambda'),['λ³','λ²','λ',',']);
+  assert.deepEqual(notationKeys({...task,id:'linear-combination-01',concept_id:'linear-combination'},''),[]);
+})

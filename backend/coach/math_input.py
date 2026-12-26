@@ -260,6 +260,12 @@ def variant_expression(payload, submitted):
         # instance. A single representative cannot replace the submission.
         if parse_family(spec, raw):
             return submitted
+    if spec and spec.get('task') == 'characteristic_coefficients':
+        from .characteristic import read, hint as polynomial_hint
+        if poly := read(spec, raw.removeprefix('=').strip()):
+            return poly.expression.split('=', 1)[1]
+        if hint := polynomial_hint(spec, raw):
+            raise FormatIssue(hint)
     text = expand_notation(spec, raw)
     if text == raw:
         from .named_answers import output_hint

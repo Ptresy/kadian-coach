@@ -90,6 +90,10 @@ export function notationKeys(exercise: WritingExercise | undefined, draft: strin
   if (!exercise || exercise.kind !== 'course') return [];
   const { goal, concept_id } = exercise;
   switch (exercise.id) {
+    case 'eigenvalues-04': {
+      const variable = /λ|\\lambda/.test(draft) ? 'λ' : draft.includes('x') ? 'x' : 't';
+      return [variable + '³', variable + '²', variable, ','].map(value => [value, value]);
+    }
     case 'linear-systems-03': return [['r(A)=','r(A)='], ['r([A|b])=','r([A|b])=']];
     case 'positive-definite-01': return [['Δ₁=','Δ₁='], ['Δ₂=','Δ₂=']];
     case 'positive-definite-02':

@@ -30,6 +30,10 @@ def normalize(text: str) -> str:
     text = re.sub(r'\\(?:left|right|displaystyle|quad|qquad)(?![a-zA-Z])', '', text)
     text = text.replace(r'\cdot', '*').replace(r'\times', '*').replace(r'\det', 'det')
     text = re.sub(r'\\operatorname\{(det|rank|tr)\}', r'\1', text)
+    # Strip a numeric exponent's braces before scanning the enclosing
+    # fraction. Keep adjoining digits separate (x^{2}3 is not x^23).
+    text = re.sub(r'\^\{(-?\d+)\}(?=\d)', r'^\1 ', text)
+    text = re.sub(r'\^\{(-?\d+)\}', r'^\1', text)
     for _ in range(3):
         text = re.sub(r'\\frac\{([^{}]+)\}\{([^{}]+)\}', r'((\1)/(\2))', text)
     def matrix(match):
@@ -43,7 +47,6 @@ def normalize(text: str) -> str:
     text = re.sub(r'\|\s*([AB])\s*\|', r'det(\1)', text)
     text = re.sub(r'\^\s*\{\s*(?:T|\\top|\\mathrm\{T\})\s*\}|ᵀ|\^\\top\b', '^T', text)
     text = text.replace('AB', 'A*B').replace('BA', 'B*A').replace('^T', '.T')
-    text = re.sub(r'\^\{(-?\d+)\}', r'^\1', text)
     return text.replace('^', '**')
 
 

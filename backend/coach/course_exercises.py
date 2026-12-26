@@ -237,7 +237,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
             value = sp.Matrix([a.charpoly().all_coeffs()])
         matrices = {'A': _rows(a)}
         prompt = (f'求 A 的全部实特征值，按代数重数列出 {a.rows} 个值，提交 L=[[各特征值]]。顺序不限，也可用列向量；重复根不能省略。'
-                  if mode == 'spectrum' else '按 det(tI-A) 的约定求特征多项式。提交一行四列 c=[[t³系数,t²系数,t系数,常数项]]，按降幂排列。')
+                  if mode == 'spectrum' else '按 det(tI-A) 的约定求特征多项式。可写展开式、因式乘积，或按降幂填写 c=[[t³系数,t²系数,t系数,常数项]]。')
     elif concept == 'eigenvectors':
         mode, target = 'eigenvector', 'v'
         if number == 1:
@@ -376,7 +376,9 @@ def _make_exercise(concept, number, q=1, *, rng=None):
             help_text = '每个向量写成一列。也可分步写 v1=(…)、v2=(…)，按编号组列。'
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
-    if task == 'leading_minors':
+    if task == 'characteristic_coefficients':
+        help_text = '可以直接写含 t 或 λ 的三次式，括号之间可省略乘号。只填系数时，从三次项写到常数项，缺项补 0。'
+    elif task == 'leading_minors':
         help_text += ' 也可以分行写 Δ₁=…、Δ₂=…，标明序号后顺序不限。'
     elif task == 'system_inconsistent':
         help_text += ' 也可以写 r(A)=…、r([A|b])=…，标明对象后顺序不限。'
@@ -462,6 +464,10 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
         normalized = clean(submitted)[0]
         if family := parse_family(expected, normalized):
             return family.verify(expected)[0]
+        if expected.get('task') == 'characteristic_coefficients':
+            from .characteristic import read
+            if poly := read(expected, normalized.removeprefix('=').strip()):
+                return bool(_matches(expected, parse_value(poly.expression.split('=', 1)[1])))
         expression = expand_notation(expected, normalized)
         if '=' in expression:
             parts = expression.split('=')
@@ -545,6 +551,10 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                                     else '等号接续上一行时，两行的值必须相同。若在列举另一组解，请单独写出变量和新值。' if changed_value
                                     else _failure_reason(check) if is_target
                                     else '等式两侧按题目给定数据计算并不一致。请核对这一行的运算。'))
+                if reading.polynomial:
+                    item.update(polynomial_check=True, reversed_determinant=reading.polynomial.reverse)
+                    if valid:
+                        item['reason'] = reading.polynomial.reason()
                 if is_target and valid:
                     # Do not call a restatement such as d=det(A) a computed result.
                     explicit_result = False

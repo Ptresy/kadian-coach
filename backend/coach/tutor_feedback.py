@@ -71,6 +71,9 @@ def _course_mismatch(check, value):
         return None
     if check.get('task') in ('quadratic_matrix2', 'quadratic_matrix3'):
         return _quadratic(check, value)
+    if check.get('task') == 'characteristic_coefficients':
+        from .characteristic import mismatch
+        return mismatch(check, value)
     if mode == 'exact':
         return None
     a = sp.Matrix(check['matrices']['A'])
@@ -145,6 +148,9 @@ def mismatch(ex, step):
         return None
     try:
         result = _course_mismatch(check, parse_value(parts[1]))
+        if result and step.get('reversed_determinant'):
+            from .characteristic import REVERSE_NOTE
+            result = result[0], REVERSE_NOTE + result[1]
         if result and len(result[1]) <= 220:
             return result
     except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError, sp.matrices.exceptions.MatrixError):
@@ -170,7 +176,10 @@ def draft_note(ex, work):
         else:
             title = '写法还需确认'
             from .vector_notation import notation_hint
-            detail = notation_hint(ex.get('_check'), normalize(work[first])) or '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。'
+            from .characteristic import hint as polynomial_hint
+            line = normalize(work[first])
+            detail = (polynomial_hint(ex.get('_check'), line) or notation_hint(ex.get('_check'), line)
+                      or '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。')
         if last := result.get('final_check'):
             detail += '单独核算，末行结果正确。' if last['correct'] else '单独核算，末行结果也不符。'
     elif result['goal_reached'] and coach['process'] in ('supported','result_only'):

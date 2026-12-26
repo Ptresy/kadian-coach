@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from .engine import normalize, parse_value
 
 if TYPE_CHECKING:
+    from .characteristic import Polynomial
     from .parameter_answers import Family
     from .named_answers import Outputs
 
@@ -26,6 +27,7 @@ class Reading:
     family: 'Family | None' = None
     outputs: 'Outputs | None' = None
     repeated_labels: bool = False
+    polynomial: 'Polynomial | None' = None
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -95,6 +97,7 @@ def read_steps(ex, steps):
     from .process_coach import _expansion
     from .parameter_answers import parse_family, collect_family
     from .named_answers import collect_outputs
+    from .characteristic import read as read_polynomial
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
@@ -109,6 +112,14 @@ def read_steps(ex, steps):
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
         value, caption = cleaned[i]
+        if spec and spec.get('task') == 'characteristic_coefficients':
+            carried = value.startswith('=')
+            if not carried or not i or result[-1].target:
+                poly = read_polynomial(spec, value.removeprefix('=').strip())
+                if poly:
+                    result.append(Reading(poly.expression, target=True, display=poly.expression,
+                                          continuation=bool(carried and i), polynomial=poly))
+                    continue
         if i in labels:
             outputs = labels[i]
             if outputs is None:

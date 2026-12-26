@@ -181,7 +181,9 @@ def explain(ex, diagnosis):
         if i is not None and ex.get('_check'):
             from .vector_notation import notation_hint
 
-            if hint := notation_hint(ex['_check'], normalize(steps[i]['text'])):
+            from .characteristic import hint as polynomial_hint
+            raw = normalize(steps[i]['text'])
+            if hint := polynomial_hint(ex['_check'], raw) or notation_hint(ex['_check'], raw):
                 detail = hint
                 steps[i]['reason'] = hint
     else:
