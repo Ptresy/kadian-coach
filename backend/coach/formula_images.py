@@ -215,13 +215,14 @@ def _incomplete_groups(text):
     """Reject truncated groups, but ignore escaped braces and paired row breaks."""
     import re
     stack = []
-    for match in re.finditer(r'\\(begin|end)\s*\{([a-zA-Z*]+)\}|\\.|[{}]', text):
-        edge, env = match.groups()
+    for match in re.finditer(r'\\(begin|end)\s*\{([a-zA-Z*]+)\}|\\(left|right)(?![a-zA-Z])|\\.|[{}]', text):
+        edge, env, delimiter = match.groups()
         token = match[0]
-        if edge == 'begin' or token == '{':
-            stack.append(env)
-        elif edge == 'end' or token == '}':
-            if not stack or stack.pop() != env:
+        group = ('environment', env) if env else 'delimiter' if delimiter else 'brace'
+        if edge == 'begin' or token == '{' or delimiter == 'left':
+            stack.append(group)
+        elif edge == 'end' or token == '}' or delimiter == 'right':
+            if not stack or stack.pop() != group:
                 return True
     return bool(stack)
 
@@ -231,13 +232,13 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
     from .formula_photo import correct_lighting
     if text_reader is not None and min(image.size) >= 60:
         try:
-            from .formula_handwriting import handwritten_line
+            from .formula_handwriting import handwritten_line, separated_sum
             from .formula_review import review_result
             from .formula_pen import pen_layout
             from .pen_expressions import ink_expressions
             from .equation_rows import equation_rows
-            reading = None
-            if min(image.size) >= 115:
+            reading = separated_sum(image, text_reader, allow_uncertain=True)
+            if not reading and min(image.size) >= 115:
                 reading = (pen_layout(image, text_reader) or handwritten_line(image, text_reader)
                            or ink_expressions(image, text_reader))
             if not reading and min(image.size)>=76:
@@ -259,15 +260,7 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
     result = _recognize(model, corrected, text_reader, isolated)
     if not result.get('review') and _incomplete_groups(result.get('text') or ''):
         from .formula_review import review_result
-        suggestion = None
-        if text_reader is not None:
-            try:
-                from .formula_handwriting import separated_sum
-                suggestion = separated_sum(image, text_reader)
-            except Exception:
-                # An unavailable secondary reader must still leave a manual path.
-                pass
-        result = review_result(suggestion or dict(kind='handwriting',
+        result = review_result(dict(kind='handwriting',
             prompt='公式结构没有读完整。请框选完整的一行，保留括号、分数线和上下标，或手动填写。'))
     elif _runaway_decode(image,result):
         from .formula_review import review_result

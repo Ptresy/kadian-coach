@@ -30,8 +30,49 @@ def _suggest(value, prompt):
     return {'kind': 'handwriting', 'candidate': value, 'prompt': prompt}
 
 
-def separated_sum(image, reader):
-    """Review only after a broken formula decode; never infer a digit by calculation."""
+def _sum_shapes(mask, boxes):
+    """Find a single baseline, a real cross and two aligned equal-sign bars."""
+    height = mask.shape[0]
+    bars = [i for i, (_, _, w, h) in enumerate(boxes) if h <= .12*height and w > 2*h]
+    if len(bars) != 2 or bars[1] != bars[0]+1 or not 3 <= bars[0] <= len(boxes)-3:
+        return None
+    pos = bars[0]
+    x, y, w, h = boxes[pos]
+    a, b, c, d = boxes[pos+1]
+    if (min(w, c) < .65*max(w, c) or abs(x-a) > .25*max(w, c)
+            or not .09*height < abs(y-b) < .5*height
+            or abs((y+b+h/2+d/2)/2-height/2) > .18*height):
+        return None
+    shapes = []
+    start = 0
+    for i, (x, y, w, h) in enumerate(boxes):
+        if i == pos+1:
+            continue
+        if x < start:
+            return None
+        start = x+w
+        if i == pos:
+            start = max(start, a+c)
+            shapes.append('=')
+            continue
+        if h < .55*height or abs(y+h/2-height/2) > .15*height:
+            return None
+        if w <= .17*h:
+            shapes.append('|')
+            continue
+        region = mask[y:y+h, x:x+w]
+        row, col = region.mean(1), region.mean(0)
+        cross = (.5 < w/h < 1.65 and min(col.max(), row.max()) >= .78
+                 and .18 < col.argmax()/w < .82 and .18 < row.argmax()/h < .82)
+        shapes.append('+' if cross else 'd')
+    shape = ''.join(shapes)
+    if '|' in shape and re.fullmatch(r'[d|]+(?:\+[d|]+)+=[d|]+', shape):
+        return shape
+    return None
+
+
+def separated_sum(image, reader, *, allow_uncertain=False):
+    """Never infer a digit by calculation. A weak vote can only request review."""
     if min(image.size) < 110 or max(image.size) > 1800:
         return None
     core = tight_crop(image.convert('RGB'))
@@ -44,46 +85,38 @@ def separated_sum(image, reader):
     boxes = sorted(tuple(map(int, part[:4])) for part in stats if part[4] >= 5)
     if not 6 <= len(boxes) <= 13:
         return None
-    readings = []
-    for height in (48, 70, 82):
-        view = core.resize((round(core.width*height/core.height), height), Image.Resampling.BICUBIC)
-        found = reader(ImageOps.expand(view, 8, fill='white'), False)
-        if len(found) != 1:
-            return None
-        token, score = found[0]
-        if not .8 <= score <= 1:
-            return None
-        readings.append(''.join(token.split()))
-    value = readings[0].replace('|', '1')
-    if (readings.count(value) < 2 or not any('|' in r for r in readings)
-            or not re.fullmatch(r'[0-9]+(?:\+[0-9]+)+=[0-9]+', value)
-            or any(r.replace('|', '1') != value for r in readings)
-            or len(boxes) != len(value)+1 or not _line_geometry(value, boxes, core.height)):
+    shape = _sum_shapes(mask, boxes)
+    if not shape:
         return None
-    height = core.height
-    start = 0
-    for i, ch in enumerate(value):
-        j = i + (i > value.index('='))
-        x, y, w, h = boxes[j]
-        if x < start:
+    readings = []
+    uncertain = dict(kind='handwriting', prompt='这一行有细竖笔，数字 1、字母和竖线难以区分。请把数字写清楚，或对照原稿手动填写。')
+    for height in (48, 70, 82, 76, 86, 72):
+        method = Image.Resampling.LANCZOS if height == 72 else Image.Resampling.BICUBIC
+        view = core.resize((round(core.width*height/core.height), height), method)
+        found = reader(ImageOps.expand(view, 8, fill='white'), False)
+        if len(found) != 1 or not .8 <= found[0][1] <= 1:
+            ambiguous = len(readings) >= 2 or any('|' in r for r in readings)
+            return uncertain if allow_uncertain and ambiguous else None
+        token = found[0][0]
+        token = ''.join(token.split())
+        if len(token) != len(shape) or any(
+            char not in {'|': '1|', 'd': '0123456789'}.get(mark, mark)
+            for mark, char in zip(shape, token)
+        ):
             return None
-        start = x+w
-        if ch == '=':
-            a,b,c,d = boxes[j+1]
-            if (min(w,c) < .65*max(w,c) or max(h,d) > .12*height
-                    or not .09*height < abs(y-b) < .5*height):
+        value = token.replace('|', '1')
+        if readings and value != readings[0].replace('|', '1'):
+            return uncertain if allow_uncertain else None
+        readings.append(token)
+        if len(readings) >= 3:
+            # A candidate must be present, in full, in two actual readings.
+            if not any('|' in r for r in readings):
                 return None
-            start = max(start,a+c)
-            continue
-        if h < .55*height or abs(y+h/2-height/2) > .15*height:
-            return None
-        if any(r[i] == '|' for r in readings) and w > .17*h:
-            return None
-        if ch == '+':
-            region = mask[y:y+h,x:x+w]
-            if min(region.mean(0).max(), region.mean(1).max()) < .78:
+            if value not in readings and not allow_uncertain:
                 return None
-    return _suggest(value,'有竖笔可能是数字 1、字母或竖线，请逐项对照原稿，再决定是否采用。')
+            if readings.count(value) >= 2:
+                return _suggest(value, '有竖笔可能是数字 1、字母或竖线，请逐项对照原稿，再决定是否采用。')
+    return uncertain if allow_uncertain else None
 
 
 def _board_fraction(gray, reader):
