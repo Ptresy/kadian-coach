@@ -15,7 +15,7 @@ async (page,base='http://127.0.0.1:18717/') => {
   });
   const route=async r=>{
     if(mode==='online')return r.continue();
-    return r.fulfill({status:mode==='legacy'?404:429,json:{detail:'操作有点频繁，请稍后再试。'}});
+    return r.fulfill({status:mode==='legacy'?404:429,headers:{'Retry-After':'2'},json:{detail:'操作有点频繁，请稍后再试。'}});
   };
   await page.route(api+'study-state',route);
   const guest=page.waitForResponse(r=>r.url()===api+'auth/guest'&&r.status()===200);
@@ -38,12 +38,27 @@ async (page,base='http://127.0.0.1:18717/') => {
     await ready();
     assert(requests.sort().join()==='documents,progress,sessions,study-state,variants','legacy server '+requests);
     mode='busy';requests.length=0;
+    await page.setViewportSize({width:320,height:640});
     await page.reload();
     await page.getByText(/操作有点频繁/).first().waitFor();
+    const retry=btn('重新连接');
+    assert(await retry.isDisabled()&&!await page.getByLabel('服务地址',{exact:true}).count(),'wait on the same network');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'narrow screen overflow');
+    await page.screenshot({path:'output/playwright/study-busy.png',animations:'disabled'});
+    const offline=btn('离线知识卡');
+    assert((await offline.boundingBox()).height>=44,'offline action touch area');
+    await offline.tap();
+    const topic=page.getByLabel('选择离线专题',{exact:true});
+    assert(await topic.locator('option').count()===17,'offline topics');
+    await topic.selectOption('eigenvectors');
+    assert(await page.locator('.offline-deck details').count()===3,'independent offline recall');
+    await btn('关闭弹窗').tap();
+    await page.getByText('可以重新连接了',{exact:true}).waitFor({timeout:4800});
+    assert(await retry.isEnabled(),'manual reconnect after server delay');
     assert(requests.join()==='study-state'&&guests===1,'no fan-out during rate limit');
     mode='online';requests.length=0;
     const restored=page.waitForResponse(r=>r.url()===api+'study-state'&&r.status()===200);
-    await page.reload();
+    await retry.click();
     await ready();
     const after=await (await restored).json();
     assert(after.sessions[0]?.id===result.sessions[0].id&&guests===1,'identity and work survive a busy connection');

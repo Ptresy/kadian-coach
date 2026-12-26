@@ -323,6 +323,7 @@ export class APIError extends Error {
     public status: number,
     message: string,
     public readonly check?: unknown,
+    public readonly retryAfter?: number,
   ) {
     super(message);
   }
@@ -364,9 +365,11 @@ export async function api<T>(
           ? body.detail
           : Array.isArray(body?.detail)
             ? body.detail.map((d: { msg: string }) => d?.msg).filter(Boolean).join("；") || "请求失败，请重试。"
-            : "请求失败，请重试。";
+            : response.status === 429 ? "当前网络请求较多，请稍后再试。" : "请求失败，请重试。";
+      const retry = response.status === 429 ? response.headers?.get("Retry-After") : null;
       throw new APIError(response.status, detail,
-        path === "/ai-chat" && response.status === 502 ? body?.check : undefined);
+        path === "/ai-chat" && response.status === 502 ? body?.check : undefined,
+        retry && /^\d{1,3}$/.test(retry) && Number(retry) > 0 && Number(retry) <= 300 ? Number(retry) : undefined);
     }
     const result = (await response.json()) as T;
     assertConnection(current);

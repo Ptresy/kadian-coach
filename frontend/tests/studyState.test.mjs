@@ -60,3 +60,13 @@ test('a changed identity cancels both paths', async () => {
     assert.deepEqual(requests,['study-state']);
   }
 });
+
+test('a short server delay is readable on Android and AI quota details stay intact', async () => {
+  for (const delay of ['1','29','60','0','-1','Infinity','3000','22.3']) {
+    fixture(() => Response.json({detail:'保留服务端说明'}, {status:429, headers:{'Retry-After':delay}}));
+    await assert.rejects(loadStudyState(), err =>
+      err.message==='保留服务端说明' && err.retryAfter=== (['1','29','60'].includes(delay)?Number(delay):undefined));
+  }
+  fixture(() => new Response('Too many requests',{status:429}));
+  await assert.rejects(loadStudyState(), /网络请求较多/);
+});

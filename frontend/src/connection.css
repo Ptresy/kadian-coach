@@ -36,3 +36,25 @@
 .is-connecting .connection-state .spin { margin: auto; }
 .is-connecting .connection-state .spin + p { text-align: center; }
 .is-connecting .message { position: static; margin-bottom: 20px; overflow-wrap: anywhere; }
+.connection-pause {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px 8px;
+  padding: 16px;
+  background: #e8f6f1;
+  border-radius: 14px;
+  color: #09594e;
+  font-size: 14px;
+}
+.connection-pause strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.connection-pause progress { grid-column: 1 / -1; height: 7px; width: 100%; accent-color: #007365; }
+.connection-pause + .button:disabled { color: #45605b; background: #eaf0ee; opacity: 1; }
+.is-connecting .connection-state .offline-open {
+  font-size: 15px;
+  min-height: 46px;
+  color: #086453;
+  border: 1px solid #c4ddd5;
+  border-radius: 12px;
+  gap: 8px;
+}

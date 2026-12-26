@@ -6,7 +6,6 @@ import json
 import os
 import re
 import secrets
-import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
@@ -35,6 +34,7 @@ from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, e
 from . import assessments, chat_history, cloud_review, exam, process_coach
 from .storage import AssessmentAttempt, ReviewQuota
 from .practice_selection import can_answer_variant, can_revise_session, last_submission_at
+from .request_budget import Busy, RequestBudget
 from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
@@ -162,7 +162,7 @@ def create_app(data_dir=None, testing=False):
     database_url = None if testing else configured_database_url()
     engine, factory = database(data_dir, database_url)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='local-ocr')
-    limits = {}
+    limits = RequestBudget()
 
     def cleanup():
         cutoff = now() - timedelta(days=30)
@@ -206,24 +206,18 @@ def create_app(data_dir=None, testing=False):
     app = FastAPI(title='卡点教练', version=__version__, lifespan=lifespan)
     app.state.db = factory
     app.state.cleanup = cleanup
-    app.add_middleware(CORSMiddleware, allow_origins=[
-        'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8765', 'http://127.0.0.1:8765',
-        'https://appassets.androidplatform.net', *filter(None, os.getenv('CORS_ORIGINS', '').split(','))
-    ], allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Authorization', 'Content-Type'])
 
     @app.middleware('http')
     async def headers_and_limits(request: Request, call_next):
+        response = None
         if request.url.path.startswith('/api/') and request.method != 'OPTIONS' and not testing:
-            key = (request.client.host if request.client else 'local', 'auth' if '/auth/' in request.url.path else 'api')
-            window, count = limits.get(key, (time.monotonic(), 0))
-            if time.monotonic()-window > 60: window, count = time.monotonic(), 0
-            limits[key] = (window, count+1)
-            if len(limits) > 2000:
-                for old in list(limits):
-                    if time.monotonic()-limits[old][0] > 120: limits.pop(old, None)
-            if count >= (20 if key[1] == 'auth' else 240):
-                return JSONResponse({'detail': '操作有点频繁，请稍后再试。'}, 429)
-        response = await call_next(request)
+            ip = request.client.host if request.client else 'local'
+            try:
+                request.state.reservation = limits.begin(ip, request.url.path)
+            except Busy as busy:
+                response = JSONResponse({'detail': busy.detail}, 429, headers=busy.headers)
+        if response is None:
+            response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
         if request.url.path.startswith('/api/'):
@@ -233,15 +227,26 @@ def create_app(data_dir=None, testing=False):
             response.headers['Cache-Control'] = 'no-cache'
         return response
 
+    # Apply CORS to early rate-limit responses too, including on Android.
+    app.add_middleware(CORSMiddleware, allow_origins=[
+        'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8765', 'http://127.0.0.1:8765',
+        'https://appassets.androidplatform.net', *filter(None, os.getenv('CORS_ORIGINS', '').split(','))
+    ], allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Authorization', 'Content-Type'],
+        expose_headers=['Retry-After'])
+
     def db_session():
         with factory() as db: yield db
 
-    def current_user(authorization: str | None = Header(default=None), db=Depends(db_session)):
+    def current_user(request: Request, authorization: str | None = Header(default=None), db=Depends(db_session)):
         if not authorization or not authorization.startswith('Bearer '): raise HTTPException(401, '请重新进入学习空间。')
         token = db.get(Token, hashlib.sha256(authorization[7:].encode()).hexdigest())
         if not token or token.expires_at < now(): raise HTTPException(401, '登录已过期，请重新登录。')
         user = db.get(User, token.owner_id)
         if not user: raise HTTPException(401, '账号不存在。')
+        try:
+            limits.verified(getattr(request.state, 'reservation', None), user.id, request.method)
+        except Busy as busy:
+            raise HTTPException(429, busy.detail, headers=busy.headers) from busy
         return user
 
     def owned(db, model, record_id, owner):

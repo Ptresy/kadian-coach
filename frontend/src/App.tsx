@@ -146,6 +146,32 @@ const Avatar = ({ name, url }: { name?: string; url?: string }) => (
     {url ? <img src={url} alt="" /> : name?.charAt(0) || "同"}
   </span>
 );
+function BusyConnection({ seconds }: { seconds: number }) {
+  const [left, setLeft] = useState(seconds);
+  useEffect(() => {
+    const until = Date.now() + seconds * 1000;
+    const timer = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setLeft(remaining);
+      if (!remaining) window.clearInterval(timer);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [seconds]);
+  return <>
+    <h1>操作有点频繁</h1>
+    <p>当前网络的请求较多。{token() ? "已保留你的登录信息，稍后可以回到原来的学习空间。" : "请稍等片刻，再打开学习空间。"}</p>
+    <div className="connection-pause">
+      <Clock3 size={22} aria-hidden="true" />
+      <span role="status">{left ? "稍后可以重新连接" : "可以重新连接了"}</span>
+      <strong role="timer">{left > 0 ? left + " 秒" : "就绪"}</strong>
+      <progress value={seconds - left} max={seconds} aria-label="重新连接等待进度" />
+    </div>
+    <button className="button primary" type="button" disabled={left > 0}
+      onClick={() => window.location.reload()}>重新连接</button>
+    <OfflineCards/>
+  </>;
+}
+
 const Brand = () => (
   <div className="brand">
     <span className="brand-mark">
@@ -190,6 +216,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const needsServer = bundledApp && !backend();
   const [startupFailure, setStartupFailure] = useState<"unavailable" | "expired" | null>(null);
+  const [retrySeconds, setRetrySeconds] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
@@ -368,6 +395,10 @@ export default function App() {
         setExercises(problems);
         setReady(true);
       } catch (e) {
+        if (e instanceof APIError && e.status === 429) {
+          setRetrySeconds(e.retryAfter ?? 5);
+          return;
+        }
         const expired = !!token() && e instanceof APIError && e.status === 401;
         setStartupFailure(expired ? "expired" : "unavailable");
         setError(e instanceof Error ? e.message : "加载失败");
@@ -1086,8 +1117,8 @@ export default function App() {
                   <circle cx="15" cy="49" r="3" fill="#0a665b"/>
                 </svg>
               </div>
-              <OfflineCards/>
-              {startupFailure || needsServer ? (
+              {!retrySeconds && <OfflineCards/>}
+              {retrySeconds > 0 ? <BusyConnection seconds={retrySeconds}/> : startupFailure || needsServer ? (
                 <>
                   <h1>连接你的学习空间</h1>
                   <p>
