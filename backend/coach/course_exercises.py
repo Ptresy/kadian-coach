@@ -351,6 +351,12 @@ def _make_exercise(concept, number, q=1):
             help_text = '每个向量写成一列。也可分步写 v1=(…)、v2=(…)，按编号组列。'
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
+    if mode in ('eigenvector', 'nonzero-null'):
+        help_text += ' 带参数时可写 t(…)ᵀ，t≠0。'
+    elif mode == 'basis' and check['parameters']['space'] in ('kernel','eigenspace'):
+        help_text += ' 也可以写 s(…)ᵀ+t(…)ᵀ，按各参数的系数向量取列。'
+    elif task in ('system_particular','combination_redundant'):
+        help_text += ' 若带自由参数，常数项和参数方向都会代回核对。'
     return {
         'id': f'{concept}-{number:02d}', 'title': title, 'topic': TOPICS[concept]['title'],
         'concept_id': concept, 'chapter_id': TOPICS[concept]['chapter_id'], 'kind': 'course',
@@ -414,12 +420,16 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
     """Grade one numeric result; optional labels must name this task's exact target."""
     from .engine import parse_value
     from .math_input import expand_notation
+    from .parameter_answers import parse_family
     from .short_steps import clean
 
     if not isinstance(submitted, str) or not submitted.strip() or len(submitted) > 800:
         return False
     try:
-        expression = expand_notation(expected, clean(submitted)[0])
+        normalized = clean(submitted)[0]
+        if family := parse_family(expected, normalized):
+            return family.verify(expected)[0]
+        expression = expand_notation(expected, normalized)
         if '=' in expression:
             parts = expression.split('=')
             if len(parts) == 2 and parts[-1].strip() == expected['target']:
@@ -453,6 +463,14 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             item['interpreted_as'] = reading.display
         if failed:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
+            result.append(item)
+            continue
+        if reading.family:
+            ok, reason = reading.family.verify(check)
+            item.update(status='verified' if ok else 'incorrect', reason=reason, parameter_check=True,
+                        confidence=0.99, channel='symbolic')
+            reached_goal = reached_goal or ok
+            failed = not ok
             result.append(item)
             continue
         if reading.anchor:

@@ -180,6 +180,9 @@ def notation_hint(spec, text):
     """Help repair an unreadable group. Do not call a partial group incorrect."""
     if not spec:
         return ''
+    from .parameter_answers import family_hint
+    if hint := family_hint(spec,text):
+        return hint
     plain = _plain(text)
     if spec['mode'] in ('basis', 'diagonalizer') and re.match(_VECTOR + r'\s*=', plain):
         return '每个向量单独写成 v1=(…)、v2=(…)。从 1 开始连续编号，不重复、不混用字母，各向量的分量个数相同。'

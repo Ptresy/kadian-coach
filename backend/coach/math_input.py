@@ -249,7 +249,17 @@ def variant_expression(payload, submitted):
         return text
     goal = normalize(ex['goal'])
     raw, _ = clean(submitted)
+    if isinstance(payload.get('answer'),dict):
+        from .parameter_answers import parse_family
+        # Keep all coefficients and restrictions for the actual generated
+        # instance. A single representative cannot replace the submission.
+        if parse_family(payload['answer'],raw):
+            return submitted
     text = expand_notation(ex.get('_check'), raw)
+    if text == raw:
+        from .parameter_answers import family_hint
+        if hint := family_hint(ex.get('_check'),raw):
+            raise FormatIssue(hint)
     if ex.get('_check', {}).get('mode') in ('basis','diagonalizer'):
         from .vector_notation import notation_hint
         if hint := notation_hint(ex['_check'], text):

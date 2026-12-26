@@ -5,8 +5,12 @@ the actual line. Unknown prose cannot become a numeric answer by dropping words.
 """
 from dataclasses import dataclass
 import re
+from typing import TYPE_CHECKING
 
 from .engine import normalize, parse_value
+
+if TYPE_CHECKING:
+    from .parameter_answers import Family
 
 
 @dataclass(frozen=True)
@@ -18,6 +22,7 @@ class Reading:
     continuation: bool = False
     row_result: bool = False
     display: str = ''
+    family: 'Family | None' = None
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -85,6 +90,7 @@ def read_steps(ex, steps):
     from .course_exercises import SAMPLE_PREFIX
     from .math_input import collect_components, collect_rows, expand_notation
     from .process_coach import _expansion
+    from .parameter_answers import parse_family, collect_family
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
@@ -93,10 +99,22 @@ def read_steps(ex, steps):
     cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s) for s in steps]
     lines = [text for text, _ in cleaned]
     grouped = collect_components(spec, lines) or collect_rows(ex, lines)
+    families = collect_family(spec,lines)
     result = []
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
         value, caption = cleaned[i]
+        if i in families and families[i] is None:
+            result.append(Reading(value, anchor=True, component=True))
+            continue
+        if spec and (family := families.get(i) or parse_family(spec, value)):
+            view = family.reading(spec)
+            result.append(Reading(view, target=True, display=family.display(spec), family=family))
+            continue
+        if i and result[-1].family and value.startswith('='):
+            # A representative value is not the entire parameterized expression.
+            result.append(Reading(value))
+            continue
         if i in grouped and grouped[i] is None:
             result.append(Reading(value, anchor=True, component=True))
             continue
@@ -171,6 +189,10 @@ def compare_last(ex, diagnosis, readings):
     """Report a final value independently. Never clear a failed or unknown step."""
     first = diagnosis['first_issue']
     if first is None or first >= len(readings)-1 or not readings[-1].target:
+        return diagnosis
+    if family := readings[-1].family:
+        ok, _ = family.verify(ex['_check'])
+        diagnosis['final_check'] = {'index': len(readings)-1, 'correct': bool(ok)}
         return diagnosis
     parts = readings[-1].text.split('=')
     if len(parts) != 2:

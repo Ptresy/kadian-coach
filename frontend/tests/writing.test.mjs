@@ -81,3 +81,31 @@ test('首行示例区分题型，不代填本题数值', () => {
   assert.match(writingCue('assumption', '', 1), /判断/);
   assert.doesNotMatch(writingCue('course', 'B', 0), /det\(A\)/);
 });
+
+
+test('带参数时显示方向和常数项，避免只展示 t=0 的特解', () => {
+  assert.deepEqual(readbackMatrix('x=[[1],[2],[0]]+t*[[0],[-1],[1]]'),{
+    shape:'1 个参数',latex:'x=\\begin{bmatrix}1\\\\2\\\\0\\end{bmatrix}+t\\begin{bmatrix}0\\\\-1\\\\1\\end{bmatrix}',
+  });
+  assert.equal(readbackMatrix('v=k1*[[1/2],[1/2]],k1≠0').latex,
+    'v=k_{1}\\begin{bmatrix}\\frac{1}{2}\\\\\\frac{1}{2}\\end{bmatrix},\\quad k_{1}\\ne 0');
+  assert.equal(readbackMatrix('x=[[1],[1]]+s*[[0],[1]]+α*[[1],[0]]').shape,'2 个参数');
+  for (const text of ['v=t*[[1],[1]],k≠0','v=t*[[1],[1]]','x=[[1],[1]]+t*[[1]]',
+    'x=[[1],[2]]+t*[[1,2]]','x=[[0],[0]]+t*[[1],[0]]+t*[[0],[1]]',
+    'v=\\foo*[[1],[1]],t≠0','v=t*[[1],[1]],t≠0+2','v=k*[[1/0],[1]],k≠0'])
+    assert.equal(readbackMatrix(text),null,text);
+});
+
+test('只在非零方向题上按学生使用的参数名提供限制条件键',()=>{
+  const vector={kind:'course',goal:'v',concept_id:'eigenvectors',id:'eigenvectors-01'};
+  assert.equal(notationKeys(vector,'')[0][0],'t');
+  assert.deepEqual(notationKeys(vector,'v=t(1,1)ᵀ').at(-1),['t≠0',',t≠0']);
+  assert.deepEqual(notationKeys(vector,'v=(-2k,k)ᵀ，').at(-1),['k≠0','k≠0']);
+  assert.equal(notationKeys(vector,'v=k(1,1),k≠0').length,3);
+  assert.equal(notationKeys({...vector,id:'linear-systems-02',goal:'x',concept_id:'linear-systems'},'t').length,3);
+  const basis={kind:'course',goal:'B',concept_id:'homogeneous-systems',id:'homogeneous-systems-03'};
+  assert.ok(notationKeys(basis,'').some(([name])=>name==='t'));
+  assert.ok(notationKeys(basis,'').some(([name])=>name.startsWith('v')));
+  assert.equal(notationKeys(basis,'x=s(').some(([name])=>name.startsWith('v')),false);
+  assert.equal(notationKeys(basis,'v1=(1,2)').some(([name])=>name==='t'),false);
+})

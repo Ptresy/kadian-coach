@@ -125,6 +125,8 @@ def mismatch(ex, step):
     """Describe the submitted value only when it is the failed equality."""
     if step['status'] != 'incorrect' or '等号接续' in step['reason']:
         return None
+    if step.get('parameter_check'):
+        return '核对参数与方向',step['reason']
     if ex['kind'] == 'rank' and 'rank(A)' in normalize(step.get('interpreted_as') or step['text']):
         a = sp.Matrix(ex['matrices']['A'])
         if a.rows == 2 and not a[0,:].is_zero_matrix and not a[1,:].is_zero_matrix and a.rank() == 1:

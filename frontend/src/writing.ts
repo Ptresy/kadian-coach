@@ -29,12 +29,42 @@ export function insertSymbol(value: string, start: number, end: number, symbol: 
   return next.length > limit ? null : { value: next, caret: start + symbol.length };
 }
 
-type WritingExercise = { kind: string; goal: string; concept_id: string; matrices?: { A?: number[][] } };
+type WritingExercise = { id?: string; kind: string; goal: string; concept_id: string; matrices?: { A?: number[][] } };
+
+// Only the canonical output of the server can become a typeset family.
+// Each numeric column goes through the same strict readback as an ordinary matrix.
+function readbackFamily(reading: string): {shape: string; latex: string} | null {
+  if (!/^[xvc]=/.test(reading) || !reading.includes('*[[')) return null;
+  const [expr, condition, extra] = reading.slice(2).split(/,(?=[kstcαβ][1-4]?≠0)/);
+  if (extra) return null;
+  const terms = expr.split('+');
+  if (terms.length > 5 || (condition && terms.length !== 1)) return null;
+  const params = new Set<string>();
+  const parts: string[] = [];
+  let height = '';
+  for (const [i, term] of terms.entries()) {
+    const match = /^(?:([kstcαβ][1-4]?)\*)?(\[\[[\d.,/\[\]-]+\]\])$/.exec(term);
+    if (!match || (!i && !!match[1] !== !!condition) || (i && !match[1])) return null;
+    const raw = match[2];
+    const column = readbackMatrix('A=' + raw);
+    if (!column || !column.shape.endsWith('× 1 列') || (height && height !== column.shape)) return null;
+    height = column.shape;
+    const key = match[1];
+    if (key && (params.has(key) || (condition && condition !== key + '≠0'))) return null;
+    if (key) params.add(key);
+    const symbol = (key || '').replace('α','\\alpha ').replace('β','\\beta ').replace(/[1-4]/,'_{$&}');
+    parts.push(symbol + column.latex.slice(2));
+    if (condition) parts.push(',\\quad ' + symbol + '\\ne 0');
+  }
+  if (!params.size) return null;
+  return {shape: condition ? '参数非零' : params.size + ' 个参数', latex: reading[0] + '=' + parts.join(condition ? '' : '+')};
+}
 
 // Only typeset a complete numeric matrix, exactly as grouped by the grader.
 // Leave general expressions and incomplete rows in their original notation.
 export function readbackMatrix(reading: string) {
   if (reading.length > 800) return null;
+  if (reading.includes('*[[')) return readbackFamily(reading);
   const match = /^([A-Za-z]|A\*B)=\[\[(.+)\]\]$/.exec(reading);
   if (!match) return null;
   const rows = match[2].split(/\]\s*,\s*\[/).map(row => row.split(',').map(x => x.trim()));
@@ -59,6 +89,16 @@ export function readbackMatrix(reading: string) {
 export function notationKeys(exercise: WritingExercise | undefined, draft: string): [string, string][] {
   if (!exercise || exercise.kind !== 'course') return [];
   const { goal, concept_id } = exercise;
+  if ((goal === 'v' && ['eigenvectors','homogeneous-systems'].includes(concept_id)) ||
+      exercise.id === 'linear-independence-02') {
+    const parameter = draft.match(/(?:^|[^A-Za-zαβ])([kstαβ](?:[1-4]|[₁-₄])?)(?![a-zA-Z\d_])/)?.[1] || 't';
+    const keys: [string, string][] = [[parameter,parameter], [',',','], ['转置 ᵀ','ᵀ']];
+    if (draft.includes(parameter) && !/(≠|!=|\\ne)/.test(draft))
+      keys.push([parameter + '≠0', (/[,，;；]\s*$/.test(draft) ? '' : ',') + parameter + '≠0']);
+    return keys;
+  }
+  if (['linear-systems-02','linear-combination-03'].includes(exercise.id || ''))
+    return [['t','t'], [',',','], ['转置 ᵀ','ᵀ']];
   const roots = goal === 'L' && concept_id === 'eigenvalues';
   const columns = ['P', 'N', 'B'].includes(goal) &&
     ['diagonalization', 'basis-dimension', 'homogeneous-systems', 'eigenvectors', 'linear-independence'].includes(concept_id);
@@ -78,6 +118,10 @@ export function notationKeys(exercise: WritingExercise | undefined, draft: strin
     keys.unshift([prefix + '₀₁₂₃₄₅₆'[Number(next)] + suffix, prefix + next + suffix]);
   } else if (roots && used.size) {
     keys.unshift(['λ', 'λ']);
+  }
+  if (['homogeneous-systems-03','linear-independence-04','basis-dimension-02','eigenvectors-03'].includes(exercise.id || '') && !used.size) {
+    if (/[st]/.test(draft)) keys.splice(0,1);
+    keys.push(['s','s'],['t','t']);
   }
   return keys;
 }

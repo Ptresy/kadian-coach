@@ -1,0 +1,93 @@
+async (page,base='http://127.0.0.1:18717/')=>{
+  if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local QA only');
+  const state=await page.context().storageState();
+  if(page.url()!=='about:blank'||state.origins.length||state.cookies.length)throw Error('A new context is required');
+  const api=new URL('api/',base).href;
+  const response=path=>page.waitForResponse(r=>r.url().startsWith(api)&&r.url().endsWith(path)&&r.request().method()==='POST');
+  const guest=response('auth/guest');
+  const check=(test,message)=>{if(!test)throw Error(message)};
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const input=name=>page.getByRole('textbox',{name,exact:true});
+  const capture=async(name)=>{
+    await page.waitForTimeout(190);
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+name);
+    await page.screenshot({path:'output/playwright/vector-group-'+name+'.png',animations:'disabled'});
+  };
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.name));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:320,height:680});
+  await page.goto(base);
+  const {user}=await (await guest).json();
+  check(user?.guest,'QA guest required');
+  try{
+    await button('开始一次练习').click();
+    const select=page.getByLabel('选择练习题目');
+    await select.selectOption('homogeneous-systems-01');
+    const first=input('第 1 步');
+    const press=async name=>button('插入 '+name).tap();
+    const preview=page.locator('.reading-line');
+    const math=page.locator('.math-keys .notation-keys');
+    await first.tap();await press('t');await press('(');
+    await first.pressSequentially('-2');await press('逗号');
+    await first.press('1');await press(')');await press('转置 ᵀ');
+    check(await first.inputValue()==='t(-2,1)ᵀ','lost factor');
+    await math.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+    await capture('parameter-keys');
+    check(await math.locator('button').evaluateAll(a=>a.every(x=>x.clientWidth>=44&&x.clientHeight>=42)),'small keys');
+    await press('t≠0');
+    check(await first.inputValue()==='t(-2,1)ᵀ,t≠0','wrong restriction');
+    check(!await button('插入 t≠0').count(),'duplicate restriction');
+    const sent=response('/sessions');await button('找到我的卡点').tap();
+    const a=await (await sent).json();
+    check(a.diagnosis.goal_reached&&a.diagnosis.steps[0].parameter_check,'nonzero direction');
+    await preview.getByText('按此核对 · 参数非零').waitFor();
+    await preview.locator('.katex').waitFor();
+    const visible=async name=>{
+      await capture(name);
+      const b=await preview.boundingBox();
+      check(b.y>=64&&b.y+b.height<=page.viewportSize().height-70,'formula hidden after submission '+name);
+      check(await preview.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'wide parameter reading');
+    };
+    await visible('parameter-nonzero');
+    const task=response('/variant');await button('进入独立检验').tap();
+    const challenge=await (await task).json();
+    const field=input('你的答案');
+    const nums=challenge.latex.match(/-?\d+/g).map(Number);
+    check(nums.length===2&&nums[0]===1,'row expected');
+    const raw='k(-'+nums[1]+',1)ᵀ';
+    await field.fill(raw);
+    const bad=response('/answer');
+    await button('提交我的答案').tap();
+    check((await bad).status()===422,'missing restriction charged');
+    await page.locator('#variant-response').getByText(/本次不计作答.*非零/).waitFor();
+    await field.tap();await field.press('End');
+    await press('k≠0');
+    check(await field.inputValue()===raw+',k≠0','custom parameter');
+    const fixed=response('/answer');await button('提交我的答案').tap();
+    const b=await (await fixed).json();
+    check(b.correct&&b.first_correct&&b.attempts===1,'corrected direction or count');
+    await page.setViewportSize({width:390,height:800});
+    await button('手机导航：首页').tap();await button('开始一次练习').tap();
+    await select.selectOption('linear-systems-02');
+    await first.fill('x=(1,2-t,t)ᵀ');
+    const solution=response('/sessions');await button('找到我的卡点').tap();
+    const c=await (await solution).json();
+    check(c.diagnosis.goal_reached&&c.diagnosis.steps[0].interpreted_as==='x=[[1],[2],[0]]+t*[[0],[-1],[1]]','missing direction');
+    await preview.getByText('按此核对 · 1 个参数').waitFor();
+    await preview.locator('.katex').waitFor();
+    check(!await page.locator('.katex-error').count(),'math not rendered');
+    await visible('parameter-particular');
+    check(!errors.length,errors.join('/'));
+    return {parameter:true,nonzero:true,independent:true,formatRetry:true,particular:true};
+  } finally {
+    const clean=await page.evaluate(async({id,api})=>{
+      const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};
+      const owner=await (await fetch(api+'me',{headers})).json();
+      if(owner.id!==id||!owner.guest)return false;
+      const deleted=await fetch(api+'account',{method:'DELETE',headers,body:JSON.stringify({account_id:id})});
+      return deleted.ok;
+    },{api,id:user.id});
+    check(clean,'guest deletion');
+  }
+}

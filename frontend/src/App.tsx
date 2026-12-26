@@ -556,6 +556,17 @@ export default function App() {
         if (version !== workVersion.current) return;
         if (withAnalysis) return;
         if (firstIssue === null) {
+          // Leave the student's interpreted matrix in view. Its typeset height
+          // can grow after KaTeX loads, so anchor the top of this verdict.
+          const reading = result.diagnosis.steps.at(-1)?.interpreted_as;
+          if (window.matchMedia("(max-width: 760px)").matches && reading && readbackMatrix(reading)) {
+            const items = document.querySelectorAll<HTMLElement>(".answer-sheet .step-verdict");
+            const last = items[items.length - 1];
+            if (last) {
+              last.scrollIntoView({block:"start", behavior:"instant"});
+              return;
+            }
+          }
           document.querySelector(".method-check")?.scrollIntoView({block:"center", behavior:"instant"});
           return;
         }

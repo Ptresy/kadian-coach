@@ -80,7 +80,7 @@
 }
 .answer-sheet .reading-line .katex-display {margin:0; width:max-content; min-width:100%;}
 .answer-sheet .step-verdict.separate-outcome p {color:#624317;}
-.answer-sheet .step-verdict {color:#106652;}
+.answer-sheet .step-verdict {color:#106652;scroll-margin-top:90px;}
 .answer-sheet .step-verdict.incorrect {color:#974708;}
 .answer-sheet .step-verdict.uncertain {color:#66418b;}
 .answer-sheet .step-verdict.dependent,.answer-sheet .step-verdict.narration {color:#465d73;}
