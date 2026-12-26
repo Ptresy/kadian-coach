@@ -74,6 +74,11 @@
   font:600 15px/1.5 Consolas,ui-monospace,monospace;
   color:#163842;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;
 }
+.answer-sheet .reading-line .math-block {
+  color:#163842; min-width:0; width:100%; overflow-x:auto; padding:3px 1px; font-size:16px;
+  overscroll-behavior-x:contain;
+}
+.answer-sheet .reading-line .katex-display {margin:0; width:max-content; min-width:100%;}
 .answer-sheet .step-verdict.separate-outcome p {color:#624317;}
 .answer-sheet .step-verdict {color:#106652;}
 .answer-sheet .step-verdict.incorrect {color:#974708;}
@@ -114,6 +119,19 @@
 }
 .math-keys button.formula-key {flex-basis:auto; padding:0 8px; white-space:nowrap; font-size:15px; background:#e7f5f0; border-color:#baded3; color:#005b4d;}
 .math-keys button:active {color:white; background:#066d60;}
+.math-keys .notation-keys {
+  grid-column: 1 / -1;
+  display: flex;
+  flex: 1 0 100%;
+  gap: 5px;
+}
+.math-keys .notation-keys button {
+  color: #006253;
+  border-color: #b8dcd3;
+  font: 600 16px system-ui, sans-serif;
+  background: #ebf7f3;
+}
+.math-keys .notation-keys button:active {background: #066d60; color: white;}
 .writing-more {padding:0 2px;}
 .writing-more .text-button {color:#495e64; font-weight:500;}
 .answer-sheet .steps-actions {padding:2px 0 0; margin:0; gap:6px; background:none; flex-direction:column; border:0;}

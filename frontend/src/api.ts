@@ -21,6 +21,7 @@ export type Exercise = {
   minutes: number;
   sample_steps: string[];
   input_help: string;
+  matrices?: { A?: number[][] };
   goal: string;
   kind: string;
 };

@@ -181,6 +181,9 @@ def collect_rows(ex, lines):
 
 def collect_components(spec, lines):
     """Only join a complete contiguous run of explicitly numbered entries."""
+    from .vector_notation import collect_notation
+    if notation := collect_notation(spec, lines):
+        return notation
     grouped = {}
     if not spec or spec['mode'] not in _COLUMNS | {'spectrum'}:
         return grouped
@@ -206,6 +209,13 @@ def collect_components(spec, lines):
 
 def expand_notation(spec, text):
     """Return a reading, never a correctness decision."""
+    from .vector_notation import multiplicities, vectors
+    if spec and spec['mode'] in ('basis', 'diagonalizer'):
+        if grouped := vectors(spec, text):
+            return grouped
+    if spec and spec['mode'] == 'spectrum':
+        if repeated := multiplicities(spec, text):
+            return repeated
     direction = orientation(spec)
     if coordinates := _coordinates(spec, text):
         return coordinates
@@ -218,7 +228,7 @@ def expand_notation(spec, text):
                 return linked
         if spec['mode'] == 'spectrum':
             text = re.sub(r'^(?:特征值(?:为|是|[:：=])|λ\s*=)\s*', spec['target']+'=', text)
-    if direction or ';' in text or '；' in text or '\n' in text:
+    if direction or ';' in text or '；' in text or '\n' in text or text.endswith('.T'):
         sides = text.split('=')
         return '='.join(compact_matrix(part, direction) or part.strip() for part in sides)
     return text
@@ -240,6 +250,10 @@ def variant_expression(payload, submitted):
     goal = normalize(ex['goal'])
     raw, _ = clean(submitted)
     text = expand_notation(ex.get('_check'), raw)
+    if ex.get('_check', {}).get('mode') in ('basis','diagonalizer'):
+        from .vector_notation import notation_hint
+        if hint := notation_hint(ex['_check'], text):
+            raise FormatIssue(hint)
     if ex.get('_check', {}).get('mode') in _COLUMNS | {'spectrum'}:
         indices = re.findall(r'(?:[xcvbpλ])_?\{?([1-6])\}?\s*=', text)
         if len(indices) != len(set(indices)):

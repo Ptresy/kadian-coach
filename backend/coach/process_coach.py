@@ -177,6 +177,13 @@ def explain(ex, diagnosis):
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'
+        i = diagnosis.get('first_issue')
+        if i is not None and ex.get('_check'):
+            from .vector_notation import notation_hint
+
+            if hint := notation_hint(ex['_check'], normalize(steps[i]['text'])):
+                detail = hint
+                steps[i]['reason'] = hint
     else:
         label, detail = '还差一步', diagnosis['summary']
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)

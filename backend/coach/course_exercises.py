@@ -335,7 +335,7 @@ def _make_exercise(concept, number, q=1):
     if extra_latex:
         latex += r',\quad ' + extra_latex
     if mode == 'spectrum':
-        help_text = '用逗号分隔特征值，顺序不限。重根按重数重复填，也可分行写 λ₁、λ₂ 等的值。'
+        help_text = '用逗号分隔特征值，顺序不限。重根可重复填、写成 λ₁=λ₂=…，或在数值后标注（二重）。'
     elif orientation(check) == 'column':
         help_text = '按列向量的分量顺序填数，用逗号隔开。也可以写成带转置符号的向量。'
         if mode in {'solution', 'nonzero-null', 'eigenvector', 'least-squares'}:
@@ -346,7 +346,9 @@ def _make_exercise(concept, number, q=1):
     elif orientation(check) == 'row':
         help_text = '按题目要求的顺序写一行数，用逗号隔开。'
     elif mode in {'basis', 'diagonalizer'} or task in {'quadratic_matrix2', 'quadratic_matrix3', 'quadratic_congruence'}:
-        help_text = '矩阵用方括号，空格分列，分号或回车分行。' + ('每个向量写成一列。' if mode in {'basis', 'diagonalizer'} else '')
+        help_text = '矩阵用方括号，空格分列，分号或回车分行。'
+        if mode in {'basis', 'diagonalizer'}:
+            help_text = '每个向量写成一列。也可分步写 v1=(…)、v2=(…)，按编号组列。'
     else:
         help_text = f'填整数、分数或有限小数，也可以写 {target} = 数值。'
     return {

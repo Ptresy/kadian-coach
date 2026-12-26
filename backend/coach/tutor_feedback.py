@@ -40,18 +40,29 @@ def _basis(check, a, value):
         return '向量维数', '请先核对每个基向量有几个分量。把每个向量写成一列。'
     rank = value.rank()
     if rank < value.cols:
-        return '向量组相关', f'提交了 {value.cols} 个向量，列秩只有 {rank}，这些列不能同时作为基向量。'
+        weights = tuple(value.nullspace()[0])
+        extra = f'按 {weights} 依次乘各列再相加，结果为零向量。' if len(str(weights)) < 70 else ''
+        return '向量组相关', f'提交了 {value.cols} 个向量，列秩只有 {rank}，这些列不能同时作为基向量。' + extra
     if space == 'column':
-        if a.row_join(value).rank() != a.rank():
-            return '列空间', '把提交的列拼到 A 右侧后，秩变大了。至少有一个向量不在 A 的列空间里。'
+        for col in range(value.cols):
+            for normal in a.T.nullspace():
+                dot = normal.dot(value[:, col])
+                if dot:
+                    return '列空间', (
+                        f'第 {col+1} 列不在 A 的列空间里。向量 {tuple(normal)} 与 A 的每一列都正交，'
+                        f'但与这一列的内积是 {dot}，应为 0。')
+        dimension = a.rank()
     else:
         coeff = a if space == 'kernel' else a - params['eigenvalue'] * sp.eye(a.rows)
         residual = coeff * value
         for col in range(value.cols):
             if not residual[:, col].is_zero_matrix:
                 condition = 'Av = 0' if space == 'kernel' else 'Av = λv'
-                return '空间条件', f'第 {col+1} 列代入 {condition} 不成立。请核对这个向量。'
-    return '张成空间', '这些列线性无关，也在目标空间中。请再检查列数是否等于空间维数。'
+                i = next(row for row, x in enumerate(residual[:, col]) if x)
+                return '空间条件', (f'第 {col+1} 列代入 {condition} 不成立。'
+                                f'第 {i+1} 行左边减右边得到 {residual[i,col]}，应为 0。')
+        dimension = coeff.cols - coeff.rank()
+    return '张成空间', f'这些列线性无关，也在目标空间中。你写了 {rank} 列，目标空间维数是 {dimension}。'
 
 
 def _course_mismatch(check, value):
@@ -154,7 +165,8 @@ def draft_note(ex, work):
             state = 'issue'
         else:
             title = '写法还需确认'
-            detail = '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。'
+            from .vector_notation import notation_hint
+            detail = notation_hint(ex.get('_check'), normalize(work[first])) or '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。'
         if last := result.get('final_check'):
             detail += '单独核算，末行结果正确。' if last['correct'] else '单独核算，末行结果也不符。'
     elif result['goal_reached'] and coach['process'] in ('supported','result_only'):

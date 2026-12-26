@@ -88,7 +88,7 @@ import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
-import { choosePhoto, writingCue } from "./writing";
+import { choosePhoto, writingCue, notationKeys, readbackMatrix } from "./writing";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
@@ -1404,6 +1404,7 @@ export default function App() {
                       <div className="step-list">
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
+                          const readback = result?.interpreted_as && !dirty ? readbackMatrix(result.interpreted_as) : null;
                           // An implicit target may depend on which line is last.
                           const valid = (!dirty || (!result?.interpreted_as && result?.status !== "narration")) &&
                             (changedAt === -1 || index < changedAt) && result?.text === step;
@@ -1474,8 +1475,8 @@ export default function App() {
                                     <div>
                                       <strong>{last ? (last.correct ? "末行答案正确" : "末行答案也需修改") : LABELS[state]}</strong>
                                       {result.interpreted_as && <div className="reading-line">
-                                        <span>按此核对</span>
-                                        <code>{result.interpreted_as}</code>
+                                        <span>按此核对{readback ? " · " + readback.shape : ""}</span>
+                                        {readback ? <MathBlock value={readback.latex} /> : <code>{result.interpreted_as}</code>}
                                       </div>}
                                       <p>{last ? "只核对了末行结果。第 " + ((session?.diagnosis.first_issue ?? 0) + 1) + " 步仍需检查，整题尚未通过。" : result.reason}</p>
                                     </div>
@@ -1490,6 +1491,8 @@ export default function App() {
                         field={() => stepFields.current[writingIndex()]}
                         onEdit={text => updateStep(writingIndex(), text)}
                         prefix={exercise.kind === "assumption" ? undefined : exercise.goal}
+                        notation={!dirty && session?.diagnosis.status === "verified"
+                          ? undefined : notationKeys(exercise, steps.join("\n"))}
                         disabled={!!busy} />}
                       <div className="writing-more">
                         <button className="add-step" disabled={!!busy || atRevisionLimit || steps.length >= 30}
@@ -1862,7 +1865,8 @@ export default function App() {
                             disabled={activeVariant.completed || !!busy}
                           />
                           {!activeVariant.completed && variantExercise?.kind !== "assumption" && (
-                            <MathKeys compact field={() => variantBox.current} onEdit={editVariantAnswer} disabled={!!busy}/>
+                            <MathKeys compact field={() => variantBox.current} onEdit={editVariantAnswer}
+                              notation={notationKeys(variantExercise, answer)} disabled={!!busy}/>
                           )}
                           {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
                           {answerResult?.format && <div className="answer-result" id="variant-response" role="alert">

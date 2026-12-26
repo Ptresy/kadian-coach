@@ -1,6 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { insertSymbol, writingCue, editFormula, hasBlankSlot } from '../src/writing.ts';
+import { insertSymbol, writingCue, editFormula, hasBlankSlot, notationKeys, readbackMatrix } from '../src/writing.ts';
+
+test('用判题端给出的行列顺序显示矩阵，不替学生转置或合并相邻数字', () => {
+  assert.deepEqual(readbackMatrix('B=[[1,-1/2],[0,3],[1,2.5]]'), {
+    shape: '3 行 × 2 列',
+    latex: 'B=\\begin{bmatrix}1&-\\frac{1}{2}\\\\0&3\\\\1&2.5\\end{bmatrix}',
+  });
+  assert.equal(readbackMatrix('A*B=[[1,2]]').shape, '1 行 × 2 列');
+  for (const text of ['det(A)=5', 'B=[[1 2,3]]','A=[[1,2],[3]]','v=[[1/0]]','v=[[1+1]]','x=[[\\sqrt{3}]]'])
+    assert.equal(readbackMatrix(text), null);
+});
+
+test('向量快捷键从实际写过的编号里找空位，不改变二次型矩阵键盘', () => {
+  const task = { kind: 'course', goal: 'B', concept_id: 'basis-dimension' };
+  assert.deepEqual(notationKeys(task, '')[0], ['v₁=(', 'v1=(']);
+  assert.deepEqual(notationKeys(task, 'v₁=(1,2)\nv_{3}=(2,3)')[0], ['v₂=(', 'v2=(']);
+  assert.equal(notationKeys({...task, goal:'P',concept_id:'diagonalization'}, 'v1=(1,0)')[0][1], 'v2=(');
+  assert.deepEqual(notationKeys({...task, concept_id:'quadratic-form'}, ''), []);
+  assert.deepEqual(notationKeys(undefined, ''), []);
+});
+
+test('重根标注和按下标逐项列举分开提示，避免同时增加两个重数', () => {
+  const task = {kind:'course', goal:'L', concept_id:'eigenvalues'};
+  assert.deepEqual(notationKeys(task, '1').at(-1), ['二重', '（二重）']);
+  assert.deepEqual(notationKeys(task, 'λ₁=\\lambda_2=1,'), [['λ₃=', 'λ3='], [',', ',']]);
+  assert.deepEqual(notationKeys(task, '1（二重），'), [[',', ','], ['二重', '（二重）']]);
+  const square = { ...task, matrices: {A: [[1,0],[0,2]]} };
+  assert.deepEqual(notationKeys(square, 'λ₁=1, λ2=2'), [['λ', 'λ'], [',', ',']]);
+  assert.equal(notationKeys(square, 'λ₂=2')[0][1], 'λ1=');
+});
 import { independentHint, inputCue } from '../src/guideSteps.ts';
 
 test('练习页和独立变式共用写法提示，不把原题数据带给变式', () => {

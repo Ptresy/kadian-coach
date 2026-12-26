@@ -6,9 +6,10 @@ type Props = {
   disabled: boolean;
   prefix?: string;
   compact?: boolean;
+  notation?: [string, string][];
 };
 
-export function MathKeys({ field, onEdit, disabled, prefix, compact }: Props) {
+export function MathKeys({ field, onEdit, disabled, prefix, compact, notation }: Props) {
   const keys = [
     ...(prefix ? [[prefix + ' =', prefix + ' = ']] : []),
     ['+', '+'],
@@ -41,6 +42,20 @@ export function MathKeys({ field, onEdit, disabled, prefix, compact }: Props) {
   }
   return (
     <div className="math-keys" data-compact={compact || undefined} aria-label="常用数学符号" role="group">
+      {!!notation?.length && (
+        <div className="notation-keys">
+          {notation.map(([label, symbol]) => (
+            <button
+              key={symbol.endsWith('=') || symbol.endsWith('=(') ? 'index' : symbol}
+              type="button"
+              disabled={disabled}
+              aria-label={'插入 ' + (symbol === ',' ? '逗号' : label)}
+              onPointerDown={event => event.preventDefault()}
+              onClick={() => insert(symbol)}
+            >{label}</button>
+          ))}
+        </div>
+      )}
       {keys.map(([label, symbol]) => (
         <button
           type="button"

@@ -1,0 +1,92 @@
+async (page,base='http://127.0.0.1:18717/')=>{
+  if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local QA only');
+  const state=await page.context().storageState();
+  if(page.url()!=='about:blank'||state.origins.length||state.cookies.length)throw Error('A new context is required');
+  const api=new URL('api/',base).href;
+  const response=path=>page.waitForResponse(r=>r.url().startsWith(api)&&r.url().endsWith(path)&&r.request().method()==='POST');
+  const guest=response('auth/guest');
+  const check=(test,message)=>{if(!test)throw Error(message)};
+  const button=name=>page.getByRole('button',{name,exact:true});
+  const input=name=>page.getByRole('textbox',{name,exact:true});
+  const capture=async(name)=>{
+    await page.waitForTimeout(190);
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow '+name);
+    await page.screenshot({path:'output/playwright/vector-group-'+name+'.png',animations:'disabled'});
+  };
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.name));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.setViewportSize({width:320,height:680});
+  await page.goto(base);
+  const {user}=await (await guest).json();
+  check(user?.guest,'QA guest required');
+  try{
+    await button('开始一次练习').click();
+    const select=page.getByLabel('选择练习题目');
+    await select.selectOption('basis-dimension-01');
+    const first=input('第 1 步'), second=input('第 2 步');
+    const press=async name=>button('插入 '+name).tap();
+    await first.tap();await press('v₁=(');
+    check(await first.inputValue()==='v1=(','start first vector');
+    await first.press('1');await press('逗号');await first.press('0');await press('逗号');
+    await first.press('1');await press(')');await press('转置 ᵀ');
+    await second.tap();await press('v₂=(');
+    await second.pressSequentially('0,1,1');await press(')');
+    check(await first.inputValue()==='v1=(1,0,1)ᵀ'&&await second.inputValue()==='v2=(0,1,1)','wrong fields');
+    const math=page.locator('.math-keys .notation-keys');
+    check(await math.locator('button').evaluateAll(a=>a.every(x=>x.clientWidth>=44&&x.clientHeight>=42)),'small keys');
+    await math.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await capture('keys');
+    const sent=response('/sessions');
+    await button('找到我的卡点').tap();
+    const run=await (await sent).json();
+    check(run.diagnosis.goal_reached&&run.diagnosis.steps[1].interpreted_as==='B=[[1,0],[0,1],[1,1]]','first reading');
+    const display=page.locator('.reading-line');
+    await display.getByText('按此核对 · 3 行 × 2 列').waitFor();
+    await display.locator('.katex').waitFor();
+    check(!await display.locator('.katex-error').count(),'math readback');
+    await display.scrollIntoViewIfNeeded();await capture('checked');
+    const task=response('/variant');await button('进入独立检验').tap();
+    const challenge=await (await task).json();
+    const answer=input('你的答案');
+    await answer.fill('v1=(1,0,1),v1=(0,1,1)');
+    const bad=response('/answer');await button('提交我的答案').tap();
+    check((await bad).status()===422,'duplicate numbered columns charged');
+    await page.locator('#variant-response').getByText(/不计作答.*编号/).waitFor();
+    const nums=challenge.latex.match(/-?\d+/g).map(Number);
+    check(nums.length===9,'3 by 3 expected');
+    const col=j=>[nums[j],nums[3+j],nums[6+j]];
+    const pair=[[0,1],[0,2],[1,2]].map(([i,j])=>[col(i),col(j)]).find(([a,b])=>
+      a.some((v,i)=>a.some((w,j)=>v*b[j]!==w*b[i])));
+    check(pair,'no independent original columns');
+    const raw=pair.map((v,i)=>'v'+(i+1)+'=('+v.join(',')+')').join('\n');
+    await answer.fill(raw);
+    const corrected=response('/answer');
+    await button('提交我的答案').tap();
+    const graded=await (await corrected).json();
+    check(graded.correct&&graded.first_correct&&graded.attempts===1,'new answer or count');
+    await page.setViewportSize({width:390,height:800});
+    await button('手机导航：首页').tap();
+    await button('开始一次练习').tap();
+    await select.selectOption('eigenvalues-03');
+    await first.tap();await press('λ₁=');await press('λ₂=');
+    check(!await button('插入 二重').count(),'mixed notation shortcut');
+    await first.press('1');await second.tap();await press('λ₃=');await second.press('3');
+    check(!await button('插入 λ₄=').count(),'extra root suggested beyond matrix order');
+    await math.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+    await capture('roots');
+    const roots=response('/sessions');await button('找到我的卡点').tap();
+    const checked=await (await roots).json();
+    check(checked.diagnosis.goal_reached&&checked.diagnosis.steps[1].interpreted_as==='L=[[1,1,3]]','repeated roots');
+    check(!errors.length,errors.join('/'));
+    return {columns:true,randomBasis:true,formatRetry:true,roots:true};
+  } finally {
+    const clean=await page.evaluate(async({id,api})=>{
+      const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};
+      const owner=await (await fetch(api+'me',{headers})).json();
+      if(owner.id!==id||!owner.guest)return false;
+      const deleted=await fetch(api+'account',{method:'DELETE',headers,body:JSON.stringify({account_id:id})});
+      return deleted.ok;
+    },{api,id:user.id});
+    check(clean,'guest deletion');
+  }
+}
