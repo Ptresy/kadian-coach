@@ -32,6 +32,13 @@ def _rows(value):
     return [[int(entry) for entry in row] for row in sp.Matrix(value).tolist()]
 
 
+def _repeated_matrix(q, rng):
+    if rng is not None:
+        return patterns.repeated_space(q, rng)
+    change = sp.Matrix([[1, 0, 1], [0, 1, 1], [0, 0, 1]])
+    return change * sp.diag(q, q, q + 2) * change.inv()
+
+
 def _make_exercise(concept, number, q=1, *, rng=None):
     matrices, parameters = {}, {}
     mode, target, value, extra_latex = 'exact', 'd', None, ''
@@ -71,7 +78,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         elif number == 2:
             task, title = 'system_particular', '有自由变量时找一个特解'
             a = sp.Matrix([[1, q, 1], [0, 1, 1]])
-            b = sp.Matrix([q + 2, 2])
+            b = sp.Matrix([q + 2, 2]) if rng is None else patterns.free_rhs(a, rng)
             prompt = 'Ax=b 有自由变量。本题只要求一个特解，提交三行一列的 x；任何满足全部方程的特解均可，不要求通解。'
         elif number == 3:
             task, title = 'system_inconsistent', '用两个秩识别矛盾方程'
@@ -114,8 +121,11 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         mode, target = 'solution', 'c'
         if number == 1:
             task, title = 'combination_plane', '平面向量的组合系数'
-            a = sp.Matrix([[1, 1], [0, q + 1]])
-            b = a * sp.Matrix([2, -1])
+            if rng is None:
+                a = sp.Matrix([[1, 1], [0, q + 1]])
+                b = a * sp.Matrix([2, -1])
+            else:
+                a, b = patterns.representation(q, rng)
             prompt = 'A 的两列分别是 u₁、u₂。求 b=c₁u₁+c₂u₂ 的系数，按列顺序提交两行一列的 c。'
         elif number == 2:
             task, title = 'combination_space', '三维方向的线性表示'
@@ -125,7 +135,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         elif number == 3:
             task, title = 'combination_redundant', '生成向量多时表示可以不唯一'
             a = sp.Matrix([[1, 0, q], [0, 1, 1]])
-            b = sp.Matrix([q + 1, 2])
+            b = sp.Matrix([q + 1, 2]) if rng is None else patterns.free_rhs(a, rng)
             prompt = 'A 的三列生成一个平面。找一组满足 Ac=b 的系数，提交三行一列的 c；接受不同的正确表示。'
         else:
             task, title = 'combination_reconstruct', '由系数重建目标向量'
@@ -162,7 +172,8 @@ def _make_exercise(concept, number, q=1, *, rng=None):
     elif concept == 'basis-dimension':
         if number == 1:
             task, title = 'basis_columns', '列空间的基不必取原列'
-            a = sp.Matrix([[1, 0, q], [0, 1, 1], [1, 1, q + 1]])
+            a = (sp.Matrix([[1, 0, q], [0, 1, 1], [1, 1, q + 1]])
+                 if rng is None else patterns.column_plane(q, rng))
             mode, target, parameters = 'basis', 'B', {'space': 'column'}
             prompt = '求 A 的列空间的一组基，把基向量作为三行矩阵 B 的列。可以用原列，也可以用张成同一空间的其他基。'
         elif number == 2:
@@ -231,18 +242,20 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         mode, target = 'eigenvector', 'v'
         if number == 1:
             task, title = 'eigenvector_triangular', '由特征值求非零方向'
-            a, eigenvalue = sp.Matrix([[q, 1], [0, q + 1]]), q + 1
+            a, eigenvalue = ((sp.Matrix([[q, 1], [0, q + 1]]), q + 1)
+                             if rng is None else patterns.triangular(q, rng))
         elif number == 2:
             task, title = 'eigenvector_symmetric', '对称变换中的共同伸缩方向'
-            a, eigenvalue = sp.Matrix([[q + 1, 1], [1, q + 1]]), q + 2
+            a, eigenvalue = ((sp.Matrix([[q + 1, 1], [1, q + 1]]), q + 2)
+                             if rng is None else patterns.symmetric(q, rng))
         elif number == 3:
             task, title = 'eigenbasis_repeated', '重特征值的完整特征空间'
-            change = sp.Matrix([[1, 0, 1], [0, 1, 1], [0, 0, 1]])
-            a = change * sp.diag(q, q, q + 2) * change.inv()
+            a = _repeated_matrix(q, rng)
             eigenvalue, mode, target = q, 'basis', 'B'
         else:
             task, title = 'eigenvector_defective', '重根不一定给出多个独立方向'
-            a, eigenvalue = sp.Matrix([[q, 1], [0, q]]), q
+            a = sp.Matrix([[q, 1], [0, q]]) if rng is None else patterns.defective(q, rng)
+            eigenvalue = q
         matrices, parameters = {'A': _rows(a)}, {'eigenvalue': eigenvalue}
         if mode == 'basis':
             parameters['space'] = 'eigenspace'
@@ -254,14 +267,13 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         mode, target = 'diagonalizer', 'P'
         if number == 1:
             task, title = 'diagonalize_distinct', '用不同特征方向组成可逆矩阵'
-            a = sp.Matrix([[q, 2], [0, q + 2]])
+            a = sp.Matrix([[q, 2], [0, q + 2]]) if rng is None else patterns.triangular(q, rng)[0]
         elif number == 2:
             task, title = 'diagonalize_symmetric', '对称矩阵的相似对角化'
-            a = sp.Matrix([[q, 2], [2, q]])
+            a = sp.Matrix([[q, 2], [2, q]]) if rng is None else patterns.symmetric(q, rng)[0]
         elif number == 3:
             task, title = 'diagonalize_repeated', '可对角化矩阵也可以有重根'
-            change = sp.Matrix([[1, 0, 1], [0, 1, 1], [0, 0, 1]])
-            a = change * sp.diag(q, q, q + 2) * change.inv()
+            a = _repeated_matrix(q, rng)
         else:
             task, title = 'defective_dimension', '特征向量不足的三阶矩阵'
             a = (sp.Matrix([[q, 1, 0], [0, q, 1], [0, 0, q]])

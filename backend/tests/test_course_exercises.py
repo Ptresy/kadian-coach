@@ -448,3 +448,55 @@ def test_preexisting_variant_is_still_checked_with_the_original_givens():
     raw = variant_expression(old, '负=1，正=1，零=0')
     assert check_course_answer(old['answer'], raw)
     assert not check_course_answer(old['answer'], '[[1,1,1]]')
+
+
+@pytest.mark.parametrize('key', [
+    'linear-systems-02', 'linear-combination-01', 'linear-combination-03', 'basis-dimension-01',
+    'eigenvectors-01', 'eigenvectors-02', 'eigenvectors-03', 'eigenvectors-04',
+    'diagonalization-01', 'diagonalization-02', 'diagonalization-03',
+])
+def test_transfer_changes_solution_spaces_but_preserves_equivalent_choices(key):
+    exercise = BY_ID[key]
+    source = exercise['_check']
+    example = independent_answer(source)
+    if key in ('linear-systems-02', 'linear-combination-03'):
+        # The same vector used to solve all generated systems, regardless of q.
+        example = sp.ones(3, 1)
+    assert check_course_answer(source, notation(example))
+    choices = set()
+    for seed in range(20):
+        spec = build_variant(exercise, seed)['answer']
+        a = sp.Matrix(spec['matrices']['A'])
+        assert not check_course_answer(spec, notation(example))
+        solution = independent_answer(spec)
+        assert check_course_answer(spec, notation(solution))
+        other = solution.copy()
+        if spec['mode'] == 'solution' and a.cols > a.rows:
+            other += 3 * a.nullspace()[0]
+        elif spec['mode'] == 'basis':
+            assert solution.cols == 2
+            other = solution * sp.Matrix([[1, 2], [3, -1]])
+            assert not check_course_answer(spec, notation(other[:, :1]))
+        elif spec['mode'] == 'diagonalizer':
+            other = solution[:, ::-1] * sp.diag(*range(-solution.cols, 0))
+            assert (other.inv() * a * other).is_diagonal()
+            assert not check_course_answer(spec, notation(other * sp.ones(a.rows)))
+        elif spec['mode'] == 'eigenvector':
+            other = -5 * solution
+            if key.endswith('04'):
+                assert len(a.eigenvals()) == 1 and a != spec['parameters']['eigenvalue'] * sp.eye(2)
+        assert check_course_answer(spec, notation(other))
+        if key in ('eigenvectors-02', 'diagonalization-02'):
+            assert a.is_symmetric()
+        if key in ('eigenvectors-03', 'diagonalization-03'):
+            assert sorted(a.eigenvals().values()) == [1, 2]
+        choices.add(notation(solution))
+    assert len(choices) >= 4, (key, choices)
+
+
+@pytest.mark.parametrize('key', ['linear-systems-02', 'linear-combination-03'])
+def test_no_single_vector_solves_the_entire_generated_set(key):
+    data = [build_variant(BY_ID[key], seed)['answer']['matrices'] for seed in range(12)]
+    a = sp.Matrix.vstack(*(sp.Matrix(t['A']) for t in data))
+    b = sp.Matrix.vstack(*(sp.Matrix(t['b']) for t in data))
+    assert a.rank() < a.row_join(b).rank()

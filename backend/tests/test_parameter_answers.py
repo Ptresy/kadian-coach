@@ -185,9 +185,11 @@ def test_random_particular_solutions_match_direct_substitution_not_only_t_zero()
         spec = payload['answer']
         a = sp.Matrix(spec['matrices']['A'])
         b = sp.Matrix(spec['matrices']['b'])
-        q = a[0, 1]
-        offset = sp.Matrix([2 - q, 2, 0])
+        offset = (a[:, :2].inv() * b).col_join(sp.Matrix([0]))
         assert a * offset == b
+        valid = a.nullspace()[0]
+        family = 'x=(' + ','.join(map(str, offset)) + ')+t(' + ','.join(map(str, valid)) + ')'
+        assert check_answer(spec, family)
         for dx, dy, dz in product(range(-2, 3), (-1, 0, 1), (-1, 1)):
             direction = sp.Matrix([dx, dy, dz])
             raw = 'x=(' + ','.join(map(str, offset)) + ')+t(' + ','.join(map(str, direction)) + ')'

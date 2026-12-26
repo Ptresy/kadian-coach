@@ -106,3 +106,53 @@ def positive_form(q, rng):
         rng.shuffle(pivots)
     change = sp.Matrix([[1, _sign(rng), rng.randint(-1, 1)], [0, 1, _sign(rng)], [0, 0, 1]])
     return change.T * sp.diag(*pivots) * change
+
+
+def free_rhs(a, rng):
+    """Vary both constraints. The first two columns form a triangular pivot block."""
+    return a * sp.Matrix([rng.choice((-3, -1, 1, 3)), rng.choice((-2, -1, 1, 3)), 0])
+
+
+def representation(q, rng):
+    s, t = _sign(rng), rng.randint(-1, 1)
+    a = sp.Matrix([[1, s], [t, q + s * t]])  # det = q
+    return a, a * sp.Matrix([rng.randint(-3, 3), rng.choice((-2, 0, 1, 2))])
+
+
+def column_plane(q, rng):
+    # z = a*x + b*y. Change the plane as well as its generating set.
+    a = _sign(rng) * rng.randint(2, 5)
+    b = rng.randint(-3, 3)
+    basis = sp.Matrix([[1, 0], [0, 1], [a, b]])
+    columns = basis * sp.Matrix([[1, 0, _sign(rng)], [rng.randint(-1, 1), 1, q]])
+    return columns.extract([0, 1, 2], rng.sample(range(3), 3))
+
+
+def triangular(q, rng):
+    gap = rng.randint(1, 3)
+    shear = _sign(rng) * (gap + rng.randint(1, 4))
+    a = sp.Matrix([[q, shear], [0, q + gap]])
+    return _permuted(a, rng), q + gap
+
+
+def symmetric(q, rng):
+    # A rank-one update has eigenvectors v and v⊥, both rational.
+    v = sp.Matrix(rng.sample([1, _sign(rng) * rng.randint(2, 5)], 2))
+    a = q * sp.eye(2) + v * v.T
+    return a, rng.choice((q, q + int(v.dot(v))))
+
+
+def repeated_space(q, rng):
+    # P = u vᵀ is idempotent since vᵀu=1. Its kernel is a variable
+    # plane, and the complementary direction u is an eigenvector.
+    x, y = _sign(rng) * rng.randint(1, 3), rng.randint(-2, 2)
+    k = _sign(rng)
+    v = sp.Matrix([x, y, 1])
+    u = sp.Matrix([1, k, 1 - x - y * k])
+    return q * sp.eye(3) + rng.choice((-1, 1, 2)) * u * v.T
+
+
+def defective(q, rng):
+    # A nonzero square-zero perturbation: the only eigendirection is u.
+    a, b = rng.sample([1, _sign(rng) * rng.randint(1, 4)], 2)
+    return q * sp.eye(2) + _sign(rng) * sp.Matrix([a, b]) * sp.Matrix([[-b, a]])
