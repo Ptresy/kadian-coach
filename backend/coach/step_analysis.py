@@ -48,7 +48,7 @@ def _witness(check, diagnosis):
     for step in reversed(diagnosis.get('steps', [])):
         if step['status'] != 'verified':
             continue
-        sides = [x.strip() for x in normalize(step['text'].removeprefix(SAMPLE_PREFIX)).split('=')]
+        sides = [x.strip() for x in normalize((step.get('interpreted_as') or step['text']).removeprefix(SAMPLE_PREFIX)).split('=')]
         if not 2 <= len(sides) <= 6:
             continue
         if sides[-1] == check['target']:

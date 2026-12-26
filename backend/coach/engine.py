@@ -46,6 +46,10 @@ def parse_value(text: str, context: dict | None = None):
         raise ValueError('表达式过长')
     try:
         normalized = normalize(text)
+        # The Python expression parser silently discards comments and accepts
+        # numeric separators. They are not mathematical notation here.
+        if '#' in normalized or '_' in normalized or '\\' in normalized:
+            raise ValueError('请单独填写数学表达式')
         tree = ast.parse(normalized, mode='eval')
     except (SyntaxError, RecursionError) as exc:
         raise ValueError('请检查公式的括号与符号') from exc
@@ -165,7 +169,8 @@ def _mark_narration(item: dict) -> None:
 
 
 def diagnose(exercise: dict, steps: list[str]) -> dict:
-    if not steps or len(steps) > 30 or any(not x.strip() or len(x) > 800 for x in steps):
+    from .short_steps import read_steps, compare_last, row_matrix
+    if not isinstance(steps, list) or not steps or len(steps) > 30 or any(not isinstance(x,str) or not x.strip() or len(x) > 800 for x in steps):
         raise ValueError('请填写 1–30 个非空步骤，每步不超过 800 字')
     if exercise['kind'] == 'course':
         from .course_exercises import diagnose_course
@@ -175,13 +180,21 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
     failed = False
     reached_goal = False
     row_changed = False
+    readings = read_steps(exercise, steps)
     for i, raw in enumerate(steps):
         item = {'index': i, 'text': raw, 'status': 'uncertain', 'reason': '这一步超出当前可确定核验的写法，请核对识别结果或拆成更小的步骤。', 'confidence': 0.35, 'channel': 'unverified', 'concept_id': exercise['concept_id']}
+        reading = readings[i]
+        line = reading.text
+        if reading.display:
+            item['interpreted_as'] = reading.display
         if failed:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
             result.append(item)
             continue
-        line = normalize(raw)
+        if reading.anchor:
+            item.update(status='narration', channel='narration', confidence=0, reason='这一行写明要计算的量，下一行接着核对。')
+            result.append(item)
+            continue
         compact = re.sub(r'\s+', '', line)
         try:
             if exercise['kind'] == 'assumption':
@@ -209,6 +222,21 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
                         context['A'] = matrix
                         row_changed = True
                         item.update(status='verified', reason='该初等行变换与题目要求一致。请在下一步逐项核对变换结果。', channel='symbolic', confidence=0.99)
+            elif reading.row_result and not row_changed:
+                left, right = line.split('=')
+                value = parse_value(right if left.strip() == 'A' else left)
+                reached_goal = equal(row_matrix(exercise), value)
+                if reached_goal:
+                    why = '按题目指定的行变换计算后，结果矩阵逐项一致。未检查省略的操作。'
+                elif not reading.display and equal(context['A'], value):
+                    item.update(status='verified', channel='symbolic', confidence=0.99,
+                                reason='这是题目给出的原矩阵，请写出行变换后的矩阵。')
+                    result.append(item)
+                    continue
+                else:
+                    why = '与指定行变换的结果不一致。请检查第二行的每一列和其他行。'
+                item.update(status='verified' if reached_goal else 'incorrect',
+                            channel='symbolic', confidence=0.99, reason=why)
             elif '=' in line and not any(x in line for x in ['>=', '<=', '!=', '==']):
                 expressions = [p.strip() for p in line.split('=')]
                 if len(expressions) < 2 or len(expressions) > 6: raise ValueError('请把等式拆成更小的步骤')
@@ -238,7 +266,8 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
             _mark_narration(item)
         if item['status'] == 'incorrect': failed = True
         result.append(item)
-    return summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    diagnosis = summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    return compare_last(exercise, diagnosis, readings)
 
 
 def summarize(steps: list[dict], reached_goal: bool, semantic: dict) -> dict:
@@ -262,7 +291,10 @@ def merge_semantic(diagnosis: dict, semantic: dict) -> dict:
         if status in ('verified', 'incorrect') and target['status'] in ('verified', 'incorrect') and status != target['status']:
             target.update(status='uncertain', confidence=0.4, channel='conflict', reason='符号核验与语义核验出现分歧。这一步仅标为可疑，请核对原稿与使用的前提。')
         # A model assertion alone never upgrades an unverified statement to proof.
-    return summarize(result['steps'], result['goal_reached'], {'enabled': True, 'state': 'checked'})
+    merged = summarize(result['steps'], result['goal_reached'], {'enabled': True, 'state': 'checked'})
+    if 'final_check' in result:
+        merged['final_check'] = result['final_check']
+    return merged
 
 
 def get_hints(concept_id: str, exercise: dict | None = None) -> list[str]:

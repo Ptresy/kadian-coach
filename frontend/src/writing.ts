@@ -30,10 +30,12 @@ export function insertSymbol(value: string, start: number, end: number, symbol: 
 }
 
 export function writingCue(kind: string, goal: string, index: number) {
-  if (kind === 'assumption') return index ? '写下你的判断' : '输入已知条件，如 A.T = A';
-  if (kind === 'row' && index === 0) return '如 R2 <- R2 - 倍数*R1';
-  if (index > 0) return '继续推导（选填）';
-  return goal ? '在这里写算式，或填 ' + goal + ' = …' : '在这里写下第一步算式';
+  if (kind === 'assumption') return index ? '写下你的判断' : '写下判断，或先写已知条件';
+  if (kind === 'row' && index === 0) return '填结果矩阵，或写 R2 ← …';
+  if (index > 0) return '下一步或最终结果（选填）';
+  if (kind === 'product') return '填乘积矩阵，或写 AB = …';
+  if (kind === 'rank') return '填一个数，或写 rank(A) = …';
+  return goal ? '直接填结果，或写 ' + goal + ' = …' : '写下算式或结果';
 }
 
 export function choosePhoto(input: HTMLInputElement | null, camera: boolean) {

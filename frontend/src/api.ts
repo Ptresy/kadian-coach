@@ -27,6 +27,7 @@ export type Exercise = {
 export type Step = {
   index: number;
   text: string;
+  interpreted_as?: string;
   status: string;
   reason: string;
   confidence: number;
@@ -44,6 +45,7 @@ export type ProcessCoach = {
 };
 export type Diagnosis = {
   coach?: ProcessCoach;
+  final_check?: {index: number; correct: boolean};
   status: string;
   first_issue: number | null;
   steps: Step[];

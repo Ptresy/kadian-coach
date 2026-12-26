@@ -65,6 +65,16 @@
 .answer-sheet .remove-step {top:2px; right:0; width:36px; height:40px; align-items:center; justify-content:center; color:#58736f;}
 .answer-sheet .remove-step svg {width:16px; height:16px;}
 .answer-sheet .step-verdict strong {font-size:15px;}
+.answer-sheet .step-verdict > div {min-width:0;}
+.answer-sheet .reading-line {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;
+  margin-block:5px;font-size:13px;line-height:1.55;color:var(--write-grey);
+}
+.answer-sheet .reading-line code {
+  font:600 15px/1.5 Consolas,ui-monospace,monospace;
+  color:#163842;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;
+}
+.answer-sheet .step-verdict.separate-outcome p {color:#624317;}
 .answer-sheet .step-verdict {color:#106652;}
 .answer-sheet .step-verdict.incorrect {color:#974708;}
 .answer-sheet .step-verdict.uncertain {color:#66418b;}
@@ -136,7 +146,7 @@
   .writing-hint {font-size:14px;}
   .writing-hint button {font-size:13px;}
   .answer-sheet .segmented button {font-size:14px;gap:4px;}
-  .math-keys {gap:3px;}
+  .math-keys {display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px;}
   .math-keys button {flex-basis:28px; padding:1px;}
   .math-keys button.formula-key {padding:0 4px; font-size:14px;}
   .workspace .problem-title select {font-size:15px; padding-left:5px;}

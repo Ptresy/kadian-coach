@@ -905,6 +905,7 @@ export default function App() {
   return (
     <ChatSyncProvider prefix={drafts.chatPrefix} owner={ready && user?.username ? user.id : undefined}>
     <div className={ready ? "app-shell" : "app-shell is-connecting"}
+      data-writing={page === "workspace" || undefined}
       data-capturing={page === "workspace" && (compactWorkspace ||
         (!session && (inputMode === "handwriting" || inputMode === "photo" || !!image))) || undefined}>
       <a inert={sidebar} className="skip-content" href="#learning-content">跳到学习内容</a>
@@ -1188,7 +1189,7 @@ export default function App() {
                         <h2>你的作答</h2>
                         <span className="writing-state" role="status">
                           {inputMode === "sample" ? "教学示例" : uploadId ? "已上传原稿" :
-                            scratch.started ? scratch.status : session ? "已提交" : "每行写一步"}
+                            scratch.started ? scratch.status : session ? "已提交" : "可以只写结果"}
                         </span>
                       </div>
                       <div className="segmented" role="group" aria-label="作答方式">
@@ -1381,10 +1382,14 @@ export default function App() {
                       <div className="step-list">
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
-                          const valid = (changedAt === -1 || index < changedAt) && result?.text === step;
+                          // An implicit target may depend on which line is last.
+                          const valid = (!dirty || !result?.interpreted_as) && (changedAt === -1 || index < changedAt) && result?.text === step;
                           const state = valid ? result.status : "";
+                          const last = !dirty && session?.diagnosis.final_check?.index === index
+                            ? session.diagnosis.final_check : undefined;
+                          const visual = last ? (last.correct ? "verified" : "incorrect") : state;
                           return (
-                            <div className={"step-item " + state} key={index}>
+                            <div className={"step-item " + visual} key={index}>
                               <div className="step-number">
                                 {String(index + 1).padStart(2, "0")}
                               </div>
@@ -1435,17 +1440,21 @@ export default function App() {
                                   readCrop={session ? undefined : readCrop}
                                   onChange={value=>{updateStep(index,value);focusStep(index);}}/>}
                                 {valid && (
-                                  <div className={"step-verdict " + state} role="status">
-                                    {state === "verified" ? (
+                                  <div className={"step-verdict " + visual + (last ? " separate-outcome" : "")} role="status">
+                                    {visual === "verified" ? (
                                       <CheckCircle2 size={15} />
-                                    ) : state === "dependent" ? (
+                                    ) : visual === "dependent" ? (
                                       <ArrowDown size={14} />
                                     ) : (
                                       <Focus size={15} />
                                     )}
                                     <div>
-                                      <strong>{LABELS[state]}</strong>
-                                      <p>{result.reason}</p>
+                                      <strong>{last ? (last.correct ? "末行答案正确" : "末行答案也需修改") : LABELS[state]}</strong>
+                                      {result.interpreted_as && <div className="reading-line">
+                                        <span>按此核对</span>
+                                        <code>{result.interpreted_as}</code>
+                                      </div>}
+                                      <p>{last ? "只核对了末行结果。第 " + ((session?.diagnosis.first_issue ?? 0) + 1) + " 步仍需检查，整题尚未通过。" : result.reason}</p>
                                     </div>
                                   </div>
                                 )}
@@ -1487,7 +1496,7 @@ export default function App() {
                         </span>}
                         {atRevisionLimit ? (
                           <button className="button primary" disabled={!!busy} onClick={()=>start(selected,examReturn)}>重练原题</button>
-                        ) : <button
+                        ) : (!session || dirty) && <button
                           className="button primary"
                           disabled={
                             !!busy ||

@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { insertSymbol, writingCue, editFormula, hasBlankSlot } from '../src/writing.ts';
+import { inputCue } from '../src/guideSteps.ts';
+
+test('作答提示说明可以省略左侧名称，矩阵和判断题保留专用入口', () => {
+  assert.match(writingCue('det', 'det(A)', 0), /直接填结果/);
+  assert.match(writingCue('course', 'x', 0), /x =/);
+  assert.match(writingCue('product', 'A*B', 0), /乘积矩阵/);
+  assert.match(writingCue('rank', 'rank(A)', 0), /一个数/);
+  assert.match(writingCue('det', 'det(A)', 1), /选填/);
+  assert.match(inputCue('product', 'A*B'), /填格作答/);
+  assert.match(inputCue('det', 'det(A)'), /等号/);
+  assert.match(inputCue('assumption', ''), /能否推出/);
+});
 
 test('保留补写草稿，区分空白占位与明确表示未知的问号', () => {
   for (const text of ['x_{}', 'x^{ }', '\\hat{}', '\\frac{x}{}', '\\frac{\\sqrt{a}}{}', '\\frac{x}{\\sqrt{}}']) {

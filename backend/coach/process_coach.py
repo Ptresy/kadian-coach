@@ -59,7 +59,7 @@ def _expansion(text, matrix):
 
 
 def _parts(step):
-    return [x.strip() for x in normalize(step['text']).split('=')]
+    return [x.strip() for x in normalize(step.get('interpreted_as') or step['text']).split('=')]
 
 
 def _det_method(steps, matrix):
@@ -162,11 +162,11 @@ def explain(ex, diagnosis):
         process = 'result_only'
         if ex['kind'] == 'det':
             process = _det_method(steps, ex['matrices']['A'])
-        elif ex['kind'] == 'row' and any('<-' in normalize(s['text']) for s in steps if s['status'] == 'verified'):
+        elif ex['kind'] == 'row' and any('<-' in normalize(s.get('interpreted_as') or s['text']) for s in steps if s['status'] == 'verified'):
             process = 'supported'
         label, detail = {
             'supported': ('关键步骤有依据', '已核对题目要求的运算和结果。再换一题，看看能否独立完成。'),
-            'result_only': ('结果正确，过程待补', '已核对目标结果。可以补写关键一步，或直接换题独立检验。'),
+            'result_only': ('结果正确，过程可选', '已核对你给出的结果。可以补写关键一步，也可以直接换一道题独立检验。'),
             'gap': ('结果正确，过程未连上', '前面的算式本身成立。请写出它与 det(A) 的关系，草算可留在草稿中。'),
             'coincidence': ('数值相同，方法待确认', '副对角线的乘积为零，加减都会得到同一个数。换个数再试，看看符号是否选对。'),
         }[process]

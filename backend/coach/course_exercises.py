@@ -341,7 +341,7 @@ def _make_exercise(concept, number, q=1):
         'prompt': prompt + ' 所有向量与矩阵均在实数域。', 'latex': latex,
         'difficulty': '基础' if number <= 2 else '进阶', 'minutes': 6 if number == 1 else 8 if number == 2 else 10,
         'matrices': matrices, 'goal': target, 'sample_steps': [SAMPLE_PREFIX + target + ' = ' + _notation(wrong)],
-        'input_help': f'最终写 {target} = 明确数值或矩阵。{result_format}。每行一步；可核对已知矩阵的数值等式。中文证明保留为待核对。样例是需要你修正的错误教学示例。',
+        'input_help': f'可直接填结果，也可写 {target} = 数值或矩阵。{result_format}。中间等式每行一步。中文证明保留为待核对。样例是需要你修正的错误教学示例。',
         '_check': check,
     }
 
@@ -417,6 +417,7 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
 def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     """Check explicit target values and numeric checkpoints, not arbitrary proofs."""
     from .engine import equal, is_narration, normalize, parse_value, summarize, _mark_narration
+    from .short_steps import read_steps, compare_last
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -424,14 +425,22 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     check = exercise['_check']
     context = {name: sp.Matrix(rows) for name, rows in exercise['matrices'].items()}
     result, failed, reached_goal = [], False, False
+    readings = read_steps(exercise, steps)
     for index, raw in enumerate(steps):
         item = {'index': index, 'text': raw, 'status': 'uncertain', 'reason': '当前只核验题目指定目标和明确的数值等式。请按输入提示写出数值或矩阵；中文证明仍需人工核对。',
                 'confidence': 0.35, 'channel': 'unverified', 'concept_id': exercise['concept_id']}
+        reading = readings[index]
+        line = reading.text
+        if reading.display:
+            item['interpreted_as'] = reading.display
         if failed:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
             result.append(item)
             continue
-        line = normalize(raw.removeprefix(SAMPLE_PREFIX))
+        if reading.anchor:
+            item.update(status='narration', channel='narration', confidence=0, reason='这一行写明要计算的量，下一行接着核对。')
+            result.append(item)
+            continue
         try:
             if '=' in line and not any(token in line for token in ('==', '!=', '>=', '<=')):
                 expressions = [part.strip() for part in line.split('=')]
@@ -442,10 +451,16 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                 is_target = expressions[0] == check['target']
                 values = [parse_value(part, context) for part in expressions[1 if is_target else 0:]]
                 valid = all(equal(left, right) for left, right in zip(values, values[1:]))
+                # Two different solutions can both satisfy Ax=b without being
+                # equal. A leading "=" carries the previous result across lines.
+                changed_value = (reading.continuation and check['target'] in context
+                                 and not equal(context[check['target']], values[0]))
                 if is_target:
-                    valid = valid and _matches(check, values[-1])
+                    valid = valid and not changed_value and _matches(check, values[-1])
                 item.update(status='verified' if valid else 'incorrect', confidence=0.99, channel='symbolic',
-                            reason=('已按题设核对数值等式与指定目标的数学条件。' if valid else _failure_reason(check) if is_target
+                            reason=('已按题设核对数值等式与指定目标的数学条件。' if valid
+                                    else '等号接续上一行时，两行的值必须相同。若在列举另一组解，请单独写出变量和新值。' if changed_value
+                                    else _failure_reason(check) if is_target
                                     else '等式两侧按题目给定数据计算并不一致。请核对这一行的运算。'))
                 if is_target and valid:
                     # Do not call a restatement such as d=det(A) a computed result.
@@ -465,7 +480,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
         if item['status'] == 'uncertain' and not failed and is_narration(raw):
             _mark_narration(item)
         result.append(item)
-    return summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    diagnosis = summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    return compare_last(exercise, diagnosis, readings)
 
 
 def _failure_reason(check):

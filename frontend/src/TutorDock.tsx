@@ -122,6 +122,7 @@ function Bubble({
       aria-haspopup="dialog"
       title="AI 答疑"
       hidden={hidden}
+      data-moved={!!pos || undefined}
       className={'chat-fab' + (paper ? ' on-paper' : '') + (pos?.left ? ' dock-left' : '')}
       style={
         pos

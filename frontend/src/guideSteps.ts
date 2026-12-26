@@ -51,8 +51,10 @@ export function issueIndex(diagnosis: {first_issue: number | null} | null, dirty
 }
 
 export function inputCue(kind: string, goal: string) {
-  if (kind === 'assumption') return '先写 A.T = A，再用一句话判断是否一定可逆';
-  if (kind === 'row') return '先写 R2 <- R2 - 倍数*R1，再写 A = 矩阵';
+  if (kind === 'assumption') return '可以直接回答能否推出，也可以先写已知条件。';
+  if (kind === 'row') return '可直接填变换后的矩阵，也可以先写 R2 ← R2 − 倍数×R1。';
+  if (kind === 'product') return '每行放在一对方括号里。点「填格作答」可以逐格填写。';
+  if (kind === 'rank') return '可直接填秩。想检查过程时，把中间等式另写一行。';
   if (!goal) return '逐行写数值等式，每行一步';
-  return '可以先写数值等式，最后写 ' + goal + ' = 你的结果';
+  return '接着上一行算时，可以用等号开头。省略的过程不会自动算对。';
 }

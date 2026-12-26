@@ -139,6 +139,8 @@ def test_authored_examples_match_hand_checked_numerical_fixtures(concept, answer
         exercise = BY_ID[f'{concept}-{index:02d}']
         assert check_course_answer(exercise['_check'], answer)
         assert diagnose_course(exercise, [exercise['goal'] + ' = ' + answer])['goal_reached']
+        short = diagnose_course(exercise, [answer])
+        assert short['goal_reached'] and short['steps'][0]['text'] == answer
 
 
 @pytest.mark.parametrize('exercise', COURSE_EXERCISES, ids=lambda e: e['id'])

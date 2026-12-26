@@ -1,0 +1,187 @@
+"""Interpret common omissions using the task, never the answer key.
+
+Keep the written line and canonical reading separate so feedback still points to
+the actual line. Unknown prose cannot become a numeric answer by dropping words.
+"""
+from dataclasses import dataclass
+import re
+
+from .engine import normalize, parse_value
+
+
+@dataclass(frozen=True)
+class Reading:
+    text: str
+    target: bool = False
+    anchor: bool = False
+    continuation: bool = False
+    row_result: bool = False
+    display: str = ''
+
+
+_DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
+_CONCLUSION = re.compile(r'^(?:∴|所以|故|因此|从而|可得|得到|可知|于是)\s*[,，:：]?\s*')
+_ANSWER = re.compile(r'^(?:(?:最终)?(?:答案|结果)(?:为|是)?|答|解为)\s*[:：]?\s*')
+
+
+def clean(text: str) -> tuple[str, bool]:
+    value = text.strip().translate(_DIGITS)
+    value = _CONCLUSION.sub('', value, count=1)
+    value, caption = _ANSWER.subn('', value, count=1)
+    if value.endswith('。'):
+        value = value[:-1].strip()
+    if value.startswith('$') and value.endswith('$') and value.count('$') == 2:
+        value = value[1:-1].strip()
+    if value.startswith(r'\(') and value.endswith(r'\)'):
+        value = value[2:-2].strip()
+    if value.startswith(r'\boxed{') and value.endswith('}'):
+        body = value[7:-1]
+        depth = 0
+        for ch in body:
+            depth += (ch == '{') - (ch == '}')
+            if depth < 0:
+                break
+        if not depth:
+            value = body.strip()
+    return normalize(value), bool(caption)
+
+
+def _aliases(ex):
+    # Only formulas that denote this precise target are interchangeable.
+    if ex['kind'] == 'det':
+        return {'detA', 'Det(A)', 'DetA', '行列式', '行列式的值'}
+    if ex['kind'] == 'rank':
+        return {'r(A)', 'R(A)', 'r', '秩', 'A的秩', '矩阵A的秩', 'Rank(A)'}
+    if ex['kind'] == 'course':
+        if ex['id'] in ('determinant-properties-01', 'linear-independence-01'):
+            return {'det(A)', 'detA', '行列式'}
+        if ex['id'] == 'linear-independence-03':
+            return {'rank(A)', 'r(A)', 'R(A)', '秩', 'A的秩'}
+    return set()
+
+
+def _operation(value: str) -> str:
+    # A row assignment is directional. Do not silently supply a missing multiplier.
+    value = re.sub(r'\s+', '', value).replace('→', '->').upper()
+    m = re.fullmatch(r'(R[1-6])(?:<-|:=|=)(R[1-6][+-](?:\d+(?:/\d+)?\*?)?R[1-6])', value)
+    if m:
+        return m[1] + '<-' + m[2]
+    m = re.fullmatch(r'(R[1-6][+-](?:\d+(?:/\d+)?\*?)?R[1-6])->(R[1-6])', value)
+    return m[2] + '<-' + m[1] if m else ''
+
+
+def _numeric(value: str) -> bool:
+    try:
+        parse_value(value)
+    except (ValueError, TypeError, ArithmeticError):
+        return False
+    return True
+
+
+def read_steps(ex, steps):
+    """Infer a label only at an answer position or a recognizable expansion."""
+    from .course_exercises import SAMPLE_PREFIX
+    from .process_coach import _expansion
+
+    kind = ex['kind']
+    goal = normalize(ex['goal'])
+    aliases = _aliases(ex)
+    result = []
+    for i, raw in enumerate(steps):
+        original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
+        value, caption = clean(original)
+        if kind == 'assumption':
+            value = {'不一定': '不一定可逆', '不能': '不能推出可逆', '能': 'A一定可逆',
+                     '不能推出': '不能推出可逆', '无法确定': '不能推出可逆'}.get(value, value)
+            result.append(Reading(value, display=value if value != normalize(original) else ''))
+            continue
+        if kind == 'row' and (operation := _operation(value)):
+            result.append(Reading(operation, display=operation if operation != normalize(original) else ''))
+            continue
+
+        value = re.sub(r'^(行列式(?:的值)?|(?:矩阵)?A的秩|秩)\s*(?:为|是|[:：])\s*', r'\1=', value)
+        sides = [part.strip() for part in value.split('=')]
+        continued = i+1 < len(steps) and normalize(steps[i+1]).startswith('=')
+        terminal = i+1 == len(steps)
+        # A bare target followed by a continuation names the quantity. It
+        # supplies no numeric evidence of its own.
+        if len(sides) == 1 and continued and sides[0].replace(' ', '') in aliases | {goal}:
+            result.append(Reading(goal, target=True, anchor=True))
+            continue
+        if len(sides) > 1:
+            # d=det(A) and det(A)=det(A) are valid intermediate equalities.
+            # Only reinterpret an alias paired with a computed value.
+            for j in (0, -1):
+                if (sides[j].replace(' ', '') in aliases
+                        and any(_numeric(x) for x in sides)):
+                    sides[j] = goal
+                    break
+        direct = False
+        continuation = False
+        if len(sides) == 1 and (terminal or continued or caption) and _numeric(value):
+            sides = [goal, value]
+            direct = True
+        elif len(sides) > 1 and not sides[0] and (not i or result[-1].target):
+            sides[0] = goal
+            direct = True
+            continuation = i > 0
+        elif (1 < len(sides) <= 5 and (terminal or continued or caption)
+                and (caption or (kind == 'det' and _expansion(sides[0], ex['matrices']['A'])))
+                and all(_numeric(part) for part in sides)):
+            sides.insert(0, goal)
+            direct = True
+        target = len(sides) > 1 and goal in (sides[0].replace(' ', ''), sides[-1].replace(' ', ''))
+        if (kind == 'product' and target and len(ex['matrices']['A']) == 1
+                and len(ex['matrices']['B'][0]) == 1):
+            # A single entry can stand for the product only for (1,n) x (n,1).
+            for j, part in enumerate(sides):
+                try:
+                    if parse_value(part).is_number:
+                        sides[j] = '[[' + part + ']]'
+                except (ValueError, TypeError, ArithmeticError, AttributeError):
+                    continue
+        row_result = (kind == 'row' and target and len(sides)==2 and (terminal or caption)
+                      and _numeric(sides[1] if sides[0]==goal else sides[0]))
+        canonical = '='.join(sides)
+        display = canonical if direct or canonical != '='.join(p.strip() for p in normalize(original).split('=')) else ''
+        result.append(Reading(canonical, target=target, continuation=continuation,
+                              row_result=row_result, display=display))
+    return result
+
+
+def row_matrix(ex):
+    import sympy as sp
+    a = sp.Matrix(ex['matrices']['A'])
+    a[1, :] = a[1, :] + ex['factor'] * a[0, :]
+    return a
+
+
+def compare_last(ex, diagnosis, readings):
+    """Report a final value independently. Never clear a failed or unknown step."""
+    first = diagnosis['first_issue']
+    if first is None or first >= len(readings)-1 or not readings[-1].target:
+        return diagnosis
+    parts = readings[-1].text.split('=')
+    if len(parts) != 2:
+        return diagnosis
+    goal = normalize(ex['goal'])
+    if parts[1].replace(' ', '') == goal:
+        parts.reverse()
+    if parts[0].replace(' ', '') != goal:
+        return diagnosis
+    from .course_exercises import _matches
+    from .engine import equal
+    import sympy as sp
+    try:
+        value = parse_value(parts[1])
+        if ex['kind'] == 'course':
+            ok = _matches(ex['_check'], value)
+        elif ex['kind'] == 'row':
+            ok = equal(row_matrix(ex), value)
+        else:
+            ctx = {k: sp.Matrix(v) for k, v in ex['matrices'].items()}
+            ok = equal(parse_value(goal, ctx), value)
+    except (ValueError, ArithmeticError, TypeError, AttributeError, sp.matrices.exceptions.MatrixError):
+        return diagnosis
+    diagnosis['final_check'] = {'index': len(readings)-1, 'correct': bool(ok)}
+    return diagnosis
