@@ -1,0 +1,42 @@
+import type { DraftCheck } from './aiChat';
+import type { TrialVector } from './vectorTrial';
+import type { Geometry, VectorChoices } from './VectorGeometry';
+
+type Detail = { caption: string; action: string };
+type Frame = Detail & { rows: string[][]; changed: number[] };
+export type MathWork = {
+  kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
+  frames: Frame[]; split: number; details: Detail[];
+  issue?: boolean;
+  vector?: TrialVector;
+  geometry?: Geometry;
+  eigen?: { matrix: string; values: string[] };
+};
+type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
+export type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
+  { kind: 'pair'; operands: MatrixInput[]; compatible: boolean; actions: string[] };
+export type Result = MathWork | MatrixChoices | VectorChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+export type CheckBody = { question: string; previous?: string | string[] } |
+  { context: { exercise_id: string; steps: string[] } };
+
+export type Props = {
+  body: CheckBody;
+  sample: (s: string) => void;
+  calculate: (operation?: string, source?: string, preserve?: boolean) => void;
+  canReselect: boolean;
+  editor: {
+    open: boolean;
+    formId: string;
+    start: () => void;
+    verify: (question: string) => void;
+    restore?: () => void;
+  };
+};
+
+export type DetailProps = Pick<Props, 'editor' | 'calculate'> & {
+  result: MathWork | MatrixChoices | VectorChoices;
+};
+
+export function isPair(result: MathWork) {
+  return /,\\quad [AB]=/.test(result.source);
+}

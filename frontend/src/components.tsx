@@ -8,12 +8,17 @@ import {
 import { cropBounds } from "./photo";
 import { lazy } from "react";
 import { LazyContent } from "./LazyContent";
+import { readableMath } from "./mathText";
 import { Eraser, PenLine, RotateCcw, Trash2, X } from "lucide-react";
 
 const RenderedMath = lazy(() => import("./RenderedMath"));
 
+function PlainMath({value, inline}: {value: string; inline: boolean}) {
+  return <span className={inline ? "math-inline" : "math-block"}>{readableMath(value)}</span>;
+}
+
 export function MathBlock({value, inline = false}: {value: string; inline?: boolean}) {
-  const fallback = <span className={inline ? "math-inline" : "math-block"}>{value}</span>;
+  const fallback = <PlainMath value={value} inline={inline}/>;
   return <LazyContent plain={fallback}><RenderedMath value={value} inline={inline}/></LazyContent>;
 }
 export function Modal({
