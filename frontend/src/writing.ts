@@ -1,3 +1,16 @@
+/** Leave space below the pinned givens for the answer and the navigation keys. */
+export function questionSpace(available: number) {
+  return Math.max(48, Math.floor(Math.min(220, available * 0.44, available - 150)));
+}
+
+export function watchHeader(resize: () => void) {
+  const header = document.querySelector('.topbar');
+  if (!header || !('ResizeObserver' in window)) return () => {};
+  const watcher = new ResizeObserver(resize);
+  watcher.observe(header);
+  return () => watcher.disconnect();
+}
+
 /** Bounds in layout viewport coordinates. Keep room for long-answer navigation. */
 export function answerSpace(offset: number, height: number, header: number, rail: number) {
   const top = Math.max(offset, header) + 8;

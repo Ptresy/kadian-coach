@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { answerSpace, answerScroll } from './writing';
+import { answerSpace, answerScroll, watchHeader } from './writing';
 
 type Props = {
   field: RefObject<HTMLTextAreaElement | null>;
@@ -69,10 +69,12 @@ export default function VariantEntry({field, value, disabled, invalid, onEdit}: 
       if (document.activeElement === box) reveal();
     };
     refresh.current = resize;
+    const stop = watchHeader(resize);
     box.addEventListener('focus', reveal);
     window.addEventListener('resize', resize);
     view?.addEventListener('resize', resize);
     return () => {
+      stop();
       cancelAnimationFrame(frame);
       box.removeEventListener('focus', reveal);
       window.removeEventListener('resize', resize);

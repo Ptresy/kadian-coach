@@ -90,7 +90,8 @@ import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
-import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic, locateEquality } from "./writing";
+import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic, locateEquality, watchHeader } from "./writing";
+import QuestionReference from "./QuestionReference";
 import VariantPreview from "./VariantPreview";
 import { isGridDraft, isGridShape, openGrid, type GridDraft, type IndependentDraft } from "./variantGrid";
 import { preparePhoto } from "./photo";
@@ -309,9 +310,11 @@ export default function App() {
         }
       });
     };
+    const stop = watchHeader(reveal);
     window.addEventListener("resize", reveal);
     viewport?.addEventListener("resize", reveal);
     return () => {
+      stop();
       cancelAnimationFrame(frame);
       shortScreen.removeEventListener("change", syncScreen);
       window.removeEventListener("resize", reveal);
@@ -1076,7 +1079,7 @@ export default function App() {
       </aside>
       <nav inert={sidebar} className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
       <div inert={sidebar} className="main-shell">
-        <header className="topbar">
+        <header className={'topbar' + (page === "workspace" || (page === "practice" && activeVariant) ? ' with-question' : '')}>
           <div className={"breadcrumb" + (page === "overview" ? " home-crumb" : "")}>
             <button
               className="mobile-menu icon-button"
@@ -1091,6 +1094,10 @@ export default function App() {
             <ChevronRight size={14} />
             <strong>{NAV.find((item) => item.id === page)?.title}</strong>
           </div>
+          {!sidebar && page === "workspace" && exercise &&
+            <QuestionReference key={exercise.id} latex={exercise.latex} prompt={exercise.prompt}/>}
+          {!sidebar && page === "practice" && activeVariant &&
+            <QuestionReference key={activeVariant.id} latex={activeVariant.latex} prompt={activeVariant.instruction}/>}
           <div className="topbar-right">
             <span className="study-date"><CalendarDays size={16}/>
               {new Date().toLocaleDateString("zh-CN",{month:"long", day:"numeric",weekday:"long",timeZone:"Asia/Shanghai"})}

@@ -135,6 +135,51 @@
 .settings-section .subtle,.settings-section .field-label {color:#4f646f; font-size:14px; line-height:1.6;}
 .settings-section input {font-size:16px;}
 .answer-sheet .step-verdict p {font-size:14px; line-height:1.6; overflow-wrap:anywhere;}
+.question-reference-toggle, .question-reference {display:none;}
+@media (max-width:760px) {
+  .topbar.with-question {
+    display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+    height:auto; min-height:62px; gap:0 5px;
+  }
+  .topbar.with-question .breadcrumb {min-height:61px;}
+  .topbar.with-question .icon-button {flex:none; min-height:44px; min-width:44px;}
+  .topbar.with-question .breadcrumb strong {overflow:hidden; text-overflow:ellipsis;}
+  .question-reference-toggle {
+    display:inline-flex; align-items:center; justify-content:center; gap:5px; margin-left:auto;
+    min-height:44px; padding:6px 11px; color:#075e54; background:#eaf7f2;
+    border:1px solid #bbdfd4; border-radius:12px; font-size:14px; font-weight:650; white-space:nowrap;
+  }
+  .question-reference-toggle[aria-expanded=true] {background:#066b5e; color:white; border-color:#066b5e;}
+  /* The writing view pins its draggable AI button beside Help. */
+  .app-shell[data-writing] .question-reference-toggle {
+    margin-inline-end:max(63px,calc(55px + env(safe-area-inset-right)));
+  }
+  .question-reference {
+    display:block; order:4; grid-column:1/-1; min-width:0; max-height:200px; overflow:auto; overscroll-behavior:contain;
+    margin-bottom:7px; padding:6px 11px 9px; border-radius:12px; border:1px solid #cee4dc;
+    background:#f3f9f6; color:#133c3b; font-size:14px; line-height:1.5;
+  }
+  .question-reference > div {display:flex; flex-wrap:wrap; gap:4px 15px; align-items:center; justify-content:center;}
+  .question-reference .math-block {
+    min-width:0; max-width:100%; padding:0; background:none; color:inherit;
+    font-size:16px; text-align:center; overscroll-behavior-x:contain;
+  }
+  .question-reference .katex-display {margin:0.23em 0;}
+  .question-reference p {font-size:14px; line-height:1.55; color:#344e52; margin:5px 0 0;}
+  .question-reference:focus-visible, .question-reference-toggle:focus-visible {outline:2px solid #066b5e; outline-offset:1px;}
+}
+@media(max-width:460px) {
+  .topbar.with-question .breadcrumb > :is(span,svg) {display:none;}
+}
+@media(max-width:355px) {
+  .topbar.with-question {padding-inline:9px;}
+  .question-reference-toggle {padding-inline:8px;}
+  .app-shell[data-writing] .question-reference-toggle svg {display:none;}
+}
+@media(max-width:305px) {
+  .app-shell[data-writing] .topbar.with-question .breadcrumb strong {display:none;}
+}
+
 .practice-paper form label[for="variant-answer"] {
   display:block;color:#173749;font-size:16px;font-weight:650;margin:0 0 4px;
 }

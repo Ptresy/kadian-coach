@@ -55,6 +55,16 @@ test('only offer the second eigenvalue separator after a single number under λ=
 });
 import { independentHint, inputCue } from '../src/guideSteps.ts';
 
+test('题目对照根据剩余高度给输入框和定位键留出空间',async()=>{
+  const { questionSpace } = await import('../src/writing.ts');
+  for(let h=198;h<=980;h+=7){
+    const pinned=questionSpace(h);
+    assert.ok(pinned>=48 && pinned<=220 && h-pinned>=150);
+  }
+  assert.equal(questionSpace(310),136);
+  assert.equal(questionSpace(180),48);
+});
+
 test('特解提示只举写法，不带入原题取值',()=>{
   for(const [id,variable] of [['linear-systems-02','x'],['linear-combination-03','c']]){
     const hint=independentHint({id,kind:'course',input_help:'原题 x=(1,2,0)'});

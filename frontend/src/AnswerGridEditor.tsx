@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, Undo2 } from 'lucide-react';
 import { numberText } from './guideSteps';
+import { watchHeader } from './writing';
 import { cellProblem, formatGrid, readBlock, resizeGrid, type GridDraft, type GridShape } from './variantGrid';
 import './variant-grid.css';
 
@@ -57,9 +58,11 @@ export default function VariantGrid({shape, grid, update, apply, busy, saved}: {
       });
     };
     reveal();
+    const stop = watchHeader(reveal);
     view?.addEventListener('resize',reveal);
     window.addEventListener('resize',reveal);
     return ()=>{
+      stop();
       cancelAnimationFrame(frame);
       view?.removeEventListener('resize',reveal);
       window.removeEventListener('resize',reveal);
