@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  ArrowUp,
   Calculator,
   Camera,
   Image as ImageIcon,
@@ -37,6 +36,7 @@ import SiteCheck, { type CheckBody } from './SiteCheck';
 import { makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Topic } from './aiChat';
 import ReplyReview from './ReplyReview';
 import AnswerMath from './AnswerMath';
+import ChatComposer from './ChatComposer';
 import {
   ChatArchive,
   fallbackCheck,
@@ -255,7 +255,7 @@ function ChatWindow({
     const viewport = window.visualViewport;
     function resize() {
       const height = viewport?.height ?? window.innerHeight;
-      node.dataset.compact = String(height <= 510);
+      node.dataset.compact = String(height <= 570);
       node.style.setProperty('--chat-space', height + 'px');
       node.style.setProperty('--chat-offset', (viewport?.offsetTop || 0) + 'px');
     }
@@ -530,11 +530,6 @@ export function TutorDock({
       if (last) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 12;
     }
   }, [open, mode, panel, capture, thread.id, thread.turns.length, sending, thread.error, inspection]);
-  useLayoutEffect(() => {
-    if (!input.current) return;
-    input.current.style.height = 'auto';
-    input.current.style.height = Math.min(input.current.scrollHeight, 110) + 'px';
-  }, [open, mode, panel, capture, thread.draft]);
 
   function pick(next: Mode) {
     if (sending) return;
@@ -987,7 +982,7 @@ export function TutorDock({
                   )}
                 </div>
               ) : (
-                <div className="chat-bottom">
+                <div className="chat-bottom chat-entry">
                   {statusError ||
                   (!reading && options && !options.available) ||
                   (!reading && options?.available && !options.remaining) ? (
@@ -1067,42 +1062,19 @@ export function TutorDock({
                       <ChevronRight size={14} />
                     </button>
                   </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      submit();
-                    }}
-                  >
-                    <textarea
-                      ref={input}
-                      rows={1}
-                      aria-label="输入你的问题"
-                      maxLength={800}
-                      value={thread.draft}
-                      placeholder={revisiting ? '还有哪里不明白？' : '输入你的问题…'}
-                      disabled={!!sending}
-                      onChange={(e) => edit({ draft: e.target.value, error: '' })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey)) {
-                          e.preventDefault();
-                          submit();
-                        }
-                      }}
-                    />
-                    {canInspect && (
-                      <button type="button" className="chat-inspect" disabled={!!sending} onClick={verify}>
-                        {mode === 'free' ? '本站验算' : '核对草稿'}
-                      </button>
-                    )}
-                    <button
-                      className="chat-send"
-                      type="submit"
-                      aria-label={thread.error ? '重新发送问题' : '发送问题'}
-                      disabled={disabled}
-                    >
-                      {waiting ? <LoaderCircle size={20} className="spin" /> : <ArrowUp size={21} />}
-                    </button>
-                  </form>
+                  <ChatComposer
+                    key={thread.id}
+                    input={input}
+                    value={thread.draft}
+                    revisiting={revisiting}
+                    busy={!!sending}
+                    disabled={disabled}
+                    retry={!!thread.error}
+                    inspection={canInspect ? (mode === 'free' ? '本站验算' : '核对草稿') : undefined}
+                    change={(draft) => edit({ draft, error: '' })}
+                    verify={verify}
+                    submit={submit}
+                  />
                   <div className="chat-footnote">
                     {thread.draft.length > 650 && <b>{thread.draft.length}/800 · </b>}
                     {needsConsent

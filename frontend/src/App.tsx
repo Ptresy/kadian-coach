@@ -119,6 +119,7 @@ const ReviewDesk = lazy(() => import("./ReviewDesk").then(m => ({default:m.Revie
 const ExamCenter = lazy(() => import("./ExamCenter").then(m => ({default:m.ExamCenter})));
 
 type Page = "exam" | "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
+const isReadingImage = (name: string) => name === "ocr" || name === "crop";
 const NAV = [
   { id: "overview", title: "学习概览", icon: LayoutDashboard },
   { id: "exam", title: "期末复习", icon: CalendarDays },
@@ -468,19 +469,22 @@ export default function App() {
 
   const run = async (name: string, action: () => Promise<void>) => {
     if (busy) return;
+    const version = workVersion.current;
+    const staleRead = () => isReadingImage(name) && version !== workVersion.current;
     setBusy(name);
     setError("");
     setNotice("");
     try {
       await action();
     } catch (e) {
+      if (staleRead()) return;
       setError(e instanceof Error ? e.message : "操作没有完成，请重试。");
       if (e instanceof APIError && e.status === 401) {
         setAuthMode("login");
         setSettings(true);
       }
     } finally {
-      setBusy("");
+      if (!staleRead()) setBusy("");
     }
   };
   const navigate = (next: Page, link: ExamLink = {tab:"today"}) => {
@@ -504,8 +508,14 @@ export default function App() {
     setLessonReturn(page);
     navigate("learn");
   };
-  const resetWork = (id = selected, restore = true) => {
+  const advanceWork = () => {
+    // Image jobs can finish on the server after a student changes exercises.
+    // Stop waiting locally. Their callbacks must not unlock the next request.
     workVersion.current += 1;
+    setBusy(current => isReadingImage(current) ? "" : current);
+  };
+  const resetWork = (id = selected, restore = true) => {
+    advanceWork();
     setAnalysis(undefined);
     setGuideVisit(n => n + 1);
     setSelected(id);
@@ -685,7 +695,7 @@ export default function App() {
       await refresh();
     });
   const openVariant = (value: Variant) => {
-    workVersion.current += 1;
+    advanceWork();
     setActiveVariant(value);
     variantEdit.current = new DraftEdit<IndependentDraft>(drafts, "independent:" + value.id);
     const raw = variantEdit.current.open();

@@ -2311,6 +2311,7 @@ main {
 }
 .activity-pill {
   position: fixed;
+  pointer-events: none;
   bottom: 25px;
   left: calc(50% + 110px);
   transform: translateX(-50%);
@@ -3418,9 +3419,12 @@ main {
   }
   .activity-pill {
     left: 50%;
-    font-size: 11px;
-    bottom: 17px;
-    max-width: 90vw;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: min(340px, calc(100vw - 150px));
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 13px;
   }
   .message {
     font-size: 12px;
