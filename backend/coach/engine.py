@@ -50,6 +50,10 @@ def normalize(text: str) -> str:
     return text.replace('^', '**')
 
 
+class CalculationLimit(ValueError):
+    """The expression exceeded a structural limit, not an arithmetic verdict."""
+
+
 def parse_value(text: str, context: dict | None = None):
     if not isinstance(text, str) or len(text) > 800:
         raise ValueError('表达式过长')
@@ -67,12 +71,12 @@ def parse_value(text: str, context: dict | None = None):
     except (SyntaxError, RecursionError) as exc:
         raise ValueError('请检查公式的括号与符号') from exc
     if sum(1 for _ in ast.walk(tree)) > 150:
-        raise ValueError('表达式过于复杂')
+        raise CalculationLimit('这段算式过长。请拆成几步核对，或直接填写最后算出的数值。')
     context = context or {}
 
     def visit(node, depth=0):
         if depth > 20:
-            raise ValueError('表达式嵌套过深')
+            raise CalculationLimit('运算嵌套过深。请先算出内层结果，再核对外层算式。')
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             if abs(node.value) > 10**8 or (isinstance(node.value, float) and not sp.Float(node.value).is_finite):
                 raise ValueError('数值超出当前章节范围')
@@ -102,12 +106,28 @@ def parse_value(text: str, context: dict | None = None):
             if node.func.id == 'rank': return sp.Integer(value.rank())
             if node.func.id == 'inv' and value.det() != 0: return value.inv()
             if node.func.id == 'transpose': return value.T
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+            # A flat a-b+c-d is encoded as a deep left spine by Python. The
+            # nested left operands of a parenthesised sum start further in.
+            # Visit one flat run in source order. Count every actual nested
+            # group against the depth limit, leaving all AST size caps intact.
+            terms = []
+            left = node
+            while (isinstance(left, ast.BinOp) and isinstance(left.op, (ast.Add, ast.Sub))
+                   and left.lineno == node.lineno and left.col_offset == node.col_offset):
+                terms.append((left.op, left.right))
+                left = left.left
+            value = visit(left, depth + 1)
+            for op, operand in reversed(terms):
+                rhs = visit(operand, depth + 1)
+                if isinstance(value, list) or isinstance(rhs, list):
+                    raise ValueError('矩阵请作为完整结果填写')
+                value = value + rhs if isinstance(op, ast.Add) else value - rhs
+            return value
         if isinstance(node, ast.BinOp):
             a, b = visit(node.left, depth+1), visit(node.right, depth+1)
             if isinstance(a, list) or isinstance(b, list):
                 raise ValueError('矩阵请作为完整结果填写')
-            if isinstance(node.op, ast.Add): return a + b
-            if isinstance(node.op, ast.Sub): return a - b
             if isinstance(node.op, ast.Mult): return a * b
             if isinstance(node.op, ast.Div) and not isinstance(b, sp.MatrixBase) and b != 0: return a / b
             if isinstance(node.op, ast.Pow) and b.is_integer is True and abs(b) <= 8:
@@ -275,6 +295,8 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
                         wanted = initial.copy()
                         wanted[1, :] = initial[1, :] + exercise['factor'] * initial[0, :]
                         reached_goal = row_changed and equal(context['A'], wanted)
+        except CalculationLimit as error:
+            item.update(reason=str(error), format_issue=True)
         except (ValueError, SyntaxError, IndexError, AttributeError):
             pass
         if item['status'] == 'uncertain' and not failed and is_narration(raw):

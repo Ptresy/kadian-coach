@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import re
 from typing import TYPE_CHECKING
 
-from .engine import normalize, parse_value
+from .engine import CalculationLimit, normalize, parse_value
 from .written_math import issue, presentation, products
 
 if TYPE_CHECKING:
@@ -76,9 +76,14 @@ def _operation(value: str) -> str:
     return m[2] + '<-' + m[1] if m else ''
 
 
-def _numeric(value: str) -> bool:
+def _numeric(value: str, limits: list[str]) -> bool:
     try:
         parse_value(value)
+    except CalculationLimit as error:
+        # A bare calculation has no '=' to reach the equality evaluator.
+        # Retain this reason on the reading instead of re-running the parser.
+        limits.append(str(error))
+        return False
     except (ValueError, TypeError, ArithmeticError):
         return False
     return True
@@ -175,17 +180,18 @@ def read_steps(ex, steps):
         if len(sides) == 1 and continued and sides[0].replace(' ', '') in aliases | {goal}:
             result.append(Reading(goal, target=True, anchor=True))
             continue
+        limits = []
         if len(sides) > 1:
             # d=det(A) and det(A)=det(A) are valid intermediate equalities.
             # Only reinterpret an alias paired with a computed value.
             for j in (0, -1):
                 if (sides[j].replace(' ', '') in aliases
-                        and any(_numeric(x) for x in sides)):
+                        and any(_numeric(x, limits) for x in sides)):
                     sides[j] = goal
                     break
         direct = False
         continuation = False
-        if len(sides) == 1 and (terminal or continued or caption) and _numeric(value):
+        if len(sides) == 1 and (terminal or continued or caption) and _numeric(value, limits):
             sides = [goal, value]
             direct = True
         elif len(sides) > 1 and not sides[0] and (not i or result[-1].target):
@@ -195,7 +201,7 @@ def read_steps(ex, steps):
         elif (1 < len(sides) <= 5 and (terminal or continued or caption)
                 and (caption or (kind == 'det' and _expansion(sides[0], ex['matrices']['A']))
                      or dot_expansion(spec, sides[0]))
-                and all(_numeric(part) for part in sides)):
+                and all(_numeric(part, limits) for part in sides)):
             sides.insert(0, goal)
             direct = True
         target = len(sides) > 1 and goal in (sides[0].replace(' ', ''), sides[-1].replace(' ', ''))
@@ -209,7 +215,10 @@ def read_steps(ex, steps):
                 except (ValueError, TypeError, ArithmeticError, AttributeError):
                     continue
         row_result = (kind == 'row' and target and len(sides)==2 and (terminal or caption)
-                      and _numeric(sides[1] if sides[0]==goal else sides[0]))
+                      and _numeric(sides[1] if sides[0]==goal else sides[0], limits))
+        if limits:
+            result.append(Reading(value, format_hint=limits[0]))
+            continue
         canonical = '='.join(sides)
         display = canonical if direct or canonical != '='.join(p.strip() for p in normalize(original).split('=')) else ''
         result.append(Reading(canonical, target=target, continuation=continuation,

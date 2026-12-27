@@ -240,7 +240,7 @@ def read_variant(payload, submitted):
     from .result_phrases import read_exercise
     from .written_math import incomplete_list
     from .curriculum import get_exercise
-    from .engine import equal, normalize, parse_value
+    from .engine import CalculationLimit, equal, normalize, parse_value
     from .parameter_answers import parse_family
     ex = get_exercise(payload['exercise_id'])
     if ex['kind'] == 'assumption':
@@ -298,6 +298,8 @@ def read_variant(payload, submitted):
     if 3 <= len(entries) <= 5 and entries[0].replace(' ', '') in _aliases(ex) | {goal}:
         try:
             values = [parse_value(item) for item in entries[1:]]
+        except CalculationLimit as exc:
+            raise FormatIssue(str(exc)) from exc
         except ValueError as exc:
             raise FormatIssue('连等式每一步都要写完整，也可只填最后的数值或矩阵。') from exc
         for position, (left, right) in enumerate(zip(values, values[1:]), 1):
@@ -315,6 +317,8 @@ def read_variant(payload, submitted):
         raise FormatIssue('请填一个完整的最终结果，不需要写推导。')
     try:
         value = parse_value(entries[0])
+    except CalculationLimit as exc:
+        raise FormatIssue(str(exc)) from exc
     except ValueError as exc:
         from .written_math import issue
         if hint := issue(entries[0]):

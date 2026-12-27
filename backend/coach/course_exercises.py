@@ -494,7 +494,7 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
 
 def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     """Check explicit target values and numeric checkpoints, not arbitrary proofs."""
-    from .engine import equal, is_narration, normalize, parse_value, summarize, _mark_narration
+    from .engine import CalculationLimit, equal, is_narration, normalize, parse_value, summarize, _mark_narration
     from .short_steps import read_steps, compare_last
     from .orthogonal_answers import checkpoint_value
 
@@ -584,6 +584,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                         reached_goal = True
                         context[check['target']] = values[-1]
                 failed = item['status'] == 'incorrect'
+        except CalculationLimit as error:
+            item.update(reason=str(error), format_issue=True)
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError, sp.matrices.exceptions.MatrixError):
             pass
         if item['status'] == 'uncertain' and not failed and is_narration(raw):
