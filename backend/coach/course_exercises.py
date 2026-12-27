@@ -389,6 +389,13 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         help_text += ' 或标明正、负、零三类的个数，例如 正=…，负=…，零=…。'
     elif task == 'positive_flag':
         help_text = '可以直接写“正定”或“非正定”，也可填 1 或 0。'
+    elif task == 'inner_product':
+        help_text = '可直接填内积数值，或写 u·v=…、vᵀu=…。如果同时判断正交，记得先写内积。'
+    elif task in ('projection_line', 'projection_plane'):
+        help_text = ('按顺序填 ' + str(len(matrices['b'])) + ' 个分量，用逗号隔开。'
+                     '可写「投影向量 p=(…)」，分数系数请加括号或乘号。')
+    elif task == 'least_squares':
+        help_text = '可写「最小二乘解 x=(…，…)」，或按分量填 x₁、x₂。分数系数请加括号或乘号。'
     elif mode in ('eigenvector', 'nonzero-null'):
         help_text += ' 带参数时可写 t(…)ᵀ，t≠0。'
     elif mode == 'basis' and check['parameters']['space'] in ('kernel','eigenspace'):
@@ -465,7 +472,7 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
     if not isinstance(submitted, str) or not submitted.strip() or len(submitted) > 800:
         return False
     try:
-        normalized = read_label(clean(submitted)[0], spec=expected)
+        normalized = read_label(clean(submitted, spec=expected)[0], spec=expected)
         if family := parse_family(expected, normalized):
             return family.verify(expected)[0]
         if expected.get('task') == 'characteristic_coefficients':
@@ -489,6 +496,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     """Check explicit target values and numeric checkpoints, not arbitrary proofs."""
     from .engine import equal, is_narration, normalize, parse_value, summarize, _mark_narration
     from .short_steps import read_steps, compare_last
+    from .orthogonal_answers import checkpoint_value
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -546,7 +554,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                 if expressions[-1] == check['target'] and expressions[0] != check['target']:
                     expressions.reverse()
                 is_target = expressions[0] == check['target']
-                values = [parse_value(part, context) for part in expressions[1 if is_target else 0:]]
+                values = [checkpoint_value(check, part, context) for part in expressions[1 if is_target else 0:]]
                 valid = all(equal(left, right) for left, right in zip(values, values[1:]))
                 # Two different solutions can both satisfy Ax=b without being
                 # equal. A leading "=" carries the previous result across lines.

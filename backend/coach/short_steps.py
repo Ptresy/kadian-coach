@@ -40,8 +40,10 @@ _ANSWER = re.compile(
 )
 
 
-def clean(text: str) -> tuple[str, bool]:
+def clean(text: str, *, spec=None) -> tuple[str, bool]:
+    from .orthogonal_answers import keep_product
     value = text.strip().translate(_DIGITS)
+    value = keep_product(value, spec)
     value = _CONCLUSION.sub('', value, count=1)
     value, caption = _ANSWER.subn('', value, count=1)
     if value.endswith('。'):
@@ -91,14 +93,22 @@ def read_steps(ex, steps):
     from .named_answers import collect_outputs
     from .characteristic import read as read_polynomial
     from .result_phrases import read_exercise
+    from .orthogonal_answers import dot_expansion
+    from .variant_reading import FormatIssue
     from .component_groups import Components
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
     aliases = _aliases(ex)
     spec = ex.get('_check')
-    cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s) for s in steps]
-    lines = [read_exercise(ex, text, final=i == len(steps)-1) for i, (text, _) in enumerate(cleaned)]
+    cleaned = [clean(s.removeprefix(SAMPLE_PREFIX) if kind == 'course' else s, spec=spec) for s in steps]
+    lines, invalid = [], {}
+    for i, (text, _) in enumerate(cleaned):
+        try:
+            lines.append(read_exercise(ex, text, final=i == len(steps)-1))
+        except FormatIssue as error:
+            invalid[i] = str(error)
+            lines.append(text)
     grouped = collect_components(spec, lines) or collect_rows(ex, lines)
     families = collect_family(spec,lines)
     labels = collect_outputs(spec, lines)
@@ -106,6 +116,9 @@ def read_steps(ex, steps):
     for i, raw in enumerate(steps):
         original = raw.removeprefix(SAMPLE_PREFIX) if kind == 'course' else raw
         value, caption = lines[i], cleaned[i][1]
+        if i in invalid:
+            result.append(Reading(value, format_hint=invalid[i]))
+            continue
         if spec and spec.get('task') == 'characteristic_coefficients':
             carried = value.startswith('=')
             if not carried or not i or result[-1].target:
@@ -180,7 +193,8 @@ def read_steps(ex, steps):
             direct = True
             continuation = i > 0
         elif (1 < len(sides) <= 5 and (terminal or continued or caption)
-                and (caption or (kind == 'det' and _expansion(sides[0], ex['matrices']['A'])))
+                and (caption or (kind == 'det' and _expansion(sides[0], ex['matrices']['A']))
+                     or dot_expansion(spec, sides[0]))
                 and all(_numeric(part) for part in sides)):
             sides.insert(0, goal)
             direct = True
@@ -249,7 +263,16 @@ def _compare_result(ex, reading, original):
     try:
         # Every other term must be a self-contained value. Never skip an
         # unsupported expression just because the last token looks plausible.
-        written = [parse_value(term) for term in parts[1:]]
+        spec = ex.get('_check')
+        if spec and spec.get('task') in ('inner_product', 'projection_line', 'projection_plane', 'least_squares'):
+            from .orthogonal_answers import checkpoint_value
+            # Keep the endpoint numeric. Only earlier, explicitly written links
+            # may refer to original vectors and matrices in this same question.
+            endpoint = parse_value(parts[-1])
+            givens = {name: sp.Matrix(rows) for name, rows in ex['matrices'].items()}
+            written = [checkpoint_value(spec, term, givens) for term in parts[1:-1]] + [endpoint]
+        else:
+            written = [parse_value(term) for term in parts[1:]]
         value = written[-1]
         if ex['kind'] == 'course':
             ok = _matches(ex['_check'], value)
@@ -262,8 +285,8 @@ def _compare_result(ex, reading, original):
             written.reverse()
         # A caption or implicit target adds an equality only in the canonical
         # reading. Number the signs actually visible in the student's work.
-        implicit = len(re.findall('[=＝]', original)) == len(written) - 1
-        start = 1 if reverse or implicit else 2
+        signs = len(re.findall(r'(?<![!<>])[=＝](?!>)', original))
+        start = 1 if reverse else max(1, signs - len(written) + 2)
         for pos, (left, right) in enumerate(zip(written, written[1:]), start):
             if not equal(left, right):
                 detail = _chain_difference(left, right, pos)

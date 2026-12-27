@@ -251,9 +251,9 @@ def read_variant(payload, submitted):
             raise FormatIssue('请填“能”或“不能”。')
         return Reading(text, text, '能否求逆')
     goal = normalize(ex['goal'])
-    raw, _ = clean(submitted)
     variant = payload.get('answer')
     spec = variant if isinstance(variant, dict) else ex.get('_check')
+    raw, _ = clean(submitted, spec=spec)
     raw = read_exercise(ex, raw, spec=spec)
     if hint := incomplete_list(raw):
         raise FormatIssue(hint)
