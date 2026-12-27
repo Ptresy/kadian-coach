@@ -2,6 +2,7 @@
 import sympy as sp
 
 from .tutor_work import Work, tex
+from .tutor_fit_review import fit_facts
 
 
 def _inside(a, value):
@@ -108,4 +109,5 @@ def check_trial(task):
             reason = '你写的向量在列空间内，剩下的差与每一列正交。两个条件都满足。'
         details.append(('最短距离的平方可以直接用此残差算出。', r'\|r\|_2^2=' + tex(r.dot(r))))
     return Work(op, title, source, answer, reason, tuple(t for _,t in details),
-                issue=issue, details=tuple(details))
+                issue=issue, details=tuple(details), residual_sign=task.sign_convention,
+                fit_check=None if issue else fit_facts(task, p))

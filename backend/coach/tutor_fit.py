@@ -2,6 +2,7 @@
 import sympy as sp
 
 from .tutor_work import Work, affine_solution, reduce_rows, tex
+from .tutor_fit_review import fit_facts
 
 
 def _normal_steps(a, b, gram, rhs):
@@ -89,4 +90,5 @@ def fit(task, record=None):
     steps = (*start, *moves, *end)
     if sum(map(len, steps)) > 1300:
         steps = (*start, *end)
-    return Work(op, title, source, answer, reason, steps, details=details)
+    return Work(op, title, source, answer, reason, steps, details=details,
+                fit_check=fit_facts(task, projection))

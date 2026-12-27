@@ -46,6 +46,7 @@ def review(monkeypatch, problem, steps, content):
     assert '公式' not in body and '过程核对依据' not in body and 'options' not in question
     assert '7346726' not in question and body['核对步号'] == 0 and body['规则结论'] == 'clear'
     assert list(body)[-1] == '返回要求' and all(k in body['返回要求'] for k in review_format.FIELDS)
+    assert '不引用原稿编号' in body['返回要求'] and '行号' in body['返回要求']
     return result, body
 
 
@@ -77,6 +78,17 @@ def test_untrusted_preamble_is_rejected_even_when_followed_by_valid_json(monkeyp
 def test_prose_alone_is_not_a_review(monkeypatch):
     result, _ = review(monkeypatch, 1, ['-2'], PRIVATE)
     assert result['analysis']['format_shape'] == 'non_object'
+
+
+@pytest.mark.parametrize('extra,kind', [
+    ({'step':1}, 'different_step'), ({'issue':'第1行已证明'}, 'numbered_prose'),
+])
+def test_step_conflicts_keep_only_the_category(monkeypatch, extra, kind):
+    content = json.dumps({**ANSWER, 'strength':PRIVATE, **extra})
+    result, _ = review(monkeypatch, 4, ['3x₁+3x₂=7','2x₂=3','x=(5/6,3/2)'], content)
+    info = result['analysis']
+    assert info['withheld_reason'] == 'step_reference' and info['reference_issue'] == kind
+    assert '1/6' in result['feedback']['explanation']
 
 
 def test_an_old_verified_attempt_can_still_provide_its_public_problem():

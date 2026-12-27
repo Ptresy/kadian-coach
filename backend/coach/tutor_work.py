@@ -34,6 +34,8 @@ class Work:
     comparison: tuple[tuple[str, str], ...] = ()
     eigen_check: dict | None = field(default=None, repr=False, compare=False)
     vector_task: bool = False
+    fit_check: dict | None = field(default=None, repr=False, compare=False)
+    residual_sign: int = 0
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -76,6 +78,15 @@ class Work:
                     '残差可按两种相反方向定义，保留学生明示的减法方向。不要替学生换一组答案。',
                     '需要调整': self.issue,
                 })
+            fit = data['最小二乘核对']
+            fit['方向来源'] = {
+                1: '学生明示 r=b−Ax。',
+                -1: '学生明示 r=Ax−b。',
+                0: '学生未指定方向。若写残差，请说明本次采用的定义，不能说是学生写的约定。',
+            }[self.residual_sign]
+            if self.fit_check:
+                fit['已验数据'] = self.fit_check
+                fit['说明'] = '正向残差是本站以 b−Ax 复算的数值。系数不唯一时，其他产生同一投影的系数也成立。'
         if self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:

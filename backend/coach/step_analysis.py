@@ -220,6 +220,8 @@ def _interpret(data, material, *, audit=None):
         if unsafe := review_format.unsafe(text, inner_product='已验数值' in material):
             return reject(unsafe)
         if not proof_mode and _step_reference(text):
+            if audit is not None:
+                audit['reference_issue'] = 'numbered_prose'
             return reject('step_reference')
     if proof_mode:
         feedback = proof_analysis.references(material, data.get('proof'), number, feedback)
@@ -249,6 +251,8 @@ def _interpret(data, material, *, audit=None):
         if finding != material['规则结论']:
             return reject('verdict_conflict')
         if number != expected:
+            if audit is not None:
+                audit['reference_issue'] = 'different_step'
             return reject('step_reference')
         if finding in ('uncertain', 'gap', 'continue') and conflict:
             return reject('verdict_conflict', number, finding)
@@ -546,6 +550,7 @@ def analyze(settings, material, *, before_cloud=None):
             **({'format_issue': audit['format_issue']} if reason and 'format_issue' in audit else {}),
             **({'format_detail': audit['format_detail']} if reason and 'format_detail' in audit else {}),
             **({'format_shape': audit['format_shape']} if reason and 'format_shape' in audit else {}),
+            **({'reference_issue': audit['reference_issue']} if reason and 'reference_issue' in audit else {}),
         },
         'model': settings[1],
         'provider': 'UniPortAI',

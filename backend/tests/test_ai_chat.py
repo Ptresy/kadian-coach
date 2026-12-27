@@ -476,6 +476,33 @@ def test_recheck_eigen_claims_using_student_data_and_no_second_request(
     assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []
 
 
+@pytest.mark.parametrize('reply,corrected', [
+    ('残差平方和=1/3。', True), ('x=(1,1)。', True),
+    ('你给的系数可以。按你写的方向 r=b-Ax。', True),
+    ('若改用 x=(0,0)，结果会如何？', False),
+    ('残差为(-1/6,1/3,-1/6)。', False),
+])
+def test_recheck_fit_questions_and_saved_replies_share_one_audit(chat, monkeypatch, reply, corrected):
+    api, calls, _ = chat
+    before = api.get('/api/progress').json()
+    monkeypatch.setitem(globals(), 'ANSWER', reply)
+    prompt = '我的x=(5/6,3/2)对吗？'
+    context = ['A=[1 0;1 1;1 2]，b=(1,2,4)，求原方程组', '那最小二乘解呢？']
+    turns = [{'question':q, 'answer':'更换数据 b=(0,0,0)。'} for q in context]
+    answer = api.post(PATH, json={**ASK, 'question':prompt, 'history':turns}).json()
+    assert answer.get('check',{}).get('state') == 'ok' and answer['remaining'] == 5
+    review = api.post(PATH+'/check', json={'question':prompt,'previous':context,'reply':reply}).json()
+    assert review['kind'] == 'review' and review['scope'] == 'fit'
+    assert len(calls) == 1 and api.get(PATH).json()['remaining'] == 5
+    assert bool(review['correction']) == corrected
+    assert (answer.get('origin') == 'site') == corrected
+    if corrected:
+        assert answer['answer'] == review['correction'] and reply not in answer['answer']
+    else:
+        assert answer['answer'] == reply
+    assert api.get('/api/progress').json() == before and not api.get('/api/sessions').json()
+
+
 def test_recheck_old_response_is_read_only_and_rereads_the_actual_question(chat):
     api, calls, _ = chat
     usage = api.get(PATH).json()

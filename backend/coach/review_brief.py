@@ -52,6 +52,8 @@ def messages(material, task):
     question['自查方向'] = ask
     question['返回要求'] = (
         '请解释以上已核验结果，只返回一个 JSON 对象，首字符为 {，末字符为 }。'
-        '只使用 ' + '、'.join(review_format.FIELDS) + ' 四个键。不要输出其他文字。'
+        '只使用 ' + '、'.join(review_format.FIELDS) + ' 四个键。'
+        '直接说公式和数值，不引用原稿编号、步号或行号，不要叙述学生先后做了什么。'
+        '不要输出其他文字。'
     )
     return instruction, question
