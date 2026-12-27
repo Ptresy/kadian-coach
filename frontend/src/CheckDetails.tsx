@@ -28,9 +28,25 @@ function RowBoard({ rows, changed, split, label }: {
   );
 }
 
-function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
-  const [index, setIndex] = useState(0);
-  const panel = useRef<HTMLElement>(null);
+function FitLink({ fit, calculate }: { fit: NonNullable<MathWork['fit']>; calculate: Props['calculate'] }) {
+  const next: Record<string, [string, string]> = {
+    system: ['最小二乘解', '看最小二乘解'],
+    normal: ['最小二乘解', '继续求最小二乘解'],
+    least_squares: ['列空间投影', '看投影 p = Ax'],
+    column_projection: ['残差向量', '看残差 r = b − p'],
+    fit_residual: ['到列空间的距离', '看最短距离'],
+    fit_distance: ['正规方程', '看正规方程怎么列'],
+    fit_error: ['到列空间的距离', '看最短距离'],
+  };
+  const link = next[fit.operation];
+  return link && (
+    <button type="button" className="trial-entry" onClick={() => calculate(link[0], fit.input, true)}>
+      {link[1]} <ChevronRight size={16}/>
+    </button>
+  );
+}
+
+function useRevealChoices(result: MathWork | MatrixChoices) {
   const picker = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const choices = picker.current;
@@ -43,8 +59,10 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
     let active = true;
     const reveal = () => {
       if (!active) return;
-      const gap = choices.getBoundingClientRect().bottom - scroll.getBoundingClientRect().bottom;
-      if (gap > 0) scroll.scrollTop += gap + 16;
+      const bounds = scroll.getBoundingClientRect();
+      const gap = choices.getBoundingClientRect().bottom - bounds.bottom;
+      const top = choices.closest('.site-answer')?.getBoundingClientRect().top;
+      if (gap > 0) scroll.scrollTop += top == null ? gap + 16 : Math.min(gap + 16, top - bounds.top - 6);
     };
     const frame = requestAnimationFrame(reveal);
     const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal);
@@ -60,8 +78,15 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
     gestures.forEach(name => scroll.addEventListener(name, release, { passive: true }));
     return release;
   }, [result]);
+  return picker;
+}
+
+function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
+  const [index, setIndex] = useState(0);
+  const panel = useRef<HTMLElement>(null);
+  const picker = useRevealChoices(result);
   const frames = result.frames;
-  const present = (s: string) => result.geometry ? readableColumns(s) : s;
+  const present = (s: string) => result.geometry || result.fit ? readableColumns(s) : s;
   const plot = result.geometry?.picture;
   const inputs = result.source.split(',\\quad ');
   const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
@@ -75,6 +100,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
       <div className="site-source">
         <span>{unknowns
           ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
+          : result.carried && result.fit ? '沿用上一问的 A 和 b'
           : result.carried && result.geometry ? '沿用上一问的向量'
           : result.carried ? isPair(result) ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
@@ -98,6 +124,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
         </div>
         <MathBlock value={present(result.answer)} />
         <p>{result.reason}</p>
+        {result.fit && <div ref={picker}><FitLink fit={result.fit} calculate={calculate} /></div>}
         {result.geometry?.operation === 'projection' && <ProjectionResult data={result.geometry}
           swap={name => calculate(name, result.geometry?.input, true)} />}
         {result.vector && (
@@ -140,14 +167,15 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
 }
 
 function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action: string) => void }) {
-  const inputs = matrix.kind === 'pair' ? matrix.operands : [matrix];
+  const picker = useRevealChoices(matrix);
+  const inputs = matrix.kind === 'matrix' ? [matrix] : matrix.operands;
   const compare = matrix.kind === 'pair' && matrix.actions.includes('AB') && matrix.actions.includes('BA');
   return (
     <div className="matrix-choice">
       <div className="choice-inputs">
         {inputs.map(item => (
           <div key={item.label}>
-            <span>矩阵 {item.label} · {item.rows} 行 × {item.columns} 列</span>
+            <span>{item.label === 'b' ? '向量' : '矩阵'} {item.label} · {item.rows} 行 × {item.columns} 列</span>
             <RowBoard rows={item.entries} label={item.label} />
           </div>
         ))}
@@ -155,8 +183,9 @@ function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action
       {matrix.actions.length ? (
         <>
           <h4>想算什么？</h4>
-          <p>{compare ? '换个顺序，AB 和 BA 可能不同。' : '选一项加入问题并验算。可以随时换一项。'}</p>
-          <div role="group" aria-label="选择矩阵运算"
+          <p>{matrix.kind === 'fit' ? '先看 Ax=b 有没有解。即使无解，也能找到离 b 最近的 Ax。'
+            : compare ? '换个顺序，AB 和 BA 可能不同。' : '选一项加入问题并验算。可以随时换一项。'}</p>
+          <div ref={matrix.kind === 'fit' ? picker : undefined} role="group" aria-label="选择矩阵运算"
             className={matrix.kind === 'pair' && matrix.actions.length >= 3 ? 'pair-operations' : undefined}>
             {matrix.actions.map(name => (
               <button type="button" key={name} onClick={() => choose(name)}>{name}</button>
@@ -171,6 +200,8 @@ function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action
 }
 
 export default function CheckDetails({result, calculate, editor}: DetailProps) {
+  if (result.kind === 'fit')
+    return <MatrixMenu matrix={result} choose={name => calculate(name, result.input, true)} />;
   if (result.kind === 'matrix' || result.kind === 'pair')
     return <MatrixMenu matrix={result} choose={calculate} />;
   if (result.kind === 'vectors')

@@ -127,6 +127,30 @@ test('short vectors are not new source matrices, and explanations reuse only the
 });
 
 
+test('在原方程、最小二乘和列投影之间切换时，只沿用学生提供的 A 和 b', async () => {
+  const {matrixHistory,nextQuestions} = await code();
+  const data = 'A=[1 0;1 1;1 2]，b=(1,2,4)，求Ax=b';
+  const follow = ['那最小二乘解呢？','正规方程呢','求 b 在 A 的列空间上的正交投影。'];
+  const turn = question => ({question,answer:'不要沿用这段模型文本'});
+  const trail = [data,...follow].map(turn);
+  for (const title of ['最小二乘解唯一','有无穷多组最小二乘解','最小二乘的正规方程',
+    'b 在 A 的列空间上的正交投影','最小二乘残差']) {
+    for (const [label,q] of nextQuestions({title},true)) {
+      assert.notEqual(label, '交换方向');
+      assert.deepEqual(matrixHistory(q,trail),[data,...follow],q);
+    }
+  }
+  assert.equal(matrixHistory('求残差',[turn(data)]),data);
+  assert.equal(matrixHistory('求残差',[...trail,turn('解释上面的题')]),undefined);
+  assert.equal(matrixHistory('求残差',[turn(data),turn('换个话题')]),undefined);
+  assert.equal(matrixHistory('换题，求最小二乘解',trail),undefined);
+  assert.equal(matrixHistory('求正规方程',[turn('A=[1 2;2 1]，B=[1;2]')]),undefined);
+  assert.equal(matrixHistory('那投影呢',[turn('u=(1,1)，v=(1,2)，求点积')]),'u=(1,1)，v=(1,2)，求点积');
+  assert.equal(matrixHistory('求正交投影',[turn(data),turn('u=(1,1)，v=(1,2)，求点积')]),'u=(1,1)，v=(1,2)，求点积');
+  assert.equal(matrixHistory('求最小二乘解',[...trail,turn('求残差')]),undefined);
+  assert.equal(matrixHistory('A=[1;2]，b=(1,2)，求投影',trail),undefined);
+});
+
 test('复核旧讲解只取选中轮次与它实际依赖的学生问题', async () => {
   const { replyReview } = await code();
   const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';

@@ -6,6 +6,22 @@ export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; titl
 export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site' };
 
 export function nextQuestions(check: DraftCheck, free = false) {
+  if (free && check.title.includes('列空间上的正交投影')) return [
+    ['看残差', '那残差向量呢？'],
+    ['看最短距离', '求 b 到 A 的列空间的距离。'],
+  ];
+  if (free && check.title.includes('最小二乘解')) return [
+    ['列正规方程', '求正规方程。'],
+    ['看投影', '求 b 在 A 的列空间上的正交投影。'],
+  ];
+  if (free && check.title === '最小二乘的正规方程') return [
+    ['求最小二乘解', '继续求最小二乘解。'],
+    ['看原方程', '原方程组有解吗？'],
+  ];
+  if (free && check.title === '最小二乘残差') return [
+    ['看距离', '求最小残差范数。'],
+    ['看平方和', '求残差平方和。'],
+  ];
   if (free && check.title.endsWith('上的正交投影')) return [
     ['交换方向', '反过来呢？'],
     ['看夹角', '求这两个向量的夹角'],
@@ -127,11 +143,23 @@ function matrixTurn(text: string) {
     || numeric && (concepts.test(plain) || plain.includes('向量')));
   const vectorGoal = !changed && !vectors && !explicit && !/[=＝()\d]/.test(plain) && compact.length < 40
     && (concepts.test(compact) || /反过来|交换方向|cosθ/.test(compact));
-  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal };
+  const fitInput = explicit && /A\s*[=＝]/.test(plain) && /b\s*[=＝]/.test(plain);
+  const fitGoal = !changed && !explicit && !vectors && compact.length < 60
+    && /最小二乘|正规方程|法方程|投影|残差|距离|列空间|原方程组|A\*?x[=＝]b|A(?:ᵀ|\^T|\.T)A/.test(compact);
+  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal, fitInput, fitGoal };
 }
 
 export function matrixHistory(question: string, history: Turn[]) {
   const current = matrixTurn(question);
+  if (current.fitGoal || current.repeat) {
+    const questions: string[] = [];
+    for (const turn of history.slice(-4).reverse()) {
+      const scope = matrixTurn(turn.question);
+      questions.unshift(turn.question);
+      if (scope.fitInput) return questions.length === 1 ? turn.question : questions;
+      if (!scope.fitGoal && !scope.repeat) break;
+    }
+  }
   if (current.explicit || current.vectors || !(current.follow || current.vectorGoal)) return;
   const trail = [];
   let repeat = current.repeat;
@@ -139,6 +167,7 @@ export function matrixHistory(question: string, history: Turn[]) {
   for (const turn of history.slice(-4).reverse()) {
     const previous = turn.question;
     const scope = matrixTurn(previous);
+    if (scope.fitInput) return;
     trail.unshift(previous);
     if (scope.vectors) return forVector || repeat ? (trail.length === 1 ? previous : trail) : undefined;
     if (scope.vectorGoal && (forVector || repeat)) {

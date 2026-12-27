@@ -271,6 +271,27 @@ def test_exact_spaces_match_manual_work_and_cloud_context(chat):
     assert api.get('/api/progress').json() == before and api.get('/api/sessions').json() == []
 
 
+def test_least_squares_uses_original_givens_for_both_site_and_chat(chat):
+    api, calls, _ = chat
+    original = api.get('/api/progress').json()
+    q = 'A=[1 0;1 1;1 2]，b=(1,2,4)，求 Ax=b'
+    history = [{'question':q, 'answer':'假设 A=I，b=(0,0,0)'}]
+    for n, (request, fragment) in enumerate([
+        ('那最小二乘解呢？', r'\frac{5}{6}'),
+        ('那投影呢？', r'\frac{23}{6}'),
+        ('求最小残差范数。', r'\sqrt{6}'),
+    ]):
+        preview = api.post(PATH + '/check', json={'question':request, 'previous':[t['question'] for t in history]}).json()
+        assert len(calls) == n and fragment in preview['answer']
+        reply = api.post(PATH,json={**ASK, 'question':request, 'history':history}).json()
+        used = json.loads(json.loads(calls[-1].content)['messages'][-1]['content'])['数值验算']
+        assert used['结果'] == preview['answer'] and used['复核'] == preview['reason']
+        assert '假设' not in used['按此计算'] and used['最小二乘核对']['请求'] == preview['fit']['operation']
+        assert reply['check']['title'] == preview['title'] and fragment in reply['check']['detail']
+        history.append({'question':request, 'answer':'假设 b=(0,0,0)'})
+    assert api.get('/api/progress').json() == original and api.get('/api/sessions').json() == []
+
+
 def test_follow_up_solver_uses_only_a_contiguous_user_chain(chat):
     api, calls, _ = chat
     trail = [

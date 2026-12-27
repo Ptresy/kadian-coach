@@ -10,10 +10,12 @@ export type MathWork = {
   issue?: boolean;
   vector?: TrialVector;
   geometry?: Geometry;
+  fit?: { input: string; operation: string };
   eigen?: { matrix: string; values: string[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
 export type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
+  { kind: 'fit'; input: string; operands: MatrixInput[]; actions: string[] } |
   { kind: 'pair'; operands: MatrixInput[]; compatible: boolean; actions: string[] };
 export type Result = MathWork | MatrixChoices | VectorChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
 export type CheckBody = { question: string; previous?: string | string[] } |

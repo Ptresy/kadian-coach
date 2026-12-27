@@ -8,6 +8,7 @@ export type { CheckBody } from './checkResult';
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
   'u=(3,2)，v=(1,−1)，求u在v上的投影',
+  'A=[1 0;1 1;1 2]，b=(1,2,4)，求最小二乘解',
   '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]',
   'A=[1 2 3;2 4 6]，求 Ax=0 的基础解系',
   '求 [2 1;0 2] 的特征值与特征向量',
@@ -64,7 +65,7 @@ function SimpleResult({result, calculate, reading}: Pick<DetailProps, 'result' |
       {result.actions.length ? (
         <div role="group" aria-label="选择运算">
           {result.actions.map(name => (
-            <button type="button" key={name} onClick={() => result.kind === 'vectors'
+            <button type="button" key={name} onClick={() => result.kind === 'vectors' || result.kind === 'fit'
               ? calculate(name, result.input, true) : calculate(name)}>{name}</button>
           ))}
         </div>
@@ -102,7 +103,11 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
           <ChevronLeft size={15} />恢复原提问
         </button>
       )}
-      {result?.kind === 'math' && result.geometry ? (
+      {result?.kind === 'math' && result.fit ? (
+        <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.fit?.input, true)}>
+          <ChevronLeft size={15} />用同一组 A 和 b，换个问题
+        </button>
+      ) : result?.kind === 'math' && result.geometry ? (
         <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.geometry?.input, true)}>
           <ChevronLeft size={15} />用原向量，换个运算
         </button>

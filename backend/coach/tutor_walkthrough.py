@@ -3,6 +3,7 @@
 import sympy as sp
 
 from .tutor_inputs import read_task
+from .tutor_fit_inputs import ACTIONS, FIT, fit_input
 from .tutor_math import checked, tex
 from .tutor_vectors import actions, operands, vector_input
 from .tutor_geometry import picture
@@ -66,6 +67,18 @@ def _choose_matrix(task, question):
     }
 
 
+def _operands(named):
+    return [
+        {
+            'label': label,
+            'entries': [[str(x) for x in row] for row in value.tolist()],
+            'rows': value.rows,
+            'columns': value.cols,
+        }
+        for label, value in named
+    ]
+
+
 def _choose_pair(task, question):
     a, b = task.a, task.b
     choices = []
@@ -77,15 +90,7 @@ def _choose_pair(task, question):
         choices.append('BA')
     return {
         'kind': 'pair',
-        'operands': [
-            {
-                'label': label,
-                'entries': [[str(x) for x in row] for row in value.tolist()],
-                'rows': value.rows,
-                'columns': value.cols,
-            }
-            for label, value in [('A', a), ('B', b)]
-        ],
+        'operands': _operands([('A', a), ('B', b)]),
         'compatible': bool(choices),
         'actions': [name for name in choices if len(question) + len(name) + 2 <= 800],
     }
@@ -97,6 +102,13 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     task = read_task(question, trail)
     if not task:
         return unavailable
+    if task.operation == 'fit_data':
+        return {
+            'kind': 'fit',
+            'input': fit_input(task),
+            'operands': _operands([('A', task.a), ('b', task.b)]),
+            'actions': list(ACTIONS.values()),
+        }
     if task.operation == 'pair':
         return _choose_pair(task, question)
     if task.operation == 'given':
@@ -110,7 +122,8 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
             'actions': actions(task, 800 - len(source)),
         }
     frames = []
-    split = task.a.cols if task.operation in ('system', 'inverse') else 0
+    fitting = task.operation in FIT and task.operation != 'normal'
+    split = task.a.cols if fitting or task.operation in ('system', 'inverse') else 0
 
     def record(matrix, action, caption, changed):
         if not action:
@@ -120,6 +133,9 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
                 'nullspace': '右端全为零，只需化简系数矩阵。先找主元列，再确定自由变量。',
                 'eigenspace': f'把 λ={task.eigenvalue} 代入 {task.label}−λI，主对角线分别减去该值。下面化简这个齐次方程组的系数矩阵。',
             }.get(task.operation, '从原矩阵开始，每次只做一次初等行变换。')
+            if fitting:
+                caption = '先列正规方程。竖线左侧是 A 各列两两的内积，右侧是每一列与 b 的内积。'
+                action = r'A^{\mathsf T} A x=A^{\mathsf T}b'
         frames.append(
             {
                 'rows': [[str(cell) for cell in row] for row in matrix.tolist()],
@@ -137,6 +153,8 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     except (ArithmeticError, TypeError, ValueError, sp.matrices.exceptions.MatrixError):
         return unavailable
     extra = {}
+    if task.fit_pair:
+        extra['fit'] = {'input': fit_input(task), 'operation': task.operation}
     if result.vector_task:
         extra['geometry'] = {
             'input': vector_input(task),

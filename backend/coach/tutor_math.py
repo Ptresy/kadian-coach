@@ -14,7 +14,9 @@ from .tutor_vectors import GEOMETRY
 from .tutor_characteristic import characteristic
 from .tutor_operations import matrix_operation
 from .tutor_spaces import at_eigenvalue, eigenspaces, kernel
-from .tutor_work import Work, reduce_rows, tex
+from .tutor_work import Work, affine_solution, reduce_rows, tex
+from .tutor_fit_inputs import FIT
+from .tutor_fit import fit
 
 
 def _solution(task, record=None):
@@ -37,14 +39,7 @@ def _solution(task, record=None):
             f'消元后第 {bad + 1} 行出现矛盾，系数矩阵和增广矩阵的秩不同，因此无解。',
             steps,
         )
-    free = [j for j in range(a.cols) if j not in pivots]
-    result = sp.zeros(a.cols, 1)
-    for i, j in enumerate(free, 1):
-        result[j] = sp.Symbol(f't_{i}', real=True)
-    for i, j in enumerate(pivots):
-        result[j] = r[i, -1] - sum((r[i, k] * result[k] for k in free), sp.Integer(0))
-    if a.rank() != len(pivots) or any(sp.expand(t) != 0 for t in a * result - b):
-        return None
+    result, free = affine_solution(a, b, r, pivots)
     entries = [name + '=' + tex(value) for name, value in zip(task.names, result)]
     answer = (
         (r'\begin{aligned}' + r'\\'.join(entries) + r'\end{aligned}')
@@ -96,6 +91,8 @@ def evaluate(task: Task, record=None):
         return kernel(task, record)
     if op == 'system':
         return _solution(task, record)
+    if op in FIT:
+        return fit(task, record)
     if op in ('combination', 'product', 'square', 'cube', 'ata', 'aat'):
         return matrix_operation(task, source)
     if op == 'transpose':

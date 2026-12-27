@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 import sympy as sp
 
+from .tutor_fit_inputs import FIT
+
 
 def tex(value):
     if isinstance(value, sp.MatrixBase):
@@ -38,6 +40,8 @@ class Work:
         context = ('沿用上一问的矩阵 A 和 B。' if two else '沿用上一问的原矩阵。') if self.carried else ''
         if self.carried and self.operation == 'system':
             context = '沿用上一问的方程组。'
+        if self.carried and self.operation in FIT:
+            context = '沿用上一问的 A 和 b。'
         if self.carried and self.vector_task:
             context = '沿用上一问的向量。'
         if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
@@ -60,7 +64,12 @@ class Work:
         }
         if self.eigen_check:
             data['特征值核对'] = self.eigen_check
-        if self.vector_task:
+        if self.operation in FIT:
+            data['最小二乘核对'] = {
+                '请求': self.operation,
+                '提示': '区分 Ax=b 和正规方程。系数为 x，投影 p=Ax，残差 r=b−p。Aᵀr=0 不代表 r=0。列相关时保留自由参数，不假设正规矩阵可逆。'
+            }
+        if self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {
@@ -70,6 +79,19 @@ class Work:
                 '步骤说明': [caption for caption, _ in self.details],
             }
         return data
+
+
+def affine_solution(a, b, r, pivots):
+    """Read all solutions from the RREF of [A|b] and check the entire family."""
+    free = [j for j in range(a.cols) if j not in pivots]
+    result = sp.zeros(a.cols, 1)
+    for i, j in enumerate(free, 1):
+        result[j] = sp.Symbol(f't_{i}', real=True)
+    for i, j in enumerate(pivots):
+        result[j] = r[i, -1] - sum((r[i, k] * result[k] for k in free), sp.Integer(0))
+    if a.rank() != len(pivots) or any(sp.expand(t) != 0 for t in a * result - b):
+        raise ValueError('inconsistent reduced system')
+    return result, free
 
 
 def reduce_rows(matrix, columns, record=None):

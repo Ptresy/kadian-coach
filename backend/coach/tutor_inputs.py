@@ -22,6 +22,7 @@ class Task:
     indeterminate: str = 'λ'
     reverse: bool = False
     eigenvalue: sp.Rational | None = None
+    fit_pair: bool = False
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -241,8 +242,6 @@ def _matrices(text):
         matrices.append(_array(match[0]))
         return '@' if len(matrices) == 1 else '~'
 
-    # A single list is a column only when explicitly attached to b in Ax=b.
-    text = re.sub(r'\bb\s*=\s*\(([-+.,0-9/ ]+)\)(?:\.T)?', r'b=[\1]', text)
     rest = _ARRAY.sub(found, text).strip()
     if not matrices or re.search(r'[\[\]]', rest):
         return None
@@ -263,11 +262,6 @@ def _matrices(text):
                     return Task(
                         'product', operands[product[0]], operands[product[1]], label=product, named_pair=True
                     )
-        if compact in ('Ax=bA=@b=~', 'A=@b=~Ax=b', 'A*x=bA=@b=~', 'A=@b=~A*x=b'):
-            if right.rows == 1 and right.cols > 1 and not re.search(r'b\s*=\s*\[\s*\[', text):
-                right = right.T
-            if right.shape == (left.rows, 1):
-                return Task('system', left, right, tuple(f'x_{i + 1}' for i in range(left.cols)))
         return None
     match = re.search(r'([AB])\s*=\s*@', rest)
     var = match[1] if match else '@'
@@ -368,7 +362,7 @@ def _recheck(text, previous):
     text = _eigen_text(text).rstrip('。?？!！').strip()
     if _AGAIN.fullmatch(re.sub(r'\s+', '', text)):
         prior = read_task(previous[-1], previous[-4:-1])
-        if prior and prior.operation not in ('given', 'pair', 'vectors'):
+        if prior and prior.operation not in ('given', 'pair', 'vectors', 'fit_data'):
             return replace(prior, carried=True)
         return None
     follow = re.fullmatch(r'(?:那)?(?:我写的)?(?:这个|该)向量\s*(?:对应于?|属于)\s*(.+)', text)
@@ -397,6 +391,14 @@ def read_task(question, previous=()):
         if vectors := read_vectors(question, previous):
             return vectors
         text = _plain(question)
+        from .tutor_fit_inputs import read_fit
+        # Only the exact predicate "Ax=b 是否有解" is allowed past the
+        # normal question filter. No other predicate is silently discarded.
+        prompt = text
+        if not text and isinstance(question, str) and '是否有解' in question:
+            prompt = _plain(question, numeric_tuple=True, orthogonal=True)
+        if fit := read_fit(prompt, previous):
+            return fit
         if not text:
             return None
         if repeated := _recheck(text, previous):
