@@ -90,7 +90,7 @@ import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
-import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic } from "./writing";
+import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic, locateEquality } from "./writing";
 import VariantPreview from "./VariantPreview";
 import { isGridDraft, isGridShape, openGrid, type GridDraft, type IndependentDraft } from "./variantGrid";
 import { preparePhoto } from "./photo";
@@ -1488,6 +1488,14 @@ export default function App() {
                           const valid = (!dirty || (!result?.interpreted_as && result?.status !== "narration")) &&
                             (changedAt === -1 || index < changedAt) && result?.text === step;
                           const state = valid ? result.status : "";
+                          const link = valid && !dirty && !atRevisionLimit ? locateEquality(step, result.chain_position) : null;
+                          const edit = () => {
+                            const field = stepFields.current[index];
+                            if (!field || field.disabled) return;
+                            field.focus({preventScroll:true});
+                            if (link && field.value === step) field.setSelectionRange(link.after, link.after);
+                            field.scrollIntoView({block:"center", behavior:"instant"});
+                          };
                           const last = !dirty && session?.diagnosis.final_check?.index === index
                             ? session.diagnosis.final_check : undefined;
                           const visual = last ? (last.correct ? "verified" : "incorrect") : state;
@@ -1555,7 +1563,12 @@ export default function App() {
                                     <strong>{last ? (last.correct ? "末行答案正确" : "末行答案也需修改")
                                       : issue ? "第 " + (index + 1) + " 步 · " + (reviewed?.coach?.label || LABELS[state])
                                       : LABELS[state]}</strong>
-                                      {result.interpreted_as && <div className="reading-line">
+                                      {link ? <button className="equality-locate" type="button" disabled={!!busy}
+                                        aria-label={"定位第 " + (index + 1) + " 步原稿中的第 " + result.chain_position + " 个等号"}
+                                        onClick={edit}>
+                                        <span>原稿 · 点此定位</span>
+                                        <code>{link.left}<mark>{link.sign}</mark>{link.right}</code>
+                                      </button> : result.interpreted_as && <div className="reading-line">
                                         <span>按此核对{readback ? " · " + readback.shape : ""}</span>
                                         {arithmetic ? <div className="reading-equality">
                                           {arithmetic.latex.split('=').map((part, n) => (
@@ -1569,11 +1582,7 @@ export default function App() {
                                       : (issue && reviewed?.coach?.detail) || result.reason}</p>
                                     {issue && <div className="issue-actions">
                                       {!atRevisionLimit && <button type="button" className="edit-issue" disabled={!!busy}
-                                        onClick={() => {
-                                          const field=stepFields.current[index];
-                                          field?.focus({preventScroll:true});
-                                          field?.scrollIntoView({block:"center", behavior:"instant"});
-                                        }}>编辑第 {index + 1} 步</button>}
+                                        onClick={edit}>编辑第 {index + 1} 步</button>}
                                       <button type="button" disabled={!!busy} onClick={() => showGuide.current?.()}>
                                         查看第 {index + 1} 步的指引
                                       </button>

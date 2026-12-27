@@ -79,6 +79,42 @@
   overscroll-behavior-x:contain;
 }
 .answer-sheet .reading-line .katex-display {margin:0; width:max-content; min-width:100%;}
+.answer-sheet .equality-locate {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px 10px;
+  margin-block:7px;
+  min-height:46px;
+  padding:7px 10px;
+  width:100%;
+  text-align:left;
+  color:#075d54;
+  background:#fff9f0;
+  border:1px solid #eac08c;
+  border-radius:10px;
+  font:600 14px/1.5 system-ui,sans-serif;
+}
+.answer-sheet .equality-locate code {
+  min-width:0;
+  font:600 16px/1.75 Consolas,ui-monospace,monospace;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  color:#162e3b;
+}
+.answer-sheet .equality-locate mark {
+  display:inline-block;
+  padding:0 4px;
+  margin-inline:2px;
+  color:white;
+  background:#9f4707;
+  border-radius:5px;
+  font-weight:800;
+  line-height:1.35;
+}
+.answer-sheet .equality-locate:focus-visible {outline:3px solid #3373b6;outline-offset:2px;}
+.answer-sheet .equality-locate:active {border-color:#9f4707;}
 .answer-sheet .reading-equality {
   display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:center; gap:2px 5px;
   min-width:0; padding-block:3px; color:#163842;

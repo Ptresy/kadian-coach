@@ -29,6 +29,7 @@ export type Step = {
   index: number;
   text: string;
   interpreted_as?: string;
+  chain_position?: number;
   status: string;
   reason: string;
   confidence: number;

@@ -1,3 +1,21 @@
+/** Use the ordinal in the server verdict but locate it in the original UTF-16 text.
+ * Do not treat an inequality or an implication as a broken equality. */
+export function locateEquality(text: string, position?: number) {
+  if (!Number.isInteger(position) || !position || position < 1 || position > 12) return null;
+  const marks = [...text.matchAll(/[=＝]/gu)].filter(m =>
+    !/[!！<>＜＞=＝]/.test(text[m.index - 1] ?? '') && !/[=＝>＞]/.test(text[m.index + 1] ?? ''));
+  const mark = marks[position - 1];
+  if (!mark) return null;
+  const left = Array.from(text.slice(0, mark.index).trimEnd());
+  const right = Array.from(text.slice(mark.index + 1).trimStart());
+  if (!left.length || !right.length) return null;
+  return {
+    after: mark.index + 1, sign: mark[0],
+    left: (left.length > 18 ? '…' : '') + left.slice(-18).join(''),
+    right: right.slice(0, 18).join('') + (right.length > 18 ? '…' : ''),
+  };
+}
+
 export function hasBlankSlot(text: string) {
   if (/(?:[_^]|\\(?:hat|sqrt|frac))\s*\{\s*\}/.test(text)) return true;
   // Find the denominator even when the selected numerator contains groups.

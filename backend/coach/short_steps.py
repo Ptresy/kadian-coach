@@ -228,7 +228,7 @@ def _chain_difference(left, right, position):
     """Locate a broken link using only the expressions the student wrote."""
     import sympy as sp
     from .engine import equal
-    intro = f'第 {position} 个等号'
+    intro = f'原稿第 {position} 个等号'
     if isinstance(left, sp.MatrixBase) and isinstance(right, sp.MatrixBase):
         if left.shape != right.shape:
             return intro + f'两边的矩阵大小不同，左边是 {left.rows}×{left.cols}，右边是 {right.rows}×{right.cols}。'
@@ -285,14 +285,14 @@ def _compare_result(ex, reading, original):
             written.reverse()
         # A caption or implicit target adds an equality only in the canonical
         # reading. Number the signs actually visible in the student's work.
-        signs = len(re.findall(r'(?<![!<>])[=＝](?!>)', original))
+        signs = len(re.findall(r'(?<![!！<>＜＞=＝])[=＝](?![>＞=＝])', original))
         start = 1 if reverse else max(1, signs - len(written) + 2)
         for pos, (left, right) in enumerate(zip(written, written[1:]), start):
             if not equal(left, right):
                 detail = _chain_difference(left, right, pos)
                 endpoint = '开头' if reverse else '最后'
                 verdict = '单独符合题意，但整行连等式不成立。' if ok else '也不符合题意。'
-                return bool(ok), detail + endpoint + '的结果' + verdict
+                return bool(ok), (detail + endpoint + '的结果' + verdict, pos if pos <= signs else None)
         return bool(ok), ''
     except (ValueError, ArithmeticError, TypeError, AttributeError, sp.matrices.exceptions.MatrixError):
         return None, ''
@@ -315,7 +315,10 @@ def compare_last(ex, diagnosis, readings):
         if conflict:
             # Do not turn an internally contradictory line green even when its
             # endpoint in isolation happens to satisfy the task.
-            step.update(reason=conflict, chain_issue=True)
+            detail, position = conflict
+            step.update(reason=detail, chain_issue=True)
+            if position is not None:
+                step['chain_position'] = position
         elif independent and ok is not None:
             diagnosis['final_check'] = {'index': i, 'correct': ok}
     return diagnosis

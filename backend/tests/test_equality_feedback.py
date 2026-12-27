@@ -12,6 +12,30 @@ def review(key, *steps):
     return explain(ex, diagnose(ex, list(steps)))
 
 
+@pytest.mark.parametrize('key,line,n', [
+    ('det-01', '行列式为 8-3=4', 1),
+    ('det-01', 'det(A)＝8-3＝4', 2),
+    ('det-01', '5=8-4=det(A)', 1),
+    ('det-01', '8-3=4', 1),
+    ('orthogonality-01', 's=uᵀv=2=−2', 3),
+    ('orthogonality-01', 'u·v=2=−2!=0', 2),
+    ('orthogonality-02', 'p=2u=(1,2)', 2),
+    ('linear-systems-01', 'x=(1,1)=(1,2)', 2),
+])
+def test_equality_ordinal_refers_to_the_original_entry(key, line, n):
+    d = review(key, line)
+    assert d['steps'][0]['chain_position'] == n
+    assert f'原稿第 {n} 个等号' in d['steps'][0]['reason']
+    assert d['steps'][0]['text'] == line
+    assert d['status'] == 'needs_revision'
+
+
+def test_no_caret_target_for_correct_steps_or_unparseable_text():
+    for line in ['det(A)=8-3=5', 'det(A)=未知=5', '5', '1=2', 'det(A)=5']:
+        step = review('det-01', line)['steps'][0]
+        assert 'chain_position' not in step
+
+
 @pytest.mark.parametrize('key, line, correct', [
     ('det-01', 'det(A) = 8-3 = 5', True),
     ('det-01', '5=2*4-3*1=det(A)', True),
