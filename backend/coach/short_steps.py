@@ -29,6 +29,7 @@ class Reading:
     outputs: 'Outputs | None' = None
     repeated_labels: bool = False
     polynomial: 'Polynomial | None' = None
+    format_hint: str = ''
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -90,6 +91,7 @@ def read_steps(ex, steps):
     from .named_answers import collect_outputs
     from .characteristic import read as read_polynomial
     from .result_phrases import read_exercise
+    from .component_groups import Components
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
@@ -134,7 +136,14 @@ def read_steps(ex, steps):
         if i in grouped and grouped[i] is None:
             result.append(Reading(value, anchor=True, component=True))
             continue
-        value = grouped.get(i) or expand_notation(spec, value)
+        group = grouped.get(i)
+        if isinstance(group, Components):
+            if group.hint:
+                result.append(Reading(value, format_hint=group.hint))
+                continue
+            value = group.expression
+        else:
+            value = group or expand_notation(spec, value)
         if kind == 'assumption':
             value = {'不一定': '不一定可逆', '不能': '不能推出可逆', '能': 'A一定可逆',
                      '不能推出': '不能推出可逆', '无法确定': '不能推出可逆'}.get(value, value)
@@ -271,7 +280,7 @@ def compare_last(ex, diagnosis, readings):
     first = diagnosis['first_issue']
     for i, (step, reading) in enumerate(zip(diagnosis['steps'], readings)):
         if step['status'] == 'uncertain' and step['channel'] == 'unverified':
-            if hint := issue(reading.text):
+            if hint := reading.format_hint or issue(reading.text):
                 step['reason'] = hint
                 step['format_issue'] = True
         if first is None or not reading.target:

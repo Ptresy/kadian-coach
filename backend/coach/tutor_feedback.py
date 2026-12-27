@@ -170,7 +170,8 @@ def draft_note(ex, work):
             from .vector_notation import notation_hint
             from .characteristic import hint as polynomial_hint
             line = normalize(work[first])
-            detail = (polynomial_hint(ex.get('_check'), line) or notation_hint(ex.get('_check'), line)
+            detail = ((result['steps'][first]['reason'] if result['steps'][first].get('format_issue') else '')
+                      or polynomial_hint(ex.get('_check'), line) or notation_hint(ex.get('_check'), line)
                       or '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。')
         if last := result.get('final_check'):
             detail += '单独核算，末行结果正确。' if last['correct'] else '单独核算，末行结果也不符。'

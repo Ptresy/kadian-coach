@@ -136,17 +136,7 @@ def _coordinates(spec, text):
             return None
         vector = compact_matrix(right.strip(), 'column')
         return 'x=' + vector if vector else None
-    parts = re.split(r'[,、;；]\s*|\s+(?=[xyzw]\s*=)', text.strip())
-    if len(parts) != count:
-        return None
-    entries = []
-    for part in parts:
-        key, sep, raw = part.partition('=')
-        key, raw = key.strip(), raw.strip()
-        if len(key) != 1 or key not in names or not sep or not _number(raw):
-            return None
-        entries.append((names.index(key)+1,raw))
-    return _assemble(spec, entries)
+    return None
 
 
 def collect_rows(ex, lines):
@@ -185,13 +175,9 @@ def collect_components(spec, lines):
     grouped = {}
     if not spec or spec['mode'] not in _COLUMNS | {'spectrum'}:
         return grouped
-    if spec['target'] == 'x' and len(lines)>1:
-        start=len(lines)
-        while start and re.fullmatch(r'[xyzw]\s*=[^=]+',lines[start-1]):
-            start-=1
-        if start < len(lines)-1 and (linked:=_coordinates(spec,';'.join(lines[start:]))):
-            grouped.update(dict.fromkeys(range(start,len(lines)-1)))
-            grouped[len(lines)-1]=linked
+    if spec['mode'] in _COLUMNS:
+        from .component_groups import collect
+        return collect(spec, lines)
     parts = []
     for end, text in enumerate([*lines, '']):
         entry = _component(spec, text)
@@ -205,7 +191,7 @@ def collect_components(spec, lines):
     return grouped
 
 
-def expand_notation(spec, text):
+def expand_notation(spec, text, *, explain_format=False):
     """Return a reading, never a correctness decision."""
     from .vector_notation import multiplicities, vectors
     from .named_answers import expanded_output
@@ -220,18 +206,23 @@ def expand_notation(spec, text):
             return listed.expression or text
         if repeated := multiplicities(spec, text):
             return repeated
+    if spec and spec['mode'] in _COLUMNS:
+        from .component_groups import read
+        if group := read(spec, text):
+            if group.hint and explain_format:
+                raise FormatIssue(group.hint)
+            return group.expression or text
     direction = orientation(spec)
     if coordinates := _coordinates(spec, text):
         return coordinates
-    if spec and spec['mode'] in _COLUMNS | {'spectrum'}:
+    if spec and spec['mode'] == 'spectrum':
         text = text.replace(r'\lambda', 'λ')
         if text.count('=') >= 2:
             parts = re.split(r'[,、;；]\s*|\s+(?=[xcvbpλ]_?\{?[1-6]\}?\s*=)', text)
             linked = _assemble(spec, [_component(spec, p) for p in parts])
             if linked:
                 return linked
-        if spec['mode'] == 'spectrum':
-            text = re.sub(r'^(?:特征值(?:为|是|[:：=])|λ\s*=)\s*', spec['target']+'=', text)
+        text = re.sub(r'^(?:特征值(?:为|是|[:：=])|λ\s*=)\s*', spec['target']+'=', text)
     if direction or ';' in text or '；' in text or '\n' in text or text.endswith('.T'):
         sides = text.split('=')
         return '='.join(compact_matrix(part, direction) or part.strip() for part in sides)
@@ -284,7 +275,7 @@ def read_variant(payload, submitted):
         from .spectrum_notation import read as spectrum_read
         if (listed := spectrum_read(spec, raw)) and listed.issue:
             raise FormatIssue(listed.issue)
-    text = expand_notation(spec, raw)
+    text = expand_notation(spec, raw, explain_format=True)
     if text == raw:
         from .named_answers import output_hint
         from .parameter_answers import family_hint

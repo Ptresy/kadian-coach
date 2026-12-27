@@ -508,6 +508,10 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
             result.append(item)
             continue
+        if reading.format_hint:
+            item.update(reason=reading.format_hint, format_issue=True)
+            result.append(item)
+            continue
         if reading.repeated_labels:
             item.update(reason='同一项出现多次，请只保留你要核对的一项。')
             result.append(item)
