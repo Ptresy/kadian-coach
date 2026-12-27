@@ -67,8 +67,10 @@ def check_bundled_apk(archive):
     if apk not in archive.namelist():
         return
     prefix = '卡点教练/frontend/dist/'
+    # Only the server needs the gzip representations of the original bundles.
     web = {'assets/web/' + name.removeprefix(prefix): name
-           for name in archive.namelist() if name.startswith(prefix)}
+           for name in archive.namelist() if name.startswith(prefix) and
+           not (name.startswith(prefix+'assets/webzip-') and name.endswith(('-js.gz','-css.gz')))}
     message = ('APK web assets do not match frontend/dist. Build the frontend, then run '
                'scripts/build_android.py or set the old debug APK aside for a source-only bundle.')
     try:

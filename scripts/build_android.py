@@ -31,7 +31,8 @@ if assets.exists():
         raise RuntimeError('Refusing to clean an unexpected asset directory')
     shutil.rmtree(assets)
 assets.mkdir(parents=True, exist_ok=True)
-shutil.copytree(ROOT/'frontend/dist', assets, dirs_exist_ok=True)
+shutil.copytree(ROOT/'frontend/dist', assets, dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns('webzip-*-js.gz','webzip-*-css.gz'))
 env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk/'bin')+os.pathsep+os.environ.get('PATH', ''))
 
 def run(args):

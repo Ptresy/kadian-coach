@@ -16,7 +16,6 @@ from typing import Literal
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete, update
@@ -865,5 +864,6 @@ def create_app(data_dir=None, testing=False):
 
     frontend = ROOT / 'frontend' / 'dist'
     if frontend.is_dir():
-        app.mount('/', StaticFiles(directory=frontend, html=True), name='web')
+        from .web_assets import WebFiles
+        app.mount('/', WebFiles(directory=frontend, html=True), name='web')
     return app

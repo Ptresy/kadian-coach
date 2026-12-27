@@ -61,6 +61,19 @@ def test_archive_includes_reviewed_docs_and_excludes_local_runtime_files(project
         assert not names.intersection(private)
 
 
+def test_server_only_compressed_bundles_are_not_duplicated_in_apk(project):
+    seed(project, ['frontend/dist/index.html','frontend/dist/assets/app-Ca9_12jh.js',
+                   'frontend/dist/assets/webzip-app-Ca9_12jh-js.gz'])
+    write_apk(project, {'index.html':b'fixture','assets/app-Ca9_12jh.js':b'fixture'})
+    build(project)
+    with ZipFile(bundle(project)) as archive:
+        assert '卡点教练/frontend/dist/assets/webzip-app-Ca9_12jh-js.gz' in archive.namelist()
+    # Do not silently permit a missing normal asset, even with a .gz extension.
+    seed(project, ['frontend/dist/assets/lesson.gz'])
+    with pytest.raises(ValueError, match='build_android.py'):
+        build(project)
+
+
 def test_failed_pack_does_not_overwrite_last_good_archive(project, monkeypatch):
     seed(project, ['README.md', 'frontend/dist/index.html'])
     build(project)
