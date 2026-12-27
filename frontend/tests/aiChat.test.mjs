@@ -151,6 +151,25 @@ test('在原方程、最小二乘和列投影之间切换时，只沿用学生�
   assert.equal(matrixHistory('A=[1;2]，b=(1,2)，求投影',trail),undefined);
 });
 
+test('a supplied fit candidate keeps A and b only across related student questions', async () => {
+  const {matrixHistory}=await code();
+  const data = 'A=[1 0;1 1;1 2]，b=(1,2,4)，求Ax=b';
+  const turn = question => ({question,answer:'x=(0,0) 来自模型'});
+  const check = '那x=[1;2]呢？';
+  const projected = '我算的p=(5/6,7/3,23/6)是投影吗';
+  const candidate = '残差r=b-Ax=(1/6,-1/3,1/6)对吗？';
+  const chain = [data,check,projected].map(turn);
+  assert.equal(matrixHistory(check,[turn(data)]),data);
+  assert.deepEqual(matrixHistory(candidate,chain),[data,check,projected]);
+  assert.deepEqual(matrixHistory('x=(5/6,3/2) 是最小二乘解吗?',chain),[data,check,projected]);
+  assert.deepEqual(matrixHistory('那投影呢',chain),[data,check,projected]);
+  for(const other of ['换题','A=[1 0;0 1]', 'u=(1,1),v=(0,1)，求投影','证明题怎么写？']){
+    assert.equal(matrixHistory(candidate, [...chain,turn(other)]),undefined);
+  }
+  assert.equal(matrixHistory('换题，x=(1,2)对吗',chain),undefined);
+  assert.equal(matrixHistory('A=[1;2],b=(2,4),x=(2)对吗',chain),undefined);
+});
+
 test('复核旧讲解只取选中轮次与它实际依赖的学生问题', async () => {
   const { replyReview } = await code();
   const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';

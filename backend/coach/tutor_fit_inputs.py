@@ -2,6 +2,7 @@
 import re
 from dataclasses import replace
 
+from .tutor_fit_trial import TRIALS, trial
 from .tutor_inputs import Task, _ARRAY, _array
 
 ACTIONS = {
@@ -12,11 +13,11 @@ ACTIONS = {
     'fit_residual':'残差向量',
     'fit_distance':'到列空间的距离',
 }
-FIT = (set(ACTIONS) - {'system'}) | {'fit_error'}
+FIT = (set(ACTIONS) - {'system'}) | {'fit_error'} | TRIALS
 _A = r'(?:已知|给定|其中)?(?:矩阵)?A='
 _B = r'(?:已知|给定|其中)?(?:列?向量)?b='
 _SEP = r'[,;；]?'
-_DECLARATIONS = re.compile(rf'{_A}@{_SEP}{_B}~(?:\.T)?|{_B}@(?:\.T)?{_SEP}{_A}~')
+_DECLARATIONS = re.compile(rf'{_A}@{_SEP}{_B}@(?:\.T)?|{_B}@(?:\.T)?{_SEP}{_A}@')
 _SPACE = r'(?:(?:A的?)?列空间|(?:C|Col|col)\(A\))'
 _GOALS = {
     'system':r'(?:判断)?(?:方程组)?(?:A\*?x=b|原方程组)(?:是否有解|有解吗)?',
@@ -37,46 +38,56 @@ def _goal(expr):
 
 
 def read_fit(text, previous):
-    """Require both givens and consume the entire request before computing."""
-    if not text:
+    """Consume two named givens and at most one separately labelled trial."""
+    if not text or not (previous or (re.search(r'A\s*=', text) and re.search(r'b\s*=', text))):
         return None
-    if not re.search(r'A\s*=', text) or not re.search(r'b\s*=', text):
-        if not previous or len(text) > 100:
-            return None
-        goal = _goal(re.sub(r'\s+', '', text))
-        if not goal:
-            return None
-        from .tutor_inputs import read_task
-        prior = read_task(previous[-1], previous[-4:-1])
-        return replace(prior, operation=goal, carried=True) if prior and prior.fit_pair else None
-
-    text = re.sub(r'(?<![a-zA-Z0-9_])b\s*=\s*\(([-+.,0-9/ \t]+)\)', r'b=[\1]', text)
+    if re.search(r'A\s*=\s*\([-+.,0-9/ \t]+\)', text):
+        return None
+    text = re.sub(r'\\hat\s+x(?=\s*=)', 'x̂', text)
+    text = re.sub(r'\*\*(?:\\top|\{\\top\})', '.T', text)
+    text = re.sub(r'\(([-+.,0-9/ \t]+)\)', r'[\1]', text)
     arrays = []
 
     def mark(match):
         arrays.append(match[0])
-        if len(arrays) > 2:
-            raise ValueError
-        return '@' if len(arrays) == 1 else '~'
+        return '@'
 
     rest = re.sub(r'\s+', '', _ARRAY.sub(mark, text))
+    if len(arrays) > 3:
+        return None
+    if len(arrays) < 2:
+        if not previous or len(text) > (250 if arrays else 100):
+            return None
+        op = _goal(rest) if not arrays else None
+        if not op and not (arrays and re.search(r'x=|x̂|[pr]=|最小二乘|投影|残差|\\hat|精确解|原方程|Ax=b', rest)):
+            return None
+        from .tutor_inputs import read_task
+        prior = read_task(previous[-1], previous[-4:-1])
+        if not prior or not prior.fit_pair:
+            return None
+        if arrays:
+            return trial(prior, rest, arrays[0], carried=True)
+        return replace(prior, operation=op, carried=True, trial=(), sign_convention=0)
+
     data = _DECLARATIONS.search(rest)
-    if not data or len(arrays) != 2:
+    if not data:
         return None
     before = rest[:data.start()].rstrip(',;；')
     after = rest[data.end():].lstrip(',;；').rstrip('。?!？')
     if before and after:
         return None
-    op = _goal(before or after) if before or after else 'fit_data'
-    if not op:
-        return None
-    a_raw, b_raw = arrays if 'A=@' in data[0] else reversed(arrays)
+    proposed = arrays.pop(0 if before else -1) if len(arrays) == 3 else None
+    a_raw, b_raw = arrays if data[0].index('A=') < data[0].index('b=') else reversed(arrays)
     a, b = _array(a_raw), _array(b_raw)
     if '.T' in data[0] or (b.rows == 1 and not re.match(r'\[\s*\[', b_raw)):
         b = b.T
     if b.shape != (a.rows, 1):
         return None
-    return Task(op, a, b, tuple(f'x_{i+1}' for i in range(a.cols)), fit_pair=True)
+    pair = Task('fit_data', a, b, tuple(f'x_{i+1}' for i in range(a.cols)), fit_pair=True)
+    if proposed:
+        return trial(pair, before or after, proposed, carried=False)
+    op = _goal(before or after) if before or after else 'fit_data'
+    return replace(pair, operation=op) if op else None
 
 
 def fit_input(task):

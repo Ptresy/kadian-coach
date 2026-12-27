@@ -37,6 +37,11 @@ function FitLink({ fit, calculate }: { fit: NonNullable<MathWork['fit']>; calcul
     fit_residual: ['到列空间的距离', '看最短距离'],
     fit_distance: ['正规方程', '看正规方程怎么列'],
     fit_error: ['到列空间的距离', '看最短距离'],
+    check_fit: ['最小二乘解', '看完整解法'],
+    check_x: ['最小二乘解', '看最小二乘解'],
+    check_exact: ['Ax=b', '看原方程的解'],
+    check_projection: ['列空间投影', '看投影怎么算'],
+    check_residual: ['残差向量', '看残差怎么算'],
   };
   const link = next[fit.operation];
   return link && (
@@ -124,10 +129,17 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
         </div>
         <MathBlock value={present(result.answer)} />
         <p>{result.reason}</p>
-        {result.fit && <div ref={picker}><FitLink fit={result.fit} calculate={calculate} /></div>}
+        {result.fit && <div ref={picker} className="fit-controls">
+          {result.vector?.fit && <button type="button" className="fit-entry" onClick={start}>
+            {result.vector.entries.length ? '修改 ' + result.vector.symbol + ' 再验' :
+              '代入我的' + (result.vector.symbol === 'r' ? '残差 r' : result.vector.symbol === 'p' ? '投影 p' : '系数 x')}
+            <ChevronRight size={16}/>
+          </button>}
+          <FitLink fit={result.fit} calculate={calculate} />
+        </div>}
         {result.geometry?.operation === 'projection' && <ProjectionResult data={result.geometry}
           swap={name => calculate(name, result.geometry?.input, true)} />}
-        {result.vector && (
+        {result.vector && !result.vector.fit && (
           <>
             <VectorRows vector={result.vector} />
             <button type="button" className="trial-entry" onClick={start}>
@@ -166,7 +178,30 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
   );
 }
 
-function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action: string) => void }) {
+type FitSymbol = 'x' | 'p' | 'r';
+
+function FitMenu({matrix, calculate, editor}: Pick<DetailProps, 'calculate' | 'editor'> & {
+  matrix: Extract<MatrixChoices, {kind:'fit'}>;
+}) {
+  const [symbol, select] = useState<FitSymbol>('x');
+  const a = matrix.operands[0];
+  if (editor.open && matrix.source) return (
+    <VectorForm formId={editor.formId} matrix={matrix.source} verify={editor.verify}
+      vector={{
+        matrix: matrix.input, label: 'A', symbol, value: null, comparison: [], entries: [],
+        order: symbol === 'x' ? a.columns : a.rows,
+        fit: symbol === 'x' ? 'check_x' : symbol === 'p' ? 'check_projection' : 'check_residual',
+      }} />
+  );
+  return <MatrixMenu matrix={matrix} choose={name => calculate(name, matrix.input, true)}
+    propose={matrix.source ? next => { select(next); editor.start(); } : undefined} />;
+}
+
+function MatrixMenu({ matrix, choose, propose }: {
+  matrix: MatrixChoices;
+  choose: (action: string) => void;
+  propose?: (symbol: FitSymbol) => void;
+}) {
   const picker = useRevealChoices(matrix);
   const inputs = matrix.kind === 'matrix' ? [matrix] : matrix.operands;
   const compare = matrix.kind === 'pair' && matrix.actions.includes('AB') && matrix.actions.includes('BA');
@@ -180,6 +215,14 @@ function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action
           </div>
         ))}
       </div>
+      {propose && (
+        <fieldset className="fit-try">
+          <legend>先验我的答案</legend>
+          <button type="button" onClick={() => propose('x')}>系数 x</button>
+          <button type="button" onClick={() => propose('p')}>投影 p</button>
+          <button type="button" onClick={() => propose('r')}>残差 r</button>
+        </fieldset>
+      )}
       {matrix.actions.length ? (
         <>
           <h4>想算什么？</h4>
@@ -201,13 +244,13 @@ function MatrixMenu({ matrix, choose }: { matrix: MatrixChoices; choose: (action
 
 export default function CheckDetails({result, calculate, editor}: DetailProps) {
   if (result.kind === 'fit')
-    return <MatrixMenu matrix={result} choose={name => calculate(name, result.input, true)} />;
+    return <FitMenu matrix={result} calculate={calculate} editor={editor} />;
   if (result.kind === 'matrix' || result.kind === 'pair')
     return <MatrixMenu matrix={result} choose={calculate} />;
   if (result.kind === 'vectors')
     return <VectorMenu menu={result} choose={name => calculate(name, result.input, true)} />;
   if (editor.open && result.vector) return (
-    <VectorForm matrix={result.source.split(',\\quad ')[0]} formId={editor.formId}
+    <VectorForm matrix={result.source.split(',\\quad ').slice(0, result.fit ? 2 : 1)} formId={editor.formId}
       vector={result.vector} verify={editor.verify} />
   );
   return <Walk result={result} calculate={calculate} start={editor.start} />;

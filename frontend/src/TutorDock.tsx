@@ -773,12 +773,6 @@ export function TutorDock({
                         edit({ draft: question, error: '', approved: undefined });
                         inspect({ question });
                       },
-                      restore: priorCheck && priorCheck.id === thread.id ? () => {
-                        setMatrixInput(priorCheck.matrix);
-                        edit({ draft: priorCheck.draft, error: '', approved: undefined });
-                        inspect(priorCheck.body);
-                        saveCheck(undefined);
-                      } : undefined,
                     }}
                     calculate={(operation, source, preserve) => {
                       if (mode !== 'free' || !('question' in inspection) || sending) return;
@@ -962,6 +956,14 @@ export function TutorDock({
                   <button onClick={() => show(undefined)}>
                     {panel === 'consent' || panel === 'check' ? '返回修改' : panel === 'clear' ? '取消' : '返回对话'}
                   </button>
+                  {panel === 'check' && priorCheck && priorCheck.id === thread.id && (
+                    <button type="button" onClick={() => {
+                      setMatrixInput(priorCheck.matrix);
+                      edit({ draft: priorCheck.draft, error: '', approved: undefined });
+                      inspect(priorCheck.body);
+                      saveCheck(undefined);
+                    }}>恢复原提问</button>
+                  )}
                   {panel === 'check' && !unavailable && (payload.question || checkable) && (
                     <button type="button" className="chat-primary" disabled={!!sending || tooLong} onClick={() => {
                       if (!payload.question) edit({ draft: '请沿着我的步骤讲解，先指出需要核对的地方。', error: '' });

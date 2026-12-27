@@ -144,9 +144,17 @@ function matrixTurn(text: string) {
   const vectorGoal = !changed && !vectors && !explicit && !/[=＝()\d]/.test(plain) && compact.length < 40
     && (concepts.test(compact) || /反过来|交换方向|cosθ/.test(compact));
   const fitInput = explicit && /A\s*[=＝]/.test(plain) && /b\s*[=＝]/.test(plain);
-  const fitGoal = !changed && !explicit && !vectors && compact.length < 60
-    && /最小二乘|正规方程|法方程|投影|残差|距离|列空间|原方程组|A\*?x[=＝]b|A(?:ᵀ|\^T|\.T)A/.test(compact);
-  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal, fitInput, fitGoal };
+  // A proposed vector (including a bracketed column) is not a new pair
+  // of givens. Only send a contiguous student-authored chain to the parser.
+  const fitTrial = compact.length <= 250 && !/特征|换题|[A-Bbuvαβ]\s*[=＝]/.test(plain)
+    && /[xpr]̂?\s*[=＝]|\\hat\{x\}|最小二乘解|投影|残差/.test(plain)
+    && /检查|核对|验算|验证|检验|判断|是否|对不对|对吗|正确吗|吗|呢/.test(plain)
+    && /[(\[]|\\begin/.test(plain);
+  const fitGoal = !changed && !fitInput && (fitTrial ||
+    (!explicit && !vectors && compact.length < 60
+      && /最小二乘|正规方程|法方程|投影|残差|距离|列空间|原方程组|A\*?x[=＝]b|A(?:ᵀ|\^T|\.T)A/.test(compact)));
+  const needsPair = fitTrial && /最小二乘|列空间|残差|[pr]\s*[=＝]/.test(plain);
+  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal, fitInput, fitGoal, needsPair };
 }
 
 export function matrixHistory(question: string, history: Turn[]) {
@@ -160,7 +168,7 @@ export function matrixHistory(question: string, history: Turn[]) {
       if (!scope.fitGoal && !scope.repeat) break;
     }
   }
-  if (current.explicit || current.vectors || !(current.follow || current.vectorGoal)) return;
+  if (current.needsPair || current.explicit || current.vectors || !(current.follow || current.vectorGoal)) return;
   const trail = [];
   let repeat = current.repeat;
   let forVector = current.vectorGoal;

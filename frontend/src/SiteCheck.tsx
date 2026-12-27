@@ -98,12 +98,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
     <section className="site-check" aria-label="本站验算">
       <h3><Calculator size={18} />{editor.open ? '核验我的向量' : free ? '本站验算' : '本站核对草稿'}</h3>
       <p className="site-note">{editor.open ? '仅在本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
-      {!editor.open && editor.restore && (
-        <button className="matrix-return" type="button" onClick={editor.restore}>
-          <ChevronLeft size={15} />恢复原提问
-        </button>
-      )}
-      {result?.kind === 'math' && result.fit ? (
+      {!editor.open && result?.kind === 'math' && result.fit ? (
         <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.fit?.input, true)}>
           <ChevronLeft size={15} />用同一组 A 和 b，换个问题
         </button>

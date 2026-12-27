@@ -559,6 +559,10 @@ dialog.tutor-window.expanded {
   color: white;
   border-color: transparent;
 }
+@media (max-width: 365px) {
+  .tutor-window .chat-confirm:has(> button:nth-child(3)) {gap:6px;}
+  .tutor-window .chat-confirm:has(> button:nth-child(3)) button {min-width:0; font-size:14px;}
+}
 .tutor-window .chat-warning {
   display: flex;
   gap: 8px;
@@ -1284,6 +1288,12 @@ dialog.tutor-window[data-compact='true'] {
 .choice-inputs > div {flex:1 1 auto; min-width:0; max-width:100%;}
 .choice-inputs > div > span {font-size:14px;color:#46646a;}
 .matrix-choice h4 {margin:10px 0 3px; font-size:17px; color:#0a393b;}
+.matrix-choice .fit-try {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+  min-width:0; margin:12px 0 15px; padding:0; border:none;
+}
+.fit-try legend {font-size:16px; font-weight:650; color:#133d40; padding:0; margin-bottom:8px;}
+.tutor-window .matrix-choice .fit-try button {min-height:45px; color:#085c51; background:#e6f6f0; padding:6px 2px; font-size:15px;}
 .matrix-choice p {font-size:14px; margin:0 0 12px; color:#425e65;}
 .matrix-choice [role=group] {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px;}
 .matrix-choice [role=group].pair-operations {grid-template-columns:repeat(6,minmax(0,1fr));}
@@ -1311,10 +1321,20 @@ dialog.tutor-window[data-compact='true'] {
 }
 
 
-.tutor-window .trial-entry {
+.tutor-window .trial-entry, .tutor-window .fit-entry {
   display:flex; width:100%; min-height:46px; justify-content:center; gap:7px; margin-top:12px; padding:8px;
   border:1px solid #9dcabd; border-radius:10px; background:#fff; color:#065f54; font-size:15px; font-weight:650;
 }
+.tutor-window .fit-controls .fit-entry {
+  background:#076a5d; color:white; border-color:#076a5d;
+}
+.tutor-window .fit-controls .trial-entry {margin-top:7px}
+.fit-direction {display:flex; gap:5px; margin:5px 0 14px}
+.tutor-window .fit-direction button {
+  flex:1; min-width:0; min-height:44px; padding:3px 2px; color:#185b54; font-size:14px;
+  border-radius:9px; border:1px solid #b4cfca;
+}
+.tutor-window .fit-direction button[aria-pressed=true] {background:#daf2eb; border-color:#0a6a5f; font-weight:650}
 .vector-rows {
   width:100%; margin-top:13px; border-collapse:separate; border-spacing:0;
   border:1px solid #c4ddd5; border-radius:10px; overflow:hidden; table-layout:fixed;

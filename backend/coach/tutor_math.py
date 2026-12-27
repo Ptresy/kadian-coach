@@ -15,7 +15,8 @@ from .tutor_characteristic import characteristic
 from .tutor_operations import matrix_operation
 from .tutor_spaces import at_eigenvalue, eigenspaces, kernel
 from .tutor_work import Work, affine_solution, reduce_rows, tex
-from .tutor_fit_inputs import FIT
+from .tutor_fit_inputs import FIT, TRIALS
+from .tutor_fit_check import check_trial
 from .tutor_fit import fit
 
 
@@ -91,6 +92,8 @@ def evaluate(task: Task, record=None):
         return kernel(task, record)
     if op == 'system':
         return _solution(task, record)
+    if op in TRIALS:
+        return check_trial(task)
     if op in FIT:
         return fit(task, record)
     if op in ('combination', 'product', 'square', 'cube', 'ata', 'aat'):

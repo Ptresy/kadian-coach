@@ -7,6 +7,8 @@ export type TrialVector = {
   value: string | null;
   entries: string[];
   comparison: [string, string][];
+  fit?: 'check_x' | 'check_fit' | 'check_exact' | 'check_projection' | 'check_residual';
+  direction?: -1 | 0 | 1;
 };
 
 type VectorQuestion = { question: string } | { index: number; reason: string };
@@ -37,6 +39,17 @@ export function vectorQuestion(trial: TrialVector, entries: string[]): VectorQue
     values.push(value);
   }
   const vector = trial.symbol + '=(' + values.join(',') + ')';
+  if (trial.fit) {
+    const direction = trial.direction === -1 ? 'Ax-b=' : trial.direction === 1 ? 'b-Ax=' : '';
+    const clause = {
+      check_x: vector + ' 对吗？',
+      check_exact: vector + ' 是原方程的精确解吗？',
+      check_fit: vector + ' 是最小二乘解吗？',
+      check_projection: vector + ' 是列空间投影吗？',
+      check_residual: 'r=' + direction + '(' + values.join(',') + ') 是残差吗？',
+    }[trial.fit];
+    return { question: trial.matrix + '，' + clause };
+  }
   const clause = trial.value === null ? vector + ' 是' + trial.label + '的特征向量吗？'
     : 'λ=' + trial.value + '，' + vector + ' 对吗？';
   return { question: trial.matrix + '，' + clause };

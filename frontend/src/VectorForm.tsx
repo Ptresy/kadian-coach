@@ -31,8 +31,9 @@ export function VectorForm({ vector, formId, verify, matrix }: {
   vector: TrialVector;
   formId: string;
   verify: (question: string) => void;
-  matrix: string;
+  matrix: string[];
 }) {
+  const [direction, setDirection] = useState<-1 | 0 | 1>(vector.direction ?? 0);
   const [values, setValues] = useState(() =>
     Array.from({length: vector.order}, (_, i) => vector.entries[i] ?? ''));
   const [active, setActive] = useState(0);
@@ -89,7 +90,7 @@ export function VectorForm({ vector, formId, verify, matrix }: {
         inputs.current[error.index]?.focus();
         return;
       }
-      const result = vectorQuestion(vector, values);
+      const result = vectorQuestion({...vector, direction}, values);
       if ('index' in result) {
         setError(result);
         inputs.current[result.index]?.focus();
@@ -99,9 +100,17 @@ export function VectorForm({ vector, formId, verify, matrix }: {
       verify(result.question);
     }}>
       <div className="vector-context">
-        <MathBlock value={matrix} />
+        {matrix.map(source => <MathBlock key={source} value={source} />)}
         {vector.value !== null && <strong>λ = {vector.value}</strong>}
       </div>
+      {vector.fit === 'check_residual' && (
+        <div className="fit-direction" role="group" aria-label="残差方向">
+          {([0,1,-1] as const).map(d =>
+            <button type="button" key={d} aria-pressed={direction === d} onClick={() => setDirection(d)}>
+              {d === 1 ? 'b − Ax' : d === -1 ? 'Ax − b' : '两种都查'}
+            </button>)}
+        </div>
+      )}
       <fieldset>
         <legend>填写列向量 {vector.symbol} 的 {vector.order} 个分量</legend>
         <p>按从上到下的顺序填写，可粘贴整组数值。</p>
@@ -143,7 +152,11 @@ export function VectorForm({ vector, formId, verify, matrix }: {
           <button type="button" onPointerDown={e=>e.preventDefault()} onClick={()=>toggle('/')}>/ 分数线</button>
         </div>
       </fieldset>
-      <small>{vector.value === null ? '未指定 λ，将按非零分量试算。' : '按给定的特征值逐行比较。'}核验后可恢复原提问。</small>
+      <small>{vector.fit
+        ? {check_x:'分别检查精确解和最小二乘解。', check_fit:'检查残差与每一列是否正交。',
+           check_exact:'将你的系数代回原方程，逐行比较左右两边。',
+           check_projection:'检查列空间归属和正交条件。', check_residual:'先还原投影点，再检查正交条件。'}[vector.fit]
+        : vector.value === null ? '未指定 λ，将按非零分量试算。' : '按给定的特征值逐行比较。'}核验后可恢复原提问。</small>
     </form>
   );
 }

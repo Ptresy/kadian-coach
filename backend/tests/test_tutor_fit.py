@@ -56,7 +56,7 @@ def test_wording_and_column_order(question, operation):
     DATA + '求最小二乘解和行列式', DATA + '若x>0，求最小二乘解',
     DATA + '求所有解再求最小二乘解', DATA + '，c=(1,2)，求正规方程',
     DATA + '求Ax=-b的最小二乘解', DATA + '求b=Ax+1的最小二乘解',
-    DATA + '求解Ax=b的稀疏解', DATA + '最小二乘解是(1,0)吗？',
+    DATA + '求解Ax=b的稀疏解', DATA + '最小二乘解只有(1,0)吗？',
     DATA + '最小二乘解+5', DATA + '，用 QR 分解求解最小二乘解',
     DATA + '求加权残差平方和', DATA + '最小二乘法拟合二次曲线',
     'A=[1 2;2 3] b=[[1,2]] 求最小二乘解',

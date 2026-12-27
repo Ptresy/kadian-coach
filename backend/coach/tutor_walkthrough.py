@@ -3,7 +3,7 @@
 import sympy as sp
 
 from .tutor_inputs import read_task
-from .tutor_fit_inputs import ACTIONS, FIT, fit_input
+from .tutor_fit_inputs import ACTIONS, FIT, TRIALS, fit_input
 from .tutor_math import checked, tex
 from .tutor_vectors import actions, operands, vector_input
 from .tutor_geometry import picture
@@ -106,6 +106,7 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
         return {
             'kind': 'fit',
             'input': fit_input(task),
+            'source': ['A=' + tex(task.a), 'b=' + tex(task.b)],
             'operands': _operands([('A', task.a), ('b', task.b)]),
             'actions': list(ACTIONS.values()),
         }
@@ -122,7 +123,7 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
             'actions': actions(task, 800 - len(source)),
         }
     frames = []
-    fitting = task.operation in FIT and task.operation != 'normal'
+    fitting = task.operation in FIT and task.operation != 'normal' and task.operation not in TRIALS
     split = task.a.cols if fitting or task.operation in ('system', 'inverse') else 0
 
     def record(matrix, action, caption, changed):
@@ -155,6 +156,19 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     extra = {}
     if task.fit_pair:
         extra['fit'] = {'input': fit_input(task), 'operation': task.operation}
+        option = {
+            'system': 'check_x', 'normal': 'check_fit', 'least_squares':'check_fit',
+            'column_projection': 'check_projection', 'fit_residual':'check_residual',
+            'fit_distance': 'check_residual', 'fit_error': 'check_residual',
+        }.get(task.operation, task.operation)
+        if option in TRIALS:
+            symbol = {'check_projection':'p', 'check_residual':'r'}.get(option, 'x')
+            extra['vector'] = {
+                'matrix': fit_input(task), 'label': 'A', 'symbol': symbol,
+                'order': task.a.cols if symbol == 'x' else task.a.rows,
+                'value': None, 'entries': list(map(str, task.trial)), 'comparison': [],
+                'fit': option, 'direction': task.sign_convention,
+            }
     if result.vector_task:
         extra['geometry'] = {
             'input': vector_input(task),

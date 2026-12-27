@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import sympy as sp
 
-from .tutor_fit_inputs import FIT
+from .tutor_fit_inputs import FIT, TRIALS
 
 
 def tex(value):
@@ -69,6 +69,13 @@ class Work:
                 '请求': self.operation,
                 '提示': '区分 Ax=b 和正规方程。系数为 x，投影 p=Ax，残差 r=b−p。Aᵀr=0 不代表 r=0。列相关时保留自由参数，不假设正规矩阵可逆。'
             }
+            if self.operation in TRIALS:
+                data['最小二乘核对'].update({
+                    '提示': '先检验投影点在 A 的列空间内，再验证残差与每一列正交。Aᵀr=0 不代表 r=0。',
+                    '学生候选': '只核验这一组候选。以复核结论为准，不把最小二乘解与精确解混为一谈。'
+                    '残差可按两种相反方向定义，保留学生明示的减法方向。不要替学生换一组答案。',
+                    '需要调整': self.issue,
+                })
         if self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:

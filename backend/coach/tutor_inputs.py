@@ -23,6 +23,8 @@ class Task:
     reverse: bool = False
     eigenvalue: sp.Rational | None = None
     fit_pair: bool = False
+    trial: tuple[sp.Rational, ...] = ()
+    sign_convention: int = 0
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -392,11 +394,11 @@ def read_task(question, previous=()):
             return vectors
         text = _plain(question)
         from .tutor_fit_inputs import read_fit
-        # Only the exact predicate "Ax=b 是否有解" is allowed past the
-        # normal question filter. No other predicate is silently discarded.
+        # These predicates must match the entire fit grammar. They do not
+        # bypass the general question filter for other calculations.
         prompt = text
-        if not text and isinstance(question, str) and '是否有解' in question:
-            prompt = _plain(question, numeric_tuple=True, orthogonal=True)
+        if isinstance(question, str) and re.search(r'是否|判断|对不对|\\(?:d|t)?frac', question):
+            prompt = _plain(question.replace('对不对', '对吗'), numeric_tuple=True, orthogonal=True)
         if fit := read_fit(prompt, previous):
             return fit
         if not text:
