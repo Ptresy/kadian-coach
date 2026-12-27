@@ -6,6 +6,7 @@ import re
 import sympy as sp
 
 from .short_steps import clean
+from .back_substitution import BackSubstitution
 from .tutor_equations import coefficients
 
 
@@ -28,6 +29,7 @@ class Task:
     qr_submission: tuple[str, str] | None = None
     system_claim: str = ''
     positions: tuple[int, ...] = ()
+    substitution: BackSubstitution | None = None
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')

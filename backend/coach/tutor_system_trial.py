@@ -3,6 +3,7 @@ import re
 
 import sympy as sp
 
+from .back_substitution import read as read_substitution
 from .tutor_inputs import Task, _array, _equations, _scalar, read_task
 from .tutor_work import Work, tex
 
@@ -18,7 +19,7 @@ _QUESTION = re.compile(
 )
 _INTRO = re.compile(
     r'^(?:那么|那)?(?:请问|请|帮我)?(?P<verify>核对|验算|检验|验证|检查|判断)?(?:一下)?\s*'
-    r'(?:我先算出|我先算|我算出来的|我算出的?|我得到的|我解得|我算得|我算的|我算|我的|我写的|我得到|它的)?\s*'
+    r'(?:我先算出|我先算|我算出来的|我算出的?|我得到的|我解得|我算得|我算的|我算|我的|我写的|我得到|它的|我(?=先|代入|取|令|消元|回代))?\s*'
     rf'(?P<claim>{_CRITERION})?(?:是|为)?\s*[:：]?\s*'
 )
 _QUERY = re.compile(r'对吗|正确|对的|可以吗|成立吗|对不对|是否|吗|核对|验算|检验|验证|检查|判断')
@@ -69,6 +70,11 @@ def _point(body, names):
     return tuple(mapping[names[i]] for i in positions), (positions if len(positions)<len(names) else ())
 
 
+def _spec(task):
+    return {'mode':'solution', 'target':'x',
+            'matrices':{'A':task.a.tolist(),'b':task.b.tolist()}}
+
+
 def _candidate(original, text, *, carried):
     head = _INTRO.match(text)
     rest = text[head.end():]
@@ -81,6 +87,13 @@ def _candidate(original, text, *, carried):
         return None
     claim = head['claim'] or (tail and tail['claim']) or '解'
     body = (rest[:tail.start()] if tail else rest).rstrip()
+    # The question must use the same coordinate convention as the original
+    # system. Never transfer a candidate from a differently named problem.
+    normalized = re.sub(r'x_\{([1-4])\}|x_([1-4])',lambda m:'x'+(m[1] or m[2]),body)
+    if (set(re.findall(_VAR,normalized)) == {n.replace('_','') for n in original.names}
+            and (work := read_substitution(_spec(original),normalized)) and not work.unique):
+        return Task('check_system',original.a,original.b,original.names,carried=carried,
+                    trial=tuple(work.point),system_claim=claim,substitution=work)
     point = _point(body,original.names)
     if not point:
         return None
@@ -133,6 +146,28 @@ def _term(n):
     return '('+tex(n)+')' if n<0 else tex(n)
 
 
+def _inline_summary(task, fits):
+    draft = task.substitution
+    rows = []
+    variables = [sp.Symbol(s) for s in task.names]
+    for group in draft.equalities:
+        expressions = [sum(coef*x for coef,x in zip(term.entries,variables))+term.entries[-1]
+                       for term in group]
+        values = [sum(coef*x for coef,x in zip(term.entries,draft.point))+term.entries[-1]
+                  for term in group]
+        result = tex(values[0])
+        for a,b in zip(values,values[1:]):
+            result += ('=' if a==b else r'\ne ') + tex(b)
+        rows.append({'formula':'='.join(map(tex,expressions)), 'calculation':result,
+                     'equal':len(set(values))==1})
+    if message := draft.mismatch():
+        return {'state':'equality','rows':rows}, message
+    if fits and (i := draft.unsupported_deduction(_spec(task))):
+        return {'state':'deduction','rows':rows,'index':i}, (
+            f'第 {i} 个式子还需另选条件，不能从前面直接推出。请写清楚哪个量是自己选的。')
+    return {'state':'consistent','rows':rows}, '你写出的等号逐个代入都成立。'
+
+
 def verify_system(task):
     a, b = task.a, task.b
     candidate = sp.Matrix(task.trial)
@@ -168,9 +203,20 @@ def verify_system(task):
             reason += f'还有 {a.cols-rank} 个自由变量，方程组有无穷多解。'
             reason += f'这组值不能写成{claim}。' if issue else '这里核对的是一组特解。'
         answer = r'Ax=b,\quad \operatorname{rank}(A)='+str(rank)
+    evidence = {'values':values,'matches':matches,'unique':unique,'claim':claim}
+    if task.substitution:
+        inline, message = _inline_summary(task,all(matches))
+        evidence['inline'] = inline
+        if inline['state']!='consistent':
+            issue = True
+            if all(matches):
+                title = '数值满足原题，回代有误' if inline['state']=='equality' else '数值满足原题，推论缺条件'
+            else:
+                title = '回代和原方程都要检查'
+        reason = message + reason
     return Work('check_system',title,source,answer,reason,tuple(f for _,f in details),
                 issue=issue,details=tuple(details),
-                equation_trial={'values':values,'matches':matches,'unique':unique,'claim':claim})
+                equation_trial=evidence)
 
 
 def review_system(reference, reply):
@@ -189,13 +235,21 @@ def review_system(reference, reply):
         invalid = r'(?:不成立|错误|不正确|不满足(?:原方程组|所有方程)|错了)的?'
         unique_assertion = r'(?:这就?是|(?:该|原|这个)?方程组有|你给出的是)唯一解'
         infinite_assertion = r'(?:(?:该|原|这个)?方程组有|这是)无穷多解|这不是唯一解'
-        correct_claim = unique or evidence['核对目标'] not in ('唯一解','通解','全部解')
+        inline = evidence.get('回代核对',{})
+        bad_step = inline.get('state') in ('equality','deduction')
+        correct_claim = (not bad_step) and (unique or evidence['核对目标'] not in ('唯一解','通解','全部解'))
         if passed:
             conflict = (re.fullmatch(r'(?:原|该|这个)?方程组(?:是)?无解',statement)
                         or re.fullmatch(infinite_assertion if unique else unique_assertion,statement)
                         or (correct_claim and re.fullmatch(subject+invalid,statement)))
         else:
             conflict = re.fullmatch(subject+valid,statement)
+        if passed and re.fullmatch(r'(?:这组|你给出的)(?:数值|值)不满足(?:原方程组|所有方程)',statement):
+            conflict = True
+        if bad_step:
+            conflict = conflict or re.fullmatch(
+                r'(?:你(?:给出|写|列出)?的|这段|这次|以上|上述|整个)?(?:推导|解题过程|回代(?:过程)?|解法|推理|每一步|所有步骤|步骤和答案)'
+                r'(?:也|都|是|全部|完全|均){0,3}(?:成立|正确|没有问题|没有错误|没问题|没错)的?',statement)
         if conflict:
             return ('云端结论与逐行代回的结果不同。'+reference['项目']+'。\n\n'
                     +r'\['+evidence['代入值']+r'\]'+'\n'+reference['复核']+'\n'

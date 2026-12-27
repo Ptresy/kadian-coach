@@ -5,13 +5,17 @@ import type { Geometry, VectorChoices } from './VectorGeometry';
 
 type Detail = { caption: string; action: string };
 type Frame = Detail & { rows: string[][]; changed: number[] };
+export type Substitution = {
+  state: 'equality' | 'deduction' | 'consistent'; index?: number;
+  rows: { formula: string; calculation: string; equal: boolean }[];
+};
 export type MathWork = {
   kind: 'math'; title: string; source: string; answer: string; reason: string; carried: boolean;
   frames: Frame[]; split: number; details: Detail[];
   issue?: boolean;
   vector?: TrialVector;
   qrTrial?: QRResult;
-  equationTrial?: { values: string; matches: boolean[]; unique: boolean | null; claim: string };
+  equationTrial?: { values: string; matches: boolean[]; unique: boolean | null; claim: string; inline?: Substitution };
   partialTrial?: { values: string; missing: string[]; feasible: boolean; forced: string[]; variable: string[];
     remaining: number | null; originalFree: number | null; conflict: number[]; inconsistent: boolean };
   system?: SystemFields;

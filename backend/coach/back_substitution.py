@@ -45,7 +45,7 @@ class BackSubstitution:
                     return f'按你给出的分量代回，第 {i} 个式子的第 {j} 个等号左边是 {left}，右边是 {right}。请检查这一处。'
         return ''
 
-    def _unsupported_deduction(self,spec,picks):
+    def unsupported_deduction(self,spec,picks=()):
         # A feasible point need not follow from an earlier step. A link
         # marked "therefore" cannot silently choose a new free coordinate.
         from .linear_steps import _given
@@ -89,7 +89,7 @@ class BackSubstitution:
             a=sp.Matrix(spec['matrices']['A'])
             if a.rank() < a.cols:
                 return False, '这组值满足原方程，但仍有自由变量，不能把这一组解说成唯一解。'
-        if pos := self._unsupported_deduction(spec,picks):
+        if pos := self.unsupported_deduction(spec,picks):
             return False, (f'这组值满足题设，但第 {pos} 个式子还需要额外选择，不能从前面的条件直接推出。'
                            '如果只想构造一组解，请用“取”写明自由变量的值。')
         return True, ('已核对所写的各个等号和题设条件。' if self.equalities else '已代回题设。') + (
@@ -160,7 +160,7 @@ def _read(spec,text,n):
         raw=_STEP.sub('',block.strip(),count=1)
         if raw!=block.strip():
             claiming=True
-        selected=re.fullmatch(r'(?:取|令|选取)\s*((?:[xyzw]|x[1-4])\s*=\s*[0-9.()+*/ \-]+)',raw)
+        selected=re.fullmatch(r'(?:先|再|那)?(?:取|令|选取)\s*((?:[xyzw]|x[1-4])\s*=\s*[0-9.()+*/ \-]+)',raw)
         if selected and spec['mode']!='least-squares':
             claiming=False
             raw=selected[1]

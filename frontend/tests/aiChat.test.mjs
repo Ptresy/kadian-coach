@@ -228,6 +228,24 @@ test('逐式代回只沿用相邻的原题，连续修改和展开能找回原�
   assert.equal(matrixHistory('我的解 x=(1,2) 对吗？',[turn(ab)]),ab);
 });
 
+test('回代追问带上相邻原题，换题、单独方程和新矩阵不借用原题',async()=>{
+  const {matrixHistory}=await code();
+  const turn=question=>({question,answer:'x=0,y=0'});
+  const sys='x+y=3，2x+3y=8', attempt='我算 x=1，y=x+2=2 对吗？';
+  for (const question of [attempt,'先消元得 y=2，再代入得 x=3-y 对吗？','我算 x=3-y，y=2 对吗',
+    'x=1⇒y=x+1 对吗？','我算 x=y=1 对吗？','请检查 y=2; x=3-y']) {
+    assert.equal(matrixHistory(question,[turn(sys)]),sys,question);
+    assert.deepEqual(matrixHistory(question,[sys,attempt].map(turn)),[sys,attempt]);
+    assert.equal(matrixHistory(question,[sys,'换题'].map(turn)),undefined);
+  }
+  const sub='x₁+x₂=3，x₁-x₂=-1';
+  assert.equal(matrixHistory('x₂=2，x_{1}=3-x₂ 对吗？',[turn(sub)]),sub);
+  for(const question of ['x=3-y，y=2','x+y=1，x-y=2 对吗','换题，'+attempt,
+    'A=[1 0;0 1]，b=(3,2)，'+attempt,sys+'，'+attempt]) {
+    assert.equal(matrixHistory(question,[turn(sys)]),undefined,question);
+  }
+});
+
 test('复核旧讲解只取选中轮次与它实际依赖的学生问题', async () => {
   const { replyReview } = await code();
   const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';

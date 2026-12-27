@@ -121,6 +121,12 @@ class Work:
                         '候选不满足方程组不能推出方程组无解。满足全部方程不能直接推出是唯一解。'
                         '没有书写推导不算错误，不能猜测学生使用了哪一步消元。',
             }
+            if inline := self.equation_trial.get('inline'):
+                group = data['方程组代回']
+                group['回代核对'] = inline
+                group['说明'] += ('区分最后的数值和回代推理。equality 表示原稿中的等号不成立，'
+                                'deduction 表示推论缺少条件，consistent 只说明逐个等号代入相符。'
+                                '分别说明原方程和原稿是否成立，引用具体错式或缺少的条件，不能笼统判为全对或全错。')
         if self.partial_trial:
             p = self.partial_trial
             data['部分取值核对'] = {

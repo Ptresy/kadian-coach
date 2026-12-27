@@ -162,11 +162,16 @@ function matrixTurn(text: string) {
   const needsPair = fitTrial && /最小二乘|列空间|残差|[pr]\s*[=＝]/.test(plain);
   // A proposed x=…,y=… also contains two equal signs. Require a
   // verification request, and keep a new system separate from a trial.
-  const point = plain.replaceAll('＝','=').replace(/\s/g,'').replace(/^[\u4e00-\u9fff:：]+/,'');
+  const point = plain.replaceAll('＝','=').replace(/\r?\n/g,',').replace(/\s/g,'').replace(/^[\u4e00-\u9fff:：]+/,'');
+  // A named substitution can refer to a different coordinate on the
+  // right. It must still start with an assignment and explicitly ask
+  // for verification. A bare system starts a new conversation context.
+  const substitution = /^(?:x(?:_?\{?[1-4]\}?|[₁-₄])?|[yzw])=/.test(point)
+    && /(?:[,，;；、⇒⟹=]|=>)[\u4e00-\u9fff∴:：]*(?:x(?:_?\{?[1-4]\}?|[₁-₄])?|[yzw])=/.test(point);
   const trial = !changed && !fitInput && !needsPair && !/特征|向量|[AB]\s*[=＝]/.test(plain)
     && /核对|验算|检验|验证|检查|判断|是否|对不对|吗|满足/.test(plain)
-    && /^(?:(?:x(?:_?\{?[1-4]\}?|[₁-₄])?|[yzw])=[(+−.\d\\\[\-]|\([xyzw\d₁-₄_,，{}]+\)=|[(\[][+−.\d\\\-])/.test(point)
-    && !/[+\-*][\d.]*[xyzw]|[xyzw][+\-]/.test(point);
+    && (substitution || /^(?:(?:x(?:_?\{?[1-4]\}?|[₁-₄])?|[yzw])=[(+−.\d\\\[\-]|\([xyzw\d₁-₄_,，{}]+\)=|[(\[][+−.\d\\\-])/.test(point)
+      && !/[+\-*][\d.]*[xyzw]|[xyzw][+\-]/.test(point));
   return { explicit, follow: follow && !changed, repeat, system, trial, vectors, vectorGoal, fitInput, fitGoal, needsPair };
 }
 

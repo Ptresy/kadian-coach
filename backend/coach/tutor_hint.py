@@ -202,6 +202,14 @@ def _system_task(task):
                             '这一步用到了哪一条等式？其他行也能同时满足吗？')
         return hint('看看剩余变量出现在哪里','逐列检查，哪些未知数在每个方程里系数都为零？',
                     '改变这样的分量，会改变任意一行的结果吗？')
+    if inline := work.equation_trial.get('inline'):
+        if inline['state']=='equality':
+            i=next(i for i,row in enumerate(inline['rows'],1) if not row['equal'])
+            return hint(f'先看你写的第 {i} 个式子','把你算出的数代回这一小段，按从左到右的顺序逐个比较等号两侧。',
+                        '即使最后的数能代回原方程，每个中间等号也都成立吗？')
+        if inline['state']=='deduction':
+            return hint('区分选择和推论',f"回到你写的第 {inline['index']} 个式子。只保留前面的条件，试试能不能换一个取值。",
+                        '这一步是前面必然推出的，还是为了构造一组解而选的？')
     rows=work.equation_trial['matches']
     if not all(rows):
         i=rows.index(False)+1

@@ -4,6 +4,7 @@ import { api } from './api';
 import WorkLink from './WorkLink';
 import { reference } from './worksheetRows';
 import { MathBlock } from './components';
+import { SubstitutionCheck } from './SubstitutionCheck';
 import { isPair, type DetailProps, type Props, type Result } from './checkResult';
 export type { CheckBody } from './checkResult';
 
@@ -54,6 +55,7 @@ function SimpleResult({result, calculate, reading}: Pick<DetailProps, 'result' |
       {result.partialTrial && <MathBlock value={result.partialTrial.values} />}
       <MathBlock value={result.answer} />
       <p>{result.reason}</p>
+      {result.equationTrial?.inline && <SubstitutionCheck work={result.equationTrial.inline}/>}
       {!!(result.frames.length || result.details.length) && (
         <details className="site-original" onToggle={e => reading(e.currentTarget.open)}>
           <summary>查看文字步骤</summary>

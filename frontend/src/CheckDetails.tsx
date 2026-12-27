@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MathBlock } from './components';
+import { SubstitutionCheck } from './SubstitutionCheck';
 import { VectorForm, VectorRows } from './VectorForm';
 import { QRForm, QRSteps } from './QRForm';
 import { VectorMenu, ProjectionResult } from './VectorGeometry';
@@ -146,7 +147,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           {inputs.map((expr, i) => <MathBlock key={i} value={present(expr)} />)}
         </div>
         {proposal && <div className="trial-coordinates">
-          <span>你写的值</span>
+          <span>{trial?.inline ? '按你的算式回代' : '你写的值'}</span>
           {proposal.values.split(',\\quad ').map(value=><MathBlock inline key={value} value={value}/>)}
           {partial && <span>还没填 <MathBlock inline value={partial.missing.join(',')} /></span>}
         </div>}
@@ -169,6 +170,10 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
         {result.qr?.factors.length ? <div ref={picker}><Factors qr={result.qr}/></div>
           : !partial?.feasible && <MathBlock value={present(result.answer)} />}
         <p>{result.reason}</p>
+        {trial?.inline && <>
+          <SubstitutionCheck work={trial.inline}/>
+          <h4 className="original-equations">再核对原方程</h4>
+        </>}
         {trial && <div className="equation-status" role="group" aria-label="逐式代回">
           {trial.matches.map((ok,i) => <button type="button" key={i} data-match={ok} aria-pressed={i===index}
             aria-label={'第 '+(i+1)+' 式，'+(ok?'成立':'不成立')}
@@ -181,7 +186,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           </button>)}
         </div>}
         {result.system && <button type="button" className="trial-entry" onClick={start}>
-          {partial?.feasible ? '接着填其余变量' : proposal ? '修改数值再验' : '代入我算的值'}<ChevronRight size={16}/>
+          {partial?.feasible ? '接着填其余变量' : trial?.inline ? '只改数值再验' : proposal ? '修改数值再验' : '代入我算的值'}<ChevronRight size={16}/>
         </button>}
         {result.qrTrial && <>
           <QRSteps trial={result.qrTrial} choose={step=>{
