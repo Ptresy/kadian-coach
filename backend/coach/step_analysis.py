@@ -246,9 +246,13 @@ def _interpret(data, material, *, audit=None):
         prose,
     )
     if verified and (finding == 'error' or conflict or (differs and finding != 'clear')):
+        if audit is not None:
+            audit['verdict_issue'] = 'classification' if finding == 'error' else 'wording' if conflict else 'method'
         return reject('verdict_conflict', 0, 'clear')
     if expected is not None:
         if finding != material['规则结论']:
+            if audit is not None:
+                audit['verdict_issue'] = 'classification'
             return reject('verdict_conflict')
         if number != expected:
             if audit is not None:
@@ -551,6 +555,7 @@ def analyze(settings, material, *, before_cloud=None):
             **({'format_detail': audit['format_detail']} if reason and 'format_detail' in audit else {}),
             **({'format_shape': audit['format_shape']} if reason and 'format_shape' in audit else {}),
             **({'reference_issue': audit['reference_issue']} if reason and 'reference_issue' in audit else {}),
+            **({'verdict_issue': audit['verdict_issue']} if reason and 'verdict_issue' in audit else {}),
         },
         'model': settings[1],
         'provider': 'UniPortAI',

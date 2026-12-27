@@ -27,7 +27,7 @@ _CLAIM = re.compile(
 _ORTHOGONAL = re.compile(
     r'(?:u[与和]v|v[与和]u|两(?:个)?向量)(?:是)?(?P<negative>不)?(?:相互|互相)?(?:正交|垂直)(?:的)?(?=$|[。，,！；;!.])'
 )
-_CONDITION = re.compile(r'如果|假如|假设|若|当|例如|比如|举例|改成|反例|试试|设想|是否')
+_CONDITION = re.compile(r'如果|假如|假设|若|当|例如|比如|举例|改成|反例|试试|设想|是否|只有|除非|新(?:的)?残差')
 _OTHER_DOT = re.compile(r'^(?:u·v|v·u|vᵀu|点积|内积)$')
 
 
@@ -120,6 +120,12 @@ def screen(facts, text):
     s = re.sub(r'\^(?:\{T\}|T)', 'ᵀ', s)
     s = re.sub(r'\^(?:\{2\}|2(?!\d))', '²', s.replace('||', '‖'))
     s = re.sub(r'[<〈⟨]([uv]),([uv])[>〉⟩]', r'\1·\2', s)
+    if residual := facts.get('b−p'):
+        from .fit_statements import grounded
+        zero = not any(Fraction(t) for t in residual)
+        s = grounded(s, zero, least_squares='x' in facts)
+        if s is None:
+            return None
     if 'uᵀv' in facts:
         perpendicular = Fraction(facts['uᵀv']) == 0
         for match in _ORTHOGONAL.finditer(s):
@@ -130,7 +136,7 @@ def screen(facts, text):
         agrees = _agrees(match, facts)
         if agrees is None:
             continue
-        if match['residual'] and not agrees:
+        if (match['residual'] or match['name']=='残差') and not agrees:
             # A new point in a counterexample or a self-check is not the
             # student's submitted point, even when separated by a comma.
             prefix = re.split(r'[。；;！!]', s[:match.start()])[-1]

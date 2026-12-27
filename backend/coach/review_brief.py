@@ -20,7 +20,8 @@ def messages(material, task):
     if 'x' in facts:
         focus = (
             '系数为 x，投影为 p=Ax。结合一个内积说明 r=b−Ax 与列空间正交。'
-            '用勾股关系解释改变系数为什么不能减小误差。不要强求 Ax=b，也不要默认系数唯一。'
+            '用勾股关系说明改成 x+h 后，误差平方是在原值上加 ‖Ah‖²。'
+            '最小二乘只要求 Aᵀr=0。请按给出的 r 判断原方程是否有精确解，不要默认系数唯一。'
         )
         ask = '若把系数改为 x+h，误差平方会怎样变？'
     elif 'b−p' in facts:
@@ -54,6 +55,7 @@ def messages(material, task):
         '请解释以上已核验结果，只返回一个 JSON 对象，首字符为 {，末字符为 }。'
         '只使用 ' + '、'.join(review_format.FIELDS) + ' 四个键。'
         '直接说公式和数值，不引用原稿编号、步号或行号，不要叙述学生先后做了什么。'
+        'issue 只写检验条件，explanation 讲清原理，四项都不重新裁定学生对错。'
         '不要输出其他文字。'
     )
     return instruction, question

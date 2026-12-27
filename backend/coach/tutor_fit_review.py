@@ -36,6 +36,7 @@ _NOT_ASSERTION = re.compile(
     r'不同于|而非|并非|并不是|未必|不一定|不是说|不是指|不能说|所谓|据说|取另|试试|反例|假定|是否|是不是|能否|你的猜测|你原来|原稿|你写|候选|假使|对比|比较|考虑|'
     r'不应|不可以|不能|不要|不妨|别把|错在|扰动|一个例子|暂取|临时|初始|迭代|近似|精确到|约为|保留|'
     r'误区|误算|有人|反证|不成立|不满足|有误|错解|不正确|不对|不合适|应排除|可以排除|否定|不可能|被否定|'
+    r'只有|除非|新(?:的)?残差|新投影|新系数|另一组|假定|另一个|'
     r'(?:令|设|取)(?:x|p|r)=|而不是|不是(?:正确的?|最小二乘|答案|投影|残差|解|[xpr]=|Ax=)|[？?]'
 )
 _COLUMN_CLAIM = re.compile(
@@ -121,7 +122,10 @@ def _different(match, a, p, r):
 def conflict(evidence, text):
     a = tuple(tuple(map(Fraction, row)) for row in evidence['矩阵'])
     p, r = (tuple(map(Fraction, evidence[key])) for key in ('投影','正向残差'))
-    s = _clean(text)
+    from .fit_statements import grounded
+    s = grounded(_clean(text), not any(r), least_squares=True)
+    if s is None:
+        return '原方程是否能精确满足或残差是否为零的说法'
     for clause in re.split(r'[。！!；]|(?<![0-9])\.(?![0-9])', s):
         if _NOT_ASSERTION.search(clause):
             continue
