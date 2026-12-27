@@ -7,7 +7,7 @@ import AnswerMath from './AnswerMath';
 
 type Review = {
   kind: 'review';
-  scope: 'eigen' | 'polynomial' | 'fit' | 'normal' | 'calculation';
+  scope: 'eigen' | 'polynomial' | 'fit' | 'normal' | 'qr' | 'calculation';
   source: string;
   title: string;
   reason: string;
@@ -38,6 +38,8 @@ function Compared({ result }: { result: Review }) {
           <p>{result.reason}</p>
           <p className="audit-limit">{result.scope === 'calculation'
             ? '这里只重算了原题，请对照上方讲解检查过程。'
+            : result.scope === 'qr'
+              ? '已用原矩阵重算。复核只覆盖明确的列关系和能成对读出的精确 Q、R。等价分解可以不同，其余推导请自行对照。'
             : result.scope === 'normal'
               ? '已按列重算 AᵀA 和 Aᵀb，只核对能读清的明确数值。'
             : result.scope === 'fit'

@@ -4,6 +4,10 @@
 
 云端试用：[打开卡点教练](https://112.126.95.49/kadian/)。源码仓库：[mian309/kadian-coach](https://github.com/mian309/kadian-coach)（公开）。服务器部署、更新与回滚见 [部署说明](docs/server-deployment.md)。
 
+## v1.43.1 复核 AI 的列关系和 QR 分解
+
+给 AI 提供原矩阵中成比例的列及其实际倍数，答复后再次复算。明确写成相等的列会和原数据逐行核对。成对给出的精确 Q、R 会检查单位长度、正交性、三角结构和乘积。同步变号和合法的补全可以通过。可在历史答疑中点「复核讲解」，不扣次数、不改分。近似值、未写全的公式和无法确定含义的句子仍需对照原稿。
+
 ## v1.43.0 在 AI 答疑中逐列看正交化和 QR 分解
 
 打开 AI 答疑，在「本站验算」填入 A=[1 0;1 1;1 2]，可以选施密特正交化、标准正交基或 QR 分解。点列号看投影系数和单位化，点「核对」看正交性和乘回原矩阵。手机端切换 Q、R 不重复请求。列相关时按秩保留新方向，R 仍对应全部原列。支持最多 4×4 的实有理数矩阵，超出显示或计算限制时不猜测结果。相关课程见 [MIT 18.06SC 正交矩阵与施密特正交化](https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/orthogonal-matrices-and-gram-schmidt/)。

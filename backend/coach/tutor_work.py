@@ -37,6 +37,7 @@ class Work:
     fit_check: dict | None = field(default=None, repr=False, compare=False)
     residual_sign: int = 0
     qr: dict | None = field(default=None, repr=False, compare=False)
+    qr_data: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -96,8 +97,10 @@ class Work:
                     fit['题设'] = self.fit_check
         if self.qr:
             data['正交化复算'] = {
+                '请求': self.operation, '矩阵名': self.source.partition('=')[0], **(self.qr_data or {}),
                 '秩': self.qr['rank'], '无新方向的列': self.qr['skipped'],
-                '说明': '按原始列顺序，先减投影再单位化，零向量不单位化。U 的列是正交方向，Q 的列才是单位方向。'
+                '说明': '先复核原列关系。余量是零只说明没有新方向，原列未必相等。严格区分相等和成倍。'
+                        '按原始列顺序，先减投影再单位化，零向量不单位化。U 的列是正交方向，Q 的列才是单位方向。'
                         '紧凑 QR 只取秩个正交单位列。正交基可逐列乘非零常数，标准正交基须保持单位长度。'
                         'Q 的列变号时 R 的对应行也要变号。检验 QᵀQ=I 和 QR 等于原矩阵，不凭外观下结论。',
             }

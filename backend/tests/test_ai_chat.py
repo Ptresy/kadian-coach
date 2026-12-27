@@ -539,3 +539,30 @@ def test_recheck_old_response_is_read_only_and_rereads_the_actual_question(chat)
         assert value == {'kind':'unsupported'}
     assert not calls and usage == api.get(PATH).json()
     assert before == api.get('/api/progress').json() and api.get('/api/sessions').json() == []
+
+
+@pytest.mark.parametrize('text,reason', [
+    ('第2列等于第1列，因此不会增加新的方向。','第 2 列是第 1 列的 2 倍'),
+    ('Q=[1 0;0 1;1 0]，R=[1 2 3;0 1 1]。','长度平方'),
+    ('第 2 列是第 1 列的 2 倍。第 3 列要继续处理。',''),
+])
+def test_qr_response_rechecked_from_the_students_matrix_not_the_provider(chat, monkeypatch, text, reason):
+    api, calls, _ = chat
+    before=api.get('/api/progress').json()
+    monkeypatch.setitem(globals(),'ANSWER',text)
+    prior='B=[1 2 0;1 2 1;0 0 1]'
+    query='求 QR 分解'
+    posted=api.post(PATH,json={**ASK,'question':query,'history':[{'question':prior,'answer':'按另一个矩阵 A 来算。'}]})
+    assert posted.status_code==200
+    output=posted.json()
+    data=json.loads(json.loads(calls[0].content)['messages'][-1]['content'])['数值验算']['正交化复算']
+    assert data['原列关系']==['b_2=(2)×b_1，两列成比例但不相等']
+    response=api.post(PATH+'/check',json={'question':query,'previous':[prior],'reply':text}).json()
+    assert response['scope']=='qr'
+    if reason:
+        assert output['origin']=='site' and output['answer']==response['correction']
+        assert reason in output['answer'] and text not in output['answer'] and not output['truncated']
+    else:
+        assert not response['correction'] and 'origin' not in output and output['answer']==text
+    assert len(calls)==1 and output['remaining']==5
+    assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]

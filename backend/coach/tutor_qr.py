@@ -147,6 +147,28 @@ def _guide(a, f, label):
     return steps,columns
 
 
+def dependencies(a, label):
+    """Only original column identities. A zero residual need not mean equality."""
+    facts = []
+    for j in range(a.cols):
+        column = a[:, j]
+        if not any(column):
+            facts.append(f'第 {j+1} 列全为零')
+            continue
+        for i in range(j):
+            old = a[:,i]
+            if not any(old):
+                continue
+            k = next(k for k,x in enumerate(old) if x)
+            scale = column[k] / old[k]
+            if column == old * scale:
+                name = label.lower()
+                facts.append(f'{name}_{j+1}=({scale})×{name}_{i+1}，' +
+                             ('两列相等' if scale==1 else '两列成比例但不相等'))
+                break
+    return facts
+
+
 def decompose(task):
     a, op, label = task.a, task.operation, task.label
     f = factor(a)
@@ -190,4 +212,6 @@ def decompose(task):
         return None
     return Work(op, title, label+'='+tex(a), answer, reason,
                 tuple(formula for _,formula in steps), details=tuple(steps),
-                qr={'rank':rank, 'columns':columns, 'factors':actual, 'skipped':skipped})
+                qr={'rank':rank, 'columns':columns, 'factors':actual, 'skipped':skipped},
+                qr_data={'原矩阵': [[str(x) for x in row] for row in a.tolist()],
+                         '原列关系': dependencies(a,label)})
