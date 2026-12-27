@@ -36,6 +36,7 @@ class Work:
     vector_task: bool = False
     fit_check: dict | None = field(default=None, repr=False, compare=False)
     residual_sign: int = 0
+    qr: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -93,7 +94,14 @@ class Work:
                     fit['说明'] = '正向残差是本站以 b−Ax 复算的数值。系数不唯一时，其他产生同一投影的系数也成立。'
                 else:
                     fit['题设'] = self.fit_check
-        if self.vector_task or self.operation in FIT:
+        if self.qr:
+            data['正交化复算'] = {
+                '秩': self.qr['rank'], '无新方向的列': self.qr['skipped'],
+                '说明': '按原始列顺序，先减投影再单位化，零向量不单位化。U 的列是正交方向，Q 的列才是单位方向。'
+                        '紧凑 QR 只取秩个正交单位列。正交基可逐列乘非零常数，标准正交基须保持单位长度。'
+                        'Q 的列变号时 R 的对应行也要变号。检验 QᵀQ=I 和 QR 等于原矩阵，不凭外观下结论。',
+            }
+        if self.qr or self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {

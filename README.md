@@ -4,6 +4,10 @@
 
 云端试用：[打开卡点教练](https://112.126.95.49/kadian/)。源码仓库：[mian309/kadian-coach](https://github.com/mian309/kadian-coach)（公开）。服务器部署、更新与回滚见 [部署说明](docs/server-deployment.md)。
 
+## v1.43.0 在 AI 答疑中逐列看正交化和 QR 分解
+
+打开 AI 答疑，在「本站验算」填入 A=[1 0;1 1;1 2]，可以选施密特正交化、标准正交基或 QR 分解。点列号看投影系数和单位化，点「核对」看正交性和乘回原矩阵。手机端切换 Q、R 不重复请求。列相关时按秩保留新方向，R 仍对应全部原列。支持最多 4×4 的实有理数矩阵，超出显示或计算限制时不猜测结果。相关课程见 [MIT 18.06SC 正交矩阵与施密特正交化](https://ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/pages/least-squares-determinants-and-eigenvalues/orthogonal-matrices-and-gram-schmidt/)。
+
 ## v1.42.10 检查任取分量和回代的一致性
 
 方程组、线性组合、非零解和特征向量练习可先写「取 x₃=0」一类选择，再填其余分量或完整向量。本站检查选定值是否相容、是否只剩零向量、末行是否沿用了这次选择。选取只限定当前解，不会被计入对全部解都成立的独立方程。手机上可以点选定的值回看原稿。

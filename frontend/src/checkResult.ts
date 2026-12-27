@@ -12,6 +12,7 @@ export type MathWork = {
   geometry?: Geometry;
   fit?: { input: string; operation: string };
   eigen?: { matrix: string; values: string[] };
+  qr?: { rank:number; factors:string[]; columns:{start:number; direction:number}[]; skipped:number[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
 export type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |

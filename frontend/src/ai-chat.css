@@ -1247,6 +1247,19 @@ dialog.tutor-window[data-compact='true'] {
 .site-check .site-answer.issue {background:#fff6e8; box-shadow:inset 3px 0 #ac560f;}
 .site-answer.issue h3, .tutor-window .site-answer.issue .site-answer-label button {color:#904206;}
 .site-answer p,.site-walk p {font-size:14px; line-height:1.65;}
+.qr-tabs,.qr-columns {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); gap:5px; margin:6px 0 10px;
+}
+.tutor-window :is(.qr-tabs,.qr-columns) button {
+  border:1px solid #acd0c9; background:white; color:#13544d; padding:4px 2px; border-radius:9px;
+  font-weight:650; font-size:14px; min-height:44px; font-variant-numeric:tabular-nums;
+}
+.tutor-window :is(.qr-tabs,.qr-columns) button[aria-pressed=true] {
+  background:#056958; color:#fff; border-color:#056958;
+}
+.qr-factor {min-width:0; color:#0c3535; padding-block:2px 5px;}
+.site-check .qr-factor .math-block {font-size:17px; overflow-x:auto; overscroll-behavior-x:contain;}
+.tutor-window :is(.qr-tabs,.qr-columns) button:focus-visible {outline:2px solid #075647; outline-offset:2px;}
 .site-answer .eigen-pick {
   display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; border-top:1px solid #bfded3;
   padding-top:11px; font-size:14px; line-height:1.55;

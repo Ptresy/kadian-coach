@@ -86,12 +86,42 @@ function useRevealChoices(result: MathWork | MatrixChoices) {
   return picker;
 }
 
+type OrthogonalWork = NonNullable<MathWork['qr']>;
+
+function Factors({ qr }: { qr: OrthogonalWork }) {
+  const [selected, select] = useState(0);
+  const current = qr.factors[selected] ?? qr.factors[0];
+  return <>
+    {qr.factors.length > 1 && <div role="group" aria-label="查看分解结果" className="qr-tabs">
+      {['Q · 单位列', 'R · 系数'].map((label,i)=>
+        <button key={label} type="button" aria-pressed={i===selected} onClick={()=>select(i)}>{label}</button>)}
+    </div>}
+    <div aria-live="polite" aria-atomic="true" className="qr-factor">
+      <MathBlock key={current} value={readableColumns(current)} />
+    </div>
+  </>;
+}
+
+function ColumnSteps({ qr, index, count, choose }: {
+  qr:OrthogonalWork; index:number; count:number; choose:(i:number)=>void;
+}) {
+  const verify = qr.rank ? count - 2 : count;
+  return <div className="qr-columns" role="group" aria-label="按原矩阵的列查看正交化">
+    {qr.columns.map(({start,direction},i)=>
+      <button type="button" key={i} aria-label={'查看第 '+(i+1)+' 列'+(!direction?'，没有新方向':'')}
+        aria-pressed={index>=start && index<(qr.columns[i+1]?.start ?? verify)}
+        onClick={()=>choose(start)}>列 {i+1}</button>)}
+    {qr.rank>0 && <button type="button" aria-pressed={index>=verify}
+      onClick={()=>choose(verify)} aria-label="核对正交性和乘积">核对</button>}
+  </div>;
+}
+
 function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
   const [index, setIndex] = useState(0);
   const panel = useRef<HTMLElement>(null);
   const picker = useRevealChoices(result);
   const frames = result.frames;
-  const present = (s: string) => result.geometry || result.fit ? readableColumns(s) : s;
+  const present = (s: string) => result.geometry || result.fit || result.qr ? readableColumns(s) : s;
   const plot = result.geometry?.picture;
   const inputs = result.source.split(',\\quad ');
   const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
@@ -127,7 +157,8 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
             panel.current?.scrollIntoView({ block: 'center' });
           }}>看演算<ChevronDown size={16} /></button>}
         </div>
-        <MathBlock value={present(result.answer)} />
+        {result.qr?.factors.length ? <div ref={picker}><Factors qr={result.qr}/></div>
+          : <MathBlock value={present(result.answer)} />}
         <p>{result.reason}</p>
         {result.fit && <div ref={picker} className="fit-controls">
           {result.vector?.fit && <button type="button" className="fit-entry" onClick={start}>
@@ -159,6 +190,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
       </section>
       {item && (
         <section ref={panel} tabIndex={-1} className="site-walk" aria-label="验算过程">
+          {result.qr && <ColumnSteps qr={result.qr} index={index} count={steps.length} choose={setIndex}/>}
           <div className="site-walk-nav">
             <button type="button" aria-label="上一步验算" disabled={!index} onClick={() => setIndex(index - 1)}>
               <ChevronLeft size={18} />上一步
@@ -169,7 +201,8 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           </div>
           <div aria-live="polite" aria-atomic="true">
             <p>{item.caption}</p>
-            {item.action && <MathBlock value={present(item.action)} />}
+            {item.action && (result.qr ? item.action.split(',\\quad ').map((part,i)=>
+              <MathBlock key={index+'-'+i} value={present(part)} />) : <MathBlock value={present(item.action)} />)}
             {frames[index] && <RowBoard rows={frames[index].rows} changed={frames[index].changed} split={result.split} />}
           </div>
         </section>

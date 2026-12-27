@@ -33,7 +33,11 @@ _ARRAY = re.compile(r'\[\s*\[[^\[\]]+\](?:\s*,\s*\[[^\[\]]+\])*\s*\]|\[[^\[\]]+\
 _OMIT = re.compile(
     r'请问|帮我|如何计算|计算一下|怎么求|如何求|求一下|计算|求出|求解|请|求|已知|给定|是多少|等于多少|为多少|怎么算|多少|算一下|的|呢|[\s。？?，,：:!！]'
 )
+_QR_FACTOR = re.compile(r'^(?:那么|那)?(?:它的?|对应的?)?(?:请)?(?:求出|求|给出|写出|查看|看)?(?:矩阵)?([QR])(?:矩阵)?(?:是多少|是什么|怎么算|怎么求)?呢?[?？。]?$')
 _OPS = {
+    'qr': r'(?:紧凑|经济型|薄|简化)?(?i:QR)\s*(?:分解|因式分解)?',
+    'orthonormal': r'(?:列空间的?)?(?:一组)?(?:标准正交基|规范正交基|单位正交基)|(?:列向量的?)?(?:标准正交化|正交单位化)',
+    'orthogonalize': r'(?:列空间的?)?(?:一组)?正交基|(?:列向量的?)?(?:(?:施密特|施米特|格拉姆[-·]?施密特|(?i:gram[- ]?schmidt))的?)?正交化',
     'det': '行列式(?:的值)?|det',
     'rank': '秩|rank|r|R',
     'inverse': r'逆矩阵|逆|求逆|inv|\*\*-1',
@@ -107,6 +111,10 @@ def _op(value, variable):
         if marker.count('#') != 1:
             continue
         marker = _OMIT.sub('', marker).replace('矩阵', '')
+        if op in ('qr', 'orthogonalize', 'orthonormal'):
+            marker = re.sub(r'^(?:给出|写出|对|将|把|给)?(?:其)?', '', marker)
+            marker = re.sub(r'(?:进行|做|作|做一次|化为|求一组)#$', '#', marker)
+            marker = re.sub(r'列向量#$', '#', marker)
         if marker in {'#', '#' + variable, variable + '#', '#(' + variable + ')'}:
             return op
     return None
@@ -410,7 +418,8 @@ def read_task(question, previous=()):
         target = bool(_FIXED_VALUE.search(_eigen_text(text)))
         if '=' in text and not (previous and (target or 'det' in text or '|' in text or r'\lvert' in text)):
             return _equations(text)
-        if previous and (target or re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]', text)):
+        factor = _QR_FACTOR.fullmatch(re.sub(r'\s+', '', text))
+        if previous and (target or factor or re.search(r'那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]|(?i:QR)|正交化|正交基|正交单位化', text)):
             # Resolve only a contiguous chain of requests about the same original
             # matrix. No assistant text, guesses across a topic change or label swaps.
             prior = read_task(previous[-1], previous[-4:-1])
@@ -423,8 +432,10 @@ def read_task(question, previous=()):
                     return None
                 pair = _pair_task(prior.label[0] + '=@,' + prior.label[1] + '=~,' + expr, prior.a, prior.b)
                 return replace(pair, carried=True) if pair else None
-            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace', 'candidate')):
-                marker = re.sub(r'那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
+            if factor and prior and prior.operation in ('qr','qr_q','qr_r'):
+                return replace(prior, operation='qr_'+factor[1].lower(), carried=True)
+            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace', 'candidate', 'qr_q', 'qr_r')):
+                marker = re.sub(r'那么|那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
                 if prior.operation in ('eigenspace', 'candidate') and _FIXED_VALUE.fullmatch(
                     _eigen_text(re.sub(r'呢?[?？。]?$', '', marker.strip()).strip())

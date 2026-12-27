@@ -52,7 +52,7 @@ def _details(task, result):
 
 def _choose_matrix(task, question):
     a = task.a
-    actions = ['秩', '行最简形', '转置', '零空间', '转置乘自身', '自身乘转置']
+    actions = ['秩', '行最简形', '转置', '零空间', '施密特正交化', '标准正交基', 'QR 分解', '转置乘自身', '自身乘转置']
     if a.rows == a.cols:
         actions = ['行列式', '逆矩阵', *actions, '迹', '特征值', '特征多项式', '特征方程',
                    '特征向量', '相似对角化', '平方', '立方']
@@ -154,6 +154,8 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     except (ArithmeticError, TypeError, ValueError, sp.matrices.exceptions.MatrixError):
         return unavailable
     extra = {}
+    if result.qr:
+        extra['qr'] = result.qr
     if task.fit_pair:
         extra['fit'] = {'input': fit_input(task), 'operation': task.operation}
         option = {

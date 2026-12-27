@@ -99,6 +99,19 @@ test('只有连续追问才带上最近的矩阵原文，不附带助手回复�
   assert.equal(trail[0].question,'旧题');
 });
 
+test('正交化和 QR 追问沿用原矩阵，不带入向量、助手答案或新话题', async () => {
+  const { matrixHistory } = await code();
+  const turn = question => ({question,answer:'另一个矩阵 B=[8 0;1 3]'});
+  const a='A=[1 0;1 1;1 2]';
+  for (const name of ['求 QR 分解','正交化','给出列空间的一组标准正交基','求正交单位化']) {
+    assert.equal(matrixHistory(name,[turn(a)]),a);
+    assert.equal(matrixHistory(name,[turn('u=(1,2),v=(2,1)')]),undefined);
+    assert.equal(matrixHistory(name,[turn(a),turn('换题')]),undefined);
+  }
+  assert.deepEqual(matrixHistory('求R',[a,'求QR分解','求Q'].map(turn)), [a,'求QR分解','求Q']);
+  assert.equal(matrixHistory('求 [0 1;1 0] 的 QR 分解',[turn(a)]),undefined);
+});
+
 
 test('short vectors are not new source matrices, and explanations reuse only the relevant question', async () => {
   const { matrixHistory, nextQuestions } = await code();
