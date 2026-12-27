@@ -8,10 +8,27 @@ _SCORE = re.compile(r'\d\s*(?:分(?!之|量|别)|[%％])|(?:得分为?|评分为
 
 
 class InvalidReview(ValueError):
-    def __init__(self, code, detail=None):
+    def __init__(self, code, detail=None, *, shape=None):
         super().__init__(code)
         self.code = code
         self.detail = detail
+        self.shape = shape
+
+
+def _prefix_shape(text):
+    # Only a fixed label may cross the request boundary, even on malformed
+    # content. Never strip a preamble and reuse whatever JSON might follow.
+    if text.startswith(('{', '[')):
+        return None
+    if text.startswith('\x60\x60\x60'):
+        return 'malformed_fence'
+    if text.startswith('<'):
+        return 'markup'
+    if text[:1] in ('｛', '【', '「', '“'):
+        return 'typographic'
+    if '{' in text:
+        return 'prefixed_object'
+    return 'non_object'
 
 
 def _syntax_category(error):
@@ -65,7 +82,7 @@ def response(raw):
             raise InvalidReview('invalid_escape') from None
         if exc.msg == 'Extra data':
             raise InvalidReview('multiple') from None
-        raise InvalidReview('invalid_json', _syntax_category(exc)) from None
+        raise InvalidReview('invalid_json', _syntax_category(exc), shape=_prefix_shape(content)) from None
     except (UnicodeError, RecursionError, OverflowError):
         raise InvalidReview('invalid_json') from None
     if not isinstance(data, dict):
