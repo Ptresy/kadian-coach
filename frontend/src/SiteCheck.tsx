@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Calculator, ChevronLeft, ChevronRight, Lightbulb, LoaderCircle } from 'lucide-react';
 import { api } from './api';
+import WorkLink from './WorkLink';
+import { reference } from './worksheetRows';
 import { MathBlock } from './components';
 import { isPair, type DetailProps, type Props, type Result } from './checkResult';
 export type { CheckBody } from './checkResult';
@@ -80,7 +82,7 @@ function SimpleResult({result, calculate, reading}: Pick<DetailProps, 'result' |
   );
 }
 
-export default function SiteCheck({ body, sample, calculate, canReselect, editor }: Props) {
+export default function SiteCheck({ body, sample, calculate, canReselect, editor, worksheet }: Props) {
   const [result, setResult] = useState<Result>();
   const [failure, setFailure] = useState('');
   const [trial, setTrial] = useState(0);
@@ -114,6 +116,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         ? ('context' in body
           ? body.context.steps.length ? '根据题目和 ' + body.context.steps.length + ' 步原稿' : '仅根据题目'
           : '本站提示') + '，不发给云端 AI，不提交作答。'
+        : !free ? '本站核对，不发给云端 AI，不改分。'
         : editor.open || (result?.kind==='math' && result.system)
         ? '仅本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
       {!editor.open && result?.kind === 'math' && result.fit ? (
@@ -144,14 +147,16 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>{body.hint?'正在准备提示…':'正在验算…'}</p>
       ) : result.kind === 'hint' ? (
         <div className="next-hint" role="status">
-          <h4>{result.title}</h4>
+          <h4>{result.line ? result.title.replace('第 ' + result.line + ' 步', reference(worksheet, result.line)) : result.title}</h4>
           {'context' in body && result.line>0 && body.context.steps[result.line-1] &&
             <blockquote>{body.context.steps[result.line-1]}</blockquote>}
+          {result.line > 0 && <WorkLink sheet={worksheet} line={result.line} />}
           <p>{result.action}</p>
           <details>
             <summary>做完这一步，怎么自检？</summary>
             <p>{result.prompt}</p>
           </details>
+          {!result.line && <WorkLink sheet={worksheet} line={0} />}
         </div>
       ) : body.hint ? (
         <div className="site-examples" role="status">
@@ -176,11 +181,12 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         )
       ) : result.kind === 'draft' ? (
         <section className={'chat-check ' + result.check.state}>
-          <span>草稿核对{result.check.line ? ' · 第 ' + result.check.line + ' 步' : ''}</span>
+          <span>草稿核对{result.check.line ? ' · ' + reference(worksheet, result.check.line) : ''}</span>
           <strong>{result.check.title}</strong>
           {'context' in body && result.check.line > 0 && (
             <blockquote>{body.context.steps[result.check.line - 1]}</blockquote>
           )}
+          <WorkLink sheet={worksheet} line={result.check.line} />
           <p>{result.check.detail}</p>
         </section>
       ) : (
@@ -197,7 +203,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
           {free ? <><p>{body.question}</p>{body.previous && (Array.isArray(body.previous)
             ? body.previous.map((q,i) => <p key={i}>前文 {i+1} · {q}</p>)
             : <p>上一问 · {body.previous}</p>)}</>
-            : body.context.steps.map((s, i) => <p key={i}>{i + 1}. {s}</p>)}
+            : body.context.steps.map((s, i) => <p key={i}>{reference(worksheet, i + 1)} · {s}</p>)}
         </details>
       )}
     </section>

@@ -32,6 +32,7 @@ export type CheckBody = ({ question: string; previous?: string | string[] } |
 
 export type Props = {
   body: CheckBody;
+  worksheet?: import('./worksheetRows').Worksheet;
   sample: (s: string) => void;
   calculate: (operation?: string, source?: string, preserve?: boolean) => void;
   canReselect: boolean;

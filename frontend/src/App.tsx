@@ -105,6 +105,7 @@ import VariantEntry from "./VariantEntry";
 import { TutorDock } from "./TutorDock";
 import { ChatSyncProvider } from "./ChatSyncProvider";
 import { exerciseTopic } from "./aiChat";
+import { worksheetRows } from "./worksheetRows";
 
 import { StudyDrafts, workKey } from "./studyDrafts";
 import { useWorkDraft } from "./useWorkDraft";
@@ -284,6 +285,17 @@ export default function App() {
     box?.focus({preventScroll: true});
     box?.scrollIntoView({block: 'nearest'});
   });
+  const revisitStep = (index: number) => {
+    const box = stepFields.current[index];
+    const version = workVersion.current;
+    // Wait for the modal to close. Don't advance, rewrite or submit any line.
+    requestAnimationFrame(() => {
+      if (!box?.isConnected || box.disabled || stepFields.current[index] !== box ||
+          version !== workVersion.current || box.value !== steps[index]) return;
+      box.focus({preventScroll:true});
+      box.scrollIntoView({block:"center", behavior:"instant"});
+    });
+  };
   // On Android the keyboard can reduce the WebView after the initial focus
   // scroll. Keep the edited line above the fixed mobile navigation.
   useEffect(() => {
@@ -2519,6 +2531,8 @@ export default function App() {
         </div>
       )}
       {ready && user && <TutorDock key={user.id} archiveKey={drafts.chatPrefix} hidden={sidebar || page==='practice'}
+        worksheet={page==='workspace' && exercise && (!uploadId || confirmed)
+          ? worksheetRows(steps, busy || atRevisionLimit ? undefined : revisitStep) : undefined}
         topic={page==='workspace' && exercise
           ? exerciseTopic(exercise,steps,!!uploadId && !confirmed,guideVisit,uploadId) : undefined}/>}
       {sourceModal}

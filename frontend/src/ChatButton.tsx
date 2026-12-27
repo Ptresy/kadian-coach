@@ -4,7 +4,10 @@ import type { Topic } from './aiChat';
 import './chat-button.css';
 
 export type Position = { left: boolean; top: number };
-export type DockProps = { topic?: Topic; archiveKey: string; hidden?: boolean; paper?: boolean };
+export type DockProps = {
+  topic?: Topic; archiveKey: string; hidden?: boolean; paper?: boolean;
+  worksheet?: import('./worksheetRows').Worksheet;
+};
 
 export function Bubble({
   initial,

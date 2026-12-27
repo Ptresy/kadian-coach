@@ -51,14 +51,17 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check(!posts.length,'sent before confirmation');
     await click('确认发送');
     await button('带我验算').waitFor();
+    await button('回到原稿第 1 步').waitFor();
     await shot('issue');
     await click('带我验算');
     check((await input.inputValue()).includes('第 1 步')&&posts.length===1,'prompt auto-sent');
     await input.fill('');
-    await click('收起 AI 答疑');
+    await click('回到原稿第 1 步');
+    await page.waitForFunction(()=>document.activeElement?.id==='work-step-0');
     await work.fill('x=(1,2)');
     await open();
     check(!await button('带我验算').count(),'offered stale step');
+    check(!await page.locator('.chat-work-link').count(),'bound old answer to changed draft');
     await input.fill('我改成这样呢？');
     await click('发送问题');
     await button('确认发送').waitFor();
@@ -71,6 +74,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
     await page.reload();await open();
     await page.locator('.chat-check.ok').waitFor();
     check(await page.locator('.chat-check').count()===2,'lost historical checks');
+    check(!await page.locator('.chat-work-link').count(),'linked historical response to editor');
     await page.setViewportSize({width:320,height:568});
     await shot('reload');
     check(!submissions&&!errors.length&&!await page.locator('.katex-error').count(),'chat changed grading or display');

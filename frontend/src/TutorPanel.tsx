@@ -36,6 +36,8 @@ import { CONTINUE_QUESTION, makeRequest, matrixHistory, questionLines, nextQuest
 import ReplyReview from './ReplyReview';
 import AnswerMath from './AnswerMath';
 import ChatComposer from './ChatComposer';
+import WorkLink from './WorkLink';
+import { matchWorksheet, reference, type Worksheet } from './worksheetRows';
 import {
   ChatArchive,
   fallbackCheck,
@@ -86,24 +88,26 @@ function QuestionText({ text, original = false }: { text: string; original?: boo
   );
 }
 
-function CheckSummary({ check, free }: { check: DraftCheck; free: boolean }) {
+function CheckSummary({ check, free, sheet }: { check: DraftCheck; free: boolean; sheet?: Worksheet }) {
   return (
     <section className={'chat-check ' + check.state} aria-label={free ? '数值验算' : '提问时的草稿核对'}>
-      <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · 第 ' + check.line + ' 步' : ''}</span>
+      <span>{free ? '数值验算' : '草稿核对'}{check.line ? ' · ' + reference(sheet, check.line) : ''}</span>
       <strong>{check.title}</strong>
       {free ? <div className="chat-checked-math"><AnswerMath text={check.detail} /></div> : <p>{check.detail}</p>}
+      {!free && check.line > 0 && <WorkLink sheet={sheet} line={check.line} />}
     </section>
   );
 }
 
-function ResponseText({ text, check, free, site, review }: {
+function ResponseText({ text, check, free, site, review, sheet }: {
+  sheet?: Worksheet;
   text: string; check?: DraftCheck; free: boolean; site: boolean; review?: ReplyReviewBody;
 }) {
   const [copy, setCopy] = useState('');
   return (
     <div className="chat-reply">
       {check && <>
-        <CheckSummary check={check} free={free}/>
+        <CheckSummary check={check} free={free} sheet={sheet}/>
         <span className="chat-source">{site ? <><Calculator size={14}/>本站重新验算</> : <><Sparkles size={14}/>AI 讲解</>}</span>
       </>}
       <AnswerMath text={text} />
@@ -126,7 +130,7 @@ function ResponseText({ text, check, free, site, review }: {
   );
 }
 
-function TopicPreview({ topic, mode }: { topic: Topic; mode: Mode }) {
+function TopicPreview({ topic, mode, sheet }: { topic: Topic; mode: Mode; sheet?: Worksheet }) {
   return (
     <div className="chat-preview">
       <p>{topic.prompt}</p>
@@ -135,7 +139,9 @@ function TopicPreview({ topic, mode }: { topic: Topic; mode: Mode }) {
       {mode === 'steps' && (
         <ol>
           {topic.steps.map((s, i) => (
-            <li key={i}>{s}</li>
+            <li key={i}>
+              {sheet && sheet.numbers[i] !== i + 1 && <small>原稿第 {sheet.numbers[i]} 步 · </small>}{s}
+            </li>
           ))}
         </ol>
       )}
@@ -200,6 +206,7 @@ function ChatWindow({
 export default function TutorPanel({
   initialPosition,
   topic: currentTopic,
+  worksheet,
   archiveKey,
   hidden = false,
   paper = false,
@@ -382,6 +389,22 @@ export default function TutorPanel({
     setOpen(false);
     show(undefined);
   };
+  // Never bind a historical draft, exam, pending OCR, or previous response
+  // to live text fields. The editor mapping stays out of API requests.
+  const sheet = !hidden && !paper && !recalled && worksheet && currentTopic &&
+    'exercise_id' in currentTopic.ref && !currentTopic.unconfirmed && mode !== 'free'
+    ? { ...worksheet, focus: worksheet.focus && ((index: number) => {
+        close();
+        worksheet.focus?.(index);
+      }) }
+    : undefined;
+  const inspected = sheet && currentTopic && inspection && 'context' in inspection &&
+    'exercise_id' in currentTopic.ref && inspection.context.exercise_id === currentTopic.ref.exercise_id
+    ? mode === 'problem' ? { ...sheet, numbers: [] }
+      : matchWorksheet(sheet, inspection.context.steps, currentTopic.steps)
+    : undefined;
+  const latestSheet = sameInput && checkable && !sending && !thread.error && thread.approved === signature
+    ? sheet : undefined;
   useEffect(
     () => () => {
       request.current++;
@@ -670,6 +693,7 @@ export default function TutorPanel({
                   <SiteCheck
                     key={'question' in inspection ? inspection.question : 'steps'}
                     body={inspection}
+                    worksheet={inspected}
                     canReselect={matrixInput !== undefined}
                     editor={{
                       open: editingVector,
@@ -730,7 +754,7 @@ export default function TutorPanel({
                     {mode !== 'free' && topic && (
                       <>
                         <h4>{scope}</h4>
-                        <TopicPreview topic={topic} mode={mode} />
+                        <TopicPreview topic={topic} mode={mode} sheet={sheet} />
                       </>
                     )}
                     {prior > 0 && (
@@ -813,6 +837,7 @@ export default function TutorPanel({
                             <QuestionText text={t.question} />
                           </div>
                           <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'}
+                            sheet={i === thread.turns.length - 1 ? latestSheet : undefined}
                             review={replyReview(mode, thread.turns, i)} />
                           {t.truncated && <div className="chat-partial">
                             <span>这段回答还没讲完。已保留前面的内容。</span>
@@ -843,7 +868,7 @@ export default function TutorPanel({
                     )}
                     {fallback && (
                       <section className="chat-fallback" aria-label="本站已完成核对">
-                        <CheckSummary check={fallback} free={mode === 'free'}/>
+                        <CheckSummary check={fallback} free={mode === 'free'} sheet={sheet}/>
                         {canInspect && (mode === 'free' || fallback.line > 0) && <button type="button" onClick={verify}>
                           {mode === 'free' ? '看本站演算' : '查看对应原稿'}<ChevronRight size={16}/>
                         </button>}

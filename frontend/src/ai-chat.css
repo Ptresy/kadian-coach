@@ -1138,6 +1138,18 @@ dialog.tutor-window[data-compact='true'] {
 .next-hint details {border-top:1px solid #c7ded9; margin-top:12px;}
 .next-hint summary {min-height:44px; line-height:1.5; padding-top:11px; cursor:pointer; color:#08675a; font-size:15px; font-weight:650;}
 .next-hint blockquote {margin:10px 0; max-height:104px; overflow:auto;}
+.tutor-window .chat-sheet button.chat-work-link {
+  display:flex; width:100%; gap:7px; align-items:center; justify-content:center;
+  min-height:46px; margin:10px 0 0; padding:9px 12px; border:1px solid #90bbb2;
+  border-radius:12px; background:#fff; color:#07594f; font-size:15px; font-weight:650;
+}
+.tutor-window .chat-work-link:focus-visible {outline:3px solid #128272; outline-offset:2px;}
+.tutor-window .site-check button.chat-work-link {margin-block:6px 9px;}
+.tutor-window .site-check .chat-check blockquote {max-height:116px; overflow:auto;}
+.tutor-window[data-compact="true"] .site-check .site-note {margin-bottom:8px;}
+.tutor-window[data-compact="true"] .next-hint {padding:9px 11px;}
+.tutor-window[data-compact="true"] .site-check blockquote {max-height:68px;}
+.tutor-window .chat-preview li small {color:#38635f; font-size:14px; font-weight:620;}
 .chat-bottom form.chat-with-hint {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
 @media (max-width:540px) {
   .tutor-window .chat-with-hint :is(.chat-hint-button,.chat-inspect,.chat-send) {padding-inline:2px;}
