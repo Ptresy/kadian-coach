@@ -187,6 +187,38 @@ def test_atomic_global_quota(setup, monkeypatch):
     assert len(calls) == 1 and c.get(PATH, headers=other).json()['remaining'] == 0
 
 
+@pytest.mark.parametrize('kind', ['truncated', 'duplicate_key', 'empty_field', 'invalid_escape'])
+def test_verified_review_shows_only_safe_format_category(setup, monkeypatch, kind):
+    from coach import cloud_review
+
+    c = setup[0]
+    sample = c.post('/api/sessions', json={'exercise_id':'orthogonality-03','steps':['p=a₂-a₁']}).json()
+    calls = []
+
+    def complete(settings, payload):
+        calls.append(payload)
+        content = json.dumps({**FEEDBACK, 'strength':'隐藏片段', 'issue':'' if kind == 'empty_field' else '核对条件。'})
+        if kind == 'duplicate_key':
+            content = '{"strength":"第二种说法",' + content[1:]
+        elif kind == 'invalid_escape':
+            content = content.replace('strength', r'\(strength')
+        return json.dumps({'choices':[{
+            'finish_reason':'length' if kind == 'truncated' else 'stop',
+            'message':{'content':content},
+        }]})
+
+    monkeypatch.setattr(cloud_review, '_completion', complete)
+    req = dict(source='session', id=sample['id'], version=0, consent=True, question=0, analyze_steps=True)
+    result = c.post(PATH, json=req)
+    result.raise_for_status()
+    report = result.json()['analysis']
+    assert report['withheld'] and report['format_issue'] == kind and report['finding'] == 'clear'
+    assert len(calls) == 1 and '反斜线' in calls[0]['messages'][0]['content']
+    assert '隐藏片段' not in result.text and '第二种说法' not in result.text
+    assert c.get('/api/sessions/' + sample['id']).json()['diagnosis'] == sample['diagnosis']
+    assert c.get(PATH).json()['remaining'] == 0
+
+
 def _analysis_mock(monkeypatch, **overrides):
     from coach import cloud_review
 
