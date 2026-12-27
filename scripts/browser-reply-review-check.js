@@ -38,7 +38,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
     // Only mock the model endpoint. The audit runs against the actual server.
     await page.route(api+'ai-chat',route=>{
       if(route.request().method()==='GET')return route.fulfill({json:mock});
-      const answer=['本轮外的回复一','本轮外的回复二',bad,'残差平方和=1/3。','r=Ax-b=(-1/6,1/3,-1/6)。'][sends++];
+      const answer=['本轮外的回复一','本轮外的回复二',bad,'残差平方和=1/3。','r=Ax-b=(-1/6,1/3,-1/6)。','Aᵀb=(7,12)ᵀ。'][sends++];
       return route.fulfill({json:{...mock, answer}});
     });
     page.on('request',r=>{
@@ -87,7 +87,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check(seen.length===1&&sends===3&&!errors.length,'unexpected traffic');
     await btn('关闭复核').tap();
     const fit='A=[1 0;1 1;1 2]，b=(1,2,4)，我的x=(5/6,3/2)对吗？';
-    for(const [i,prompt] of [fit,'那残差呢？'].entries()){
+    for(const [i,prompt] of [fit,'那残差呢？','求正规方程'].entries()){
       await draftBox.fill(prompt);
       await btn('发送问题').tap();
       if(!i)await btn('确认发送').tap();
@@ -100,16 +100,19 @@ async (page,base='http://127.0.0.1:18717/')=>{
         await panel.locator('.katex:visible').first().waitFor();
         check(!await panel.locator('.katex-error').count()&&!await panel.getByText(/1\/3 是/).count(),'unsafe correction');
         check(seen[1].question===fit&&!seen[1].previous,'old question leaked');
-      }else{
+      }else if(i===1){
         await panel.getByText(/不同系数可以得到同一投影/).waitFor();
         check(!await panel.locator('.audit-conflict').count()&&JSON.stringify(seen[2].previous).includes(fit),'sign convention');
+      }else{
+        await panel.getByText(/云端讲解中的Aᵀb/).first().waitFor();
+        check(!await panel.locator('.katex-error').count()&&(await panel.innerText()).includes('0×1 + 1×2 + 2×4 = 10'),'column proof');
       }
       check(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.closest('.chat-body').scrollWidth<=el.closest('.chat-body').clientWidth+1),'overflow in fit audit');
-      await save(i?'reversed':'fit');
+      await save(['fit','reversed','normal'][i]);
       await btn('关闭复核').tap();
     }
-    check(!errors.length&&seen.length===3&&sends===5,'unexpected audit traffic');
-    check(checks===3&&submissions===0&&cloud===5,'unexpected requests');
+    check(!errors.length&&seen.length===4&&sends===6,'unexpected audit traffic');
+    check(checks===4&&submissions===0&&cloud===6,'unexpected requests');
     return {checks,submissions,cloud};
   } finally {
     const clean=await page.evaluate(async({id,api})=>{

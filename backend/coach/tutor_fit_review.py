@@ -6,19 +6,24 @@ arithmetic strings, formulas, approximations or model data reach a CAS.
 from fractions import Fraction
 import re
 
+from .fit_literals import _Q, clean as _clean
+from .normal_review import Normal
 
-def fit_facts(task, point):
-    return {
+
+def fit_facts(task, point=None):
+    base = {
         '矩阵': [[str(t) for t in row] for row in task.a.tolist()],
-        '投影': [str(t) for t in point],
+        '右端': [str(t) for t in task.b],
+    }
+    if point is None:
+        return base
+    return {
+        **base, '投影': [str(t) for t in point],
         '正向残差': [str(t) for t in task.b - point],
         '列满秩': task.a.rank() == task.a.cols,
     }
 
 
-_Q = r'[+-]?[0-9]{1,32}(?:/[0-9]{1,32})?'
-_FRACTION = re.compile(r'\\(?:[dt]?frac)(?:\{([+-]?[0-9]{1,32})\}|([0-9]))(?:\{([0-9]{1,32})\}|([0-9]))(?![0-9])')
-_COLUMN = re.compile(r'\\begin\{([pb]?matrix)\}([^{}]{1,420})\\end\{\1\}')
 _LIST = rf'{_Q}(?:[,;]{_Q}){{1,3}}'
 _VECTOR = rf'(?:\({_LIST}\)|\[{_LIST}\])ᵀ?'
 _SQUARE = r'(?:‖(?:r|b-p|p-b|b-Ax|Ax-b)‖(?:_?2)?²|残差平方和|最小误差平方|rᵀr)'
@@ -46,29 +51,6 @@ _DEFAULT = re.compile(
     r'(?:按(?:照)?|根据|沿用|采用|使用)你(?:所)?(?:写(?:出)?|选(?:择)?|给(?:出)?|定义|指定|约定)?的'
     r'(?:残差)?(?:符号|方向|约定|定义|写法|记法|减法顺序)[,:：）)]?r=(?:b-Ax|Ax-b|b-p|p-b)'
 )
-
-
-def _clean(text):
-    text = text.translate(str.maketrans('（）＝−－，∥', '()=--,‖'))
-    text = re.sub(r'\\(?:left|right|bigg?|Bigg?|quad|qquad)(?![a-zA-Z])|(?<!\\)\\[,;!:\s\[\]()$]|\$|\*\*', '', text)
-    text = re.sub(r'\\(?:mathbf|boldsymbol|hat)\{([xpArb])\}', r'\1', text)
-    text = text.replace('x̂','x').replace(r'\hat x','x').replace(r'\hat{x}','x')
-    text = re.sub(r'\^(?:\{(?:\\mathsf\s*\{?T\}?|\\top|T)\}|\\top|T)', 'ᵀ', text)
-    text = re.sub(r'\\(?:[lr]?Vert|\|)|\|\|', '‖', text)
-    text = text.replace('_{2}', '_2').replace('₂', '_2')
-    text = re.sub(r'\^(?:\{2\}|2(?!\d))','²',text)
-    text = _FRACTION.sub(lambda m: (m[1] or m[2])+'/'+(m[3] or m[4]), text)
-    text = re.sub(r'[ \t\r]+', ' ', text)
-    text = re.sub(r'(?<![0-9]) | (?![0-9])', '', text)
-
-    def column(m):
-        values = re.split(r'\\\\(?:\[[0-9]{1,2}pt\])?', m[2].strip())
-        if 2 <= len(values) <= 4 and all(re.fullmatch(_Q, n.strip()) for n in values):
-            return '(' + ','.join(n.strip() for n in values) + ')'
-        return m[0]
-
-    text = _COLUMN.sub(column, text)
-    return text.replace(r'\neq', '≠')
 
 
 def _parse(literal):
@@ -143,11 +125,15 @@ def conflict(evidence, text):
 
 def review_fit(reference, text):
     fit = reference['最小二乘核对']
-    facts = fit.get('已验数据')
+    facts = fit.get('已验数据') or fit.get('题设')
     if not facts:
         return None
-    label = conflict(facts, text)
-    if label:
+    normal = Normal.build(facts['矩阵'], facts['右端'])
+    mismatch = normal.mismatch(text)
+    label = conflict(facts, text) if '投影' in facts else None
+    if mismatch:
+        note = '云端讲解中的' + mismatch[0] + '与题设不一致。' + mismatch[1]
+    elif label:
         note = f'云端讲解中的{label}与本站验算不一致。下面按题目给出的 A 和 b 重新核对。'
     elif fit['请求'] in ('check_fit','check_x','check_exact','check_projection') and _DEFAULT.search(_clean(text)):
         note = '原稿没有指定残差方向。这里由本站选用 r=b−Ax，换成 Ax−b 时所有分量同时变号。'

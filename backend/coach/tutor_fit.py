@@ -34,7 +34,7 @@ def fit(task, record=None):
         return Work(
             op, '最小二乘的正规方程', source, normal[-1][1],
             '令残差 b−Ax 与 A 的每一列正交，得到 AᵀAx=Aᵀb。这里不要求 AᵀA 可逆。',
-            tuple(action for _,action in normal), details=normal,
+            tuple(action for _,action in normal), details=normal, fit_check=fit_facts(task),
         )
 
     reduced, pivots, moves = reduce_rows(gram.row_join(rhs), a.cols, record)

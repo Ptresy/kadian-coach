@@ -233,6 +233,13 @@ def _interpret(data, material, *, audit=None):
     verified = material.get('规则结论') == 'clear'
     if verified and material.get('已验数值'):
         from .orthogonal_review import screen
+        from .normal_review import Normal
+        if normal := Normal.given(material):
+            mismatch = normal.mismatch('。'.join(feedback.values()))
+            if mismatch:
+                if audit is not None:
+                    audit['operand'], audit['calculation'] = mismatch
+                return reject('numeric_conflict', 0, 'clear')
         checked = screen(material['已验数值'], '。'.join(feedback.values()))
         if checked is None:
             return reject('numeric_conflict', 0, 'clear')
@@ -504,6 +511,8 @@ def analyze(settings, material, *, before_cloud=None):
                     explanation='正交投影要同时满足两个条件。投影向量在目标子空间内，残差与整个子空间正交。残差可以非零。',
                     next_step='把 b 写成 p 与残差的和，再把残差与每个方向向量分别做点积。',
                 )
+        if reason == 'numeric_conflict' and 'calculation' in audit:
+            feedback['explanation'] = audit['calculation']
         if minimal:
             feedback = dict(
                 strength='首行用最小多项式说明了 A 可实对角化。',
@@ -556,6 +565,7 @@ def analyze(settings, material, *, before_cloud=None):
             **({'format_shape': audit['format_shape']} if reason and 'format_shape' in audit else {}),
             **({'reference_issue': audit['reference_issue']} if reason and 'reference_issue' in audit else {}),
             **({'verdict_issue': audit['verdict_issue']} if reason and 'verdict_issue' in audit else {}),
+            **({'operand': audit['operand']} if reason and 'operand' in audit else {}),
         },
         'model': settings[1],
         'provider': 'UniPortAI',

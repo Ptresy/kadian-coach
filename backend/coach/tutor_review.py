@@ -130,7 +130,7 @@ def review_reply(question, previous, reply):
     return {
         'kind': 'review',
         'scope': 'eigen' if work.eigen_check else 'polynomial' if work.coefficients else
-                 'fit' if work.fit_check else 'calculation',
+                 'normal' if work.operation == 'normal' else 'fit' if work.fit_check else 'calculation',
         'source': work.source,
         'correction': correction,
         'title': work.title,

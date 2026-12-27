@@ -44,6 +44,10 @@ def messages(material, task):
     question = {k: material[k] for k in ('题目', '原稿', '规则结论', '核对步号') if k in material}
     if '题设数据' in material:
         question['题设数据'] = material['题设数据']
+        from .normal_review import Normal
+        if normal := Normal.given(material):
+            question['正规方程复算'] = normal.facts()
+            instruction += '正规方程已经按列复算。只引用所给数值，不重新抄写矩阵，不换算成小数。'
     elif '公式' in material:
         question['公式'] = material['公式']
     question['等价性核对'] = material['等价性核对']

@@ -85,8 +85,14 @@ class Work:
                 0: '学生未指定方向。若写残差，请说明本次采用的定义，不能说是学生写的约定。',
             }[self.residual_sign]
             if self.fit_check:
-                fit['已验数据'] = self.fit_check
-                fit['说明'] = '正向残差是本站以 b−Ax 复算的数值。系数不唯一时，其他产生同一投影的系数也成立。'
+                from .normal_review import Normal
+                proof = Normal.build(self.fit_check['矩阵'], self.fit_check['右端']).facts()
+                fit['正规方程复算'] = proof
+                if '投影' in self.fit_check:
+                    fit['已验数据'] = self.fit_check
+                    fit['说明'] = '正向残差是本站以 b−Ax 复算的数值。系数不唯一时，其他产生同一投影的系数也成立。'
+                else:
+                    fit['题设'] = self.fit_check
         if self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:

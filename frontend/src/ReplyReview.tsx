@@ -7,7 +7,7 @@ import AnswerMath from './AnswerMath';
 
 type Review = {
   kind: 'review';
-  scope: 'eigen' | 'polynomial' | 'fit' | 'calculation';
+  scope: 'eigen' | 'polynomial' | 'fit' | 'normal' | 'calculation';
   source: string;
   title: string;
   reason: string;
@@ -38,6 +38,8 @@ function Compared({ result }: { result: Review }) {
           <p>{result.reason}</p>
           <p className="audit-limit">{result.scope === 'calculation'
             ? '这里只重算了原题，请对照上方讲解检查过程。'
+            : result.scope === 'normal'
+              ? '已按列重算 AᵀA 和 Aᵀb，只核对能读清的明确数值。'
             : result.scope === 'fit'
               ? '复核了能读清的系数、投影、残差等数值。不同系数可以得到同一投影，未写明方向的残差会核对两种符号。其余推导请自行对照。'
               : '只核对能读清的部分等式或结论，不能保证整段讲解正确。'}</p>

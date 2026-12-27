@@ -52,8 +52,15 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check(await input.inputValue()===question,'lost question');
     check(!await page.locator('.chat-reply').count()&&posts.length===1&&siteChecks===0,'fake reply or auto-retry');
     await shot('fallback-free');
-    await click('看本站演算');await page.locator('.site-answer .katex').waitFor();
-    check(await page.locator('.site-answer .katex annotation').textContent()==='4','wrong fallback');
+    await click('看本站演算');
+    // The temporary text view also contains hidden steps. Wait for the
+    // interactive walkthrough before checking the answer and its calculation.
+    const walk=page.getByRole('region',{name:'验算过程'});
+    await walk.locator('.katex').waitFor();
+    const answer=await page.locator('.site-answer > .math-block .katex annotation').textContent();
+    const sum=await walk.locator('.katex annotation').textContent();
+    check(answer==='4'&&sum.replace(/\s+/g,'')==='2+2=4'&&!await page.locator('.katex-error').count(),
+      'wrong fallback or trace calculation '+JSON.stringify([answer,sum]));
     await click('返回修改');
     await click('重新发送问题');await button('确认发送').waitFor();
     check(posts.length===1&&siteChecks===1,'retry without consent');
