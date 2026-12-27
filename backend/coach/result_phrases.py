@@ -29,6 +29,13 @@ def _column(text, spec):
     target = spec['target']
     mode = spec['mode']
     if mode in ('solution', 'least-squares') and target == 'x':
+        if mode == 'solution':
+            point = re.fullmatch(
+                r'(?:方程组的?)?(?:一组|一个)?特解\s*(?:为|是|:|：|=)?\s*(?:x\s*=\s*)?'
+                r'([\[(][0-9.,;；+*/ \t\r\n()\[\]\-]+[\])](?:\.T)?)', text
+            )
+            if point:
+                return 'x=' + point[1]
         text = _label(text, r'(?:方程组(?:的)?)?解向量|方程组的解', target)
     elif mode in ('eigenvector', 'nonzero-null'):
         text = re.sub(r'^(?:可取|取)\s*', '', text)

@@ -14,7 +14,7 @@ _PICK = re.compile(
     r'^(?P<verb>不妨取|先取|选取|任取|取|令|选|设)?\s*'
     r'(?P<free>自由变量|自由未知量|自由元|自由分量)?\s*'
     r'(?P<symbol>[xcv](?:_\{[1-4]\}|_?[1-4])|[xyzw])\s*(?P<op>=|取值为|取|为)\s*'
-    r'(?P<value>[0-9.+*/() \-]{1,80}?)(?:\s*[,;；]\s*(?P<answer>.+))?$'
+    r'(?P<value>[0-9.+*/() \-]{1,80}?)(?:\s*[,;；\n]\s*(?P<answer>.+))?$'
 )
 _SUPPORTED = {'solution','nonzero-null','eigenvector'}
 
@@ -37,6 +37,35 @@ class Pick:
         return f'{name}={self.value}'
 
 
+def _declaration(text):
+    # A following “其中” qualifies the very same vector, not a second answer.
+    named = re.fullmatch(
+        r'((?:[xcv]\s*=\s*)?[\[(][^=]+[\])](?:\.T)?)\s*[,;；\n]\s*(其中)?\s*(.+)', text
+    )
+    if named:
+        point, where, suffix = named.groups()
+        pick = _PICK.fullmatch(suffix)
+        if pick and not pick['answer'] and (where or pick['verb'] or pick['free']):
+            lead = '取' if not pick['verb'] else ''
+            text = lead + suffix + ',' + point
+    return _PICK.fullmatch(text)
+
+
+def picked_vector(spec, text):
+    """Parse only what the student wrote. The preview must not solve the exercise."""
+    from .variant_reading import FormatIssue
+    prepared, choices = prepare_picks(spec, [text])
+    choice = choices.get(0)
+    if not choice or not choice.inline:
+        if choice and choice.explicit:
+            raise FormatIssue(f'读到取值 {choice.label()}。请再写完整向量，或直接填写各分量。')
+        return None
+    point = parse_value(prepared[0].split('=', 1)[1])
+    if point[choice.j] != choice.value:
+        raise FormatIssue(f'写了 {choice.label()}，向量第 {choice.j+1} 个分量却是 {point[choice.j]}。请统一这两个值。')
+    return choice, point, prepared[0]
+
+
 def prepare_picks(spec, steps):
     if spec.get('mode') not in _SUPPORTED:
         return steps, {}
@@ -45,7 +74,7 @@ def prepare_picks(spec, steps):
     picks, result = {}, steps.copy()
     for i, raw in enumerate(steps):
         text, _ = clean(raw, spec=spec)
-        m = _PICK.fullmatch(text)
+        m = _declaration(text)
         if not m:
             continue
         symbol = re.sub('[_{}]', '', m['symbol'])
@@ -73,6 +102,10 @@ def prepare_picks(spec, steps):
         if m['answer']:
             rest = re.sub(r'^(?:则|代回得|回代得|代入得)\s*', '', m['answer'])
             answer, _ = clean(rest, spec=spec)
+            from .result_phrases import read_label
+            answer = read_label(answer, spec=spec)
+            if not explicit and len(symbol)>1 and answer.startswith(('(', '[')):
+                answer = goal + '=' + answer
             if not explicit and not re.fullmatch(goal + r'\s*=\s*[\[(][^=]+',answer):
                 continue
             if explicit and answer.startswith(('(', '[')):

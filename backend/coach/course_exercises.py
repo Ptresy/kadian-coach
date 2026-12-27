@@ -473,6 +473,12 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
     if not isinstance(submitted, str) or not submitted.strip() or len(submitted) > 800:
         return False
     try:
+        from .solution_picks import picked_vector, select
+        if proposal := picked_vector(expected, submitted):
+            from .linear_steps import Trail
+            choice, point, _ = proposal
+            valid = select(expected, choice, Trail())
+            return bool(valid and valid[0] and _matches(expected, point))
         normalized = read_label(clean(submitted, spec=expected)[0], spec=expected)
         if family := parse_family(expected, normalized):
             return family.verify(expected)[0]

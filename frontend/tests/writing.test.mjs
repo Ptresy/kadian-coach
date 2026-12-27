@@ -55,6 +55,14 @@ test('only offer the second eigenvalue separator after a single number under λ=
 });
 import { independentHint, inputCue } from '../src/guideSteps.ts';
 
+test('特解提示只举写法，不带入原题取值',()=>{
+  for(const [id,variable] of [['linear-systems-02','x'],['linear-combination-03','c']]){
+    const hint=independentHint({id,kind:'course',input_help:'原题 x=(1,2,0)'});
+    assert.ok(hint.includes('取 '+variable+'₃=…，'+variable+'=('));
+    assert.doesNotMatch(hint,/原题|[0-9]/);
+  }
+});
+
 test('练习页和独立变式共用写法提示，不把原题数据带给变式', () => {
   const vector = {kind: 'course', id: 'linear-systems-01', input_help:'按分量顺序填数'};
   assert.equal(independentHint(vector), inputCue(vector.kind, 'x', vector.input_help));

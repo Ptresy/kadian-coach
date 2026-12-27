@@ -258,6 +258,14 @@ def read_variant(payload, submitted):
     if hint := incomplete_list(raw):
         raise FormatIssue(hint)
     if isinstance(variant, dict):
+        from .solution_picks import picked_vector
+        if proposal := picked_vector(spec, submitted):
+            choice, point, display = proposal
+            size_check(ex, spec, point)
+            # Keep the full claim until submission. In particular “任取”
+            # must not become a valid answer merely by dropping that word.
+            label = '声明自由取值 ' if choice.free else '取值 '
+            return Reading(submitted, display, label + choice.label() + ' · ' + layout(point.shape))
         # Keep all coefficients and restrictions for the actual generated
         # instance. A single representative cannot replace the submission.
         if family := parse_family(spec, raw):

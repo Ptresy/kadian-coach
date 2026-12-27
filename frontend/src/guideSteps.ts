@@ -79,6 +79,10 @@ export function inputCue(kind: string, goal: string, help?: string) {
 
 export function independentHint(ex?: {kind:string; id:string; input_help:string}) {
   if (ex?.kind === 'assumption') return '填“能”或“不能”，判断给出的矩阵能否求逆。';
+  if (ex?.kind === 'course' && ['linear-systems-02','linear-combination-03'].includes(ex.id)) {
+    const symbol = ex.id === 'linear-systems-02' ? 'x' : 'c';
+    return '可以直接填三个分量，也可写「取 '+symbol+'₃=…，'+symbol+'=(…, …, …)」。带参数时会核对常数项和方向。';
+  }
   if (ex?.kind === 'course' || ex?.id === 'product-06') {
     return ex.input_help.replace('分行写时用', '也可用').replace('分行写 λ', '写 λ');
   }
