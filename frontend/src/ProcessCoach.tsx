@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, CornerDownRight, PencilLine, WifiOff } from 'lucide-react';
-import type { ProcessCoach, Progress, Session } from './api';
-import { fraction, patchSelection, symbolSpans } from './coachTools';
+import type { ProcessCoach, Progress, Session, VerifiedWalk } from './api';
+import { fraction, patchSelection, symbolSpans, walkMath } from './coachTools';
 import { MathBlock, Modal } from './components';
 import cards from './offlineCards.json';
 import { revisionLocked } from './review';
@@ -9,6 +9,49 @@ import './process-coach.css';
 
 const reasons = { agree:'说中了', arithmetic:'我算错了', recognition:'识别有误', method:'用了别的方法', unsure:'还不确定' };
 export type CoachAction = {reply:string} | {feedback:string};
+
+function WalkEquation({value}: {value: string}) {
+  const pieces = walkMath(value);
+  if (!pieces.length) return <div>{value}</div>;
+  return <div className="walk-equation" role="math" aria-label={value}>
+    {pieces.map(({text,tex}, i) => <MathBlock key={i} value={tex} plain={text} inline/>)}
+  </div>;
+}
+
+function Verification({walk}: {walk: VerifiedWalk}) {
+  const [choice, choose] = useState<number>();
+  const solved = choice === walk.correct;
+  return <details className="method-walk">
+    <summary>{walk.title}</summary>
+    <small>本站用题目数据复算，省略的步骤仍由你自己核对。</small>
+    <ol>
+      {walk.rows.map(row => (
+        <li key={row.label}>
+          <span>{row.label}</span>
+          <WalkEquation value={row.value}/>
+        </li>
+      ))}
+    </ol>
+    <p>{walk.why}</p>
+    <div className="walk-question">
+      <strong>换个条件试试</strong>
+      <span>不计分</span>
+      <p>{walk.question}</p>
+      <div role="group" aria-label={walk.question}>
+        {walk.options.map((option, index) =>
+          <button type="button" key={option} aria-pressed={choice === index} onClick={() => choose(index)}>
+            {option}
+          </button>)}
+      </div>
+      <div aria-live="polite" aria-atomic="true">
+        {choice !== undefined && <p>
+          <b>{solved ? '答对了。' : '再比较一下。'}</b>
+          {walk.explain}
+        </p>}
+      </div>
+    </div>
+  </details>;
+}
 
 export function MethodCheck({coach, session, busy, onAction, edit}:{
   coach:ProcessCoach; session:Session; busy:boolean; onAction:(action:CoachAction)=>Promise<boolean>; edit:()=>void;
@@ -24,6 +67,7 @@ export function MethodCheck({coach, session, busy, onAction, edit}:{
     {!inlineIssue && <>
       <h3><CornerDownRight size={18}/>{coach.label}</h3>
       {!shown && <p>{coach.detail}</p>}
+      {coach.walk && <Verification walk={coach.walk}/>}
     </>}
     {['gap','coincidence','result_only'].includes(coach.process) &&
       session.steps.length < 30 && !revisionLocked(session) &&

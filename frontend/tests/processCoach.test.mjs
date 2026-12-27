@@ -34,3 +34,20 @@ test('recommendation opt-out follows only the same learner and service',async()=
   assert.notEqual(preferenceKey('a','web'),preferenceKey('b','web'));
   assert.notEqual(preferenceKey('a','web'),preferenceKey('a','lan'));
 });
+
+test('exact walk equations retain accessible text, column shape and signs',async()=>{
+  const {walkMath}=await tools();
+  const pieces=walkMath('p = A(5/6,3/2)ᵀ = (5/6,7/3,23/6)ᵀ');
+  assert.equal(pieces.map(p=>p.text).join(' '),'p = A(5/6,3/2)ᵀ = (5/6,7/3,23/6)ᵀ');
+  assert.equal(pieces[1].tex,'= A\\begin{bmatrix}\\frac{5}{6}\\\\[0.35em]\\frac{3}{2}\\end{bmatrix}');
+  assert.equal(walkMath('a₂ᵀr = 0 − 1/3 + 1/3 = 0')[0].tex,'a_{2}^{\\top}r');
+  assert.equal(walkMath('‖r‖² = 1/36 + 1/9 + 1/36 = 1/6')[0].tex,'\\Vert r\\Vert ^{2}');
+  assert.ok(walkMath('r = b − p = (1/6,-1/3,1/6)ᵀ')[2].tex.includes('-\\frac{1}{3}'));
+});
+
+test('unknown or incomplete walk text stays plain',async()=>{
+  const {walkMath}=await tools();
+  for(const text of ['','r =','\\htmlClass{a}{b}=2','1=中文','a'.repeat(500)+'=0','x < y=0']) {
+    assert.deepEqual(walkMath(text),[]);
+  }
+});

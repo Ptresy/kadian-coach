@@ -152,6 +152,7 @@ def _probe(ex):
 def explain(ex, diagnosis):
     steps, status = diagnosis['steps'], diagnosis['status']
     kind, process = 'none', status
+    walkthrough = None
     if status == 'needs_revision':
         i = diagnosis['first_issue']
         kind, label, detail = _cause(ex, steps, i)
@@ -185,8 +186,10 @@ def explain(ex, diagnosis):
             'inner_product', 'projection_line', 'projection_plane', 'least_squares',
         ):
             from .step_analysis import verified_condition
-            if proof := verified_condition(ex, diagnosis).get('等价性核对'):
+            condition = verified_condition(ex, diagnosis)
+            if proof := condition.get('等价性核对'):
                 detail = proof + '省略的推导没有核验。'
+                walkthrough = condition.get('复算过程')
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'
@@ -208,6 +211,8 @@ def explain(ex, diagnosis):
         elif steps[-1].get('normal_equation'):
             label, detail = '已核对列式，继续求解', steps[-1]['reason'] + '接下来可直接写出 x 的数值列向量。'
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)
+    if walkthrough:
+        coach['walk'] = walkthrough
     probe = _probe(ex)
     if probe and (status == 'verified' or status == 'needs_revision' and kind != 'unclassified'):
         coach['probe'] = dict(question=probe[0], attempts=0, first_correct=None, solved=False)

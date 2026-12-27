@@ -9,7 +9,7 @@ from coach.orthogonal_review import screen
 from coach.process_coach import explain
 from coach.step_analysis import _read, prepare, verified_condition
 
-_ANSWERS = {1:'-2', 2:'p=(1,2)', 3:'p=(0,1,1)'}
+_ANSWERS = {1:'-2', 2:'p=(1,2)', 3:'p=(0,1,1)', 4:'x=(5/6,3/2)'}
 
 
 def read(n, text):
@@ -75,3 +75,50 @@ def test_zero_inner_product_both_directions():
     assert screen(correct, '两向量不正交。') is None
     assert screen(correct, '点积不等于零。') is None
     assert screen(correct, '如果内积不等于零，两向量不正交。')
+
+
+@pytest.mark.parametrize('n,statement', [
+    (2,'残差 r=(2,-1)，uᵀr=0。'),
+    (2,'r=(-2,1)，rᵀu=0。'),
+    (2,'‖r‖²=5。'), (2,'||b−p||^2=5。'),
+    (2,'如果 r 为零，就说明 b 在直线上。'), (2,'r(A)=1。'),
+    (3,'Aᵀr=(0,0)，‖r‖²=3。'), (3,'a₁ᵀr=0。'),
+    (3,'r·a_2=0。'), (3,'rᵀr=3。'),
+    (3,'若改用其他投影，新的残差平方和是 9。'),
+    (3,'设想 a₁ᵀr=1。'), (3,'第 3 列不存在。'),
+    (4,'残差 r=(1/6,−1/3,1/6)ᵀ。'),
+    (4,'r=(−1/6,1/3,−1/6)ᵀ。'),
+    (4,'残差平方和为1/6。'), (4,'‖Ax−b‖²=1/6。'),
+    (4,'∥b−Ax∥^2=1/6。'), (4,'‖r‖²≠1。'),
+    (4,'如果残差平方和为0，原方程组就有精确解。'),
+    (4,'系数变化后，新残差平方和为19/6。'),
+    (4,'若尝试 x=(0,0)，残差平方和为21。'),
+    (4,'用另一个 x 验算时，新的残差 r=(1,2,4)。'),
+])
+def test_checked_residual_literals_and_hypotheticals(n, statement):
+    assert read(n, statement) is not None
+
+
+@pytest.mark.parametrize('n,statement', [
+    (2,'uᵀr=1。'), (2,'r·u=1/4。'), (2,'残差r=(0,0)。'),
+    (2,'‖b-p‖²=2。'), (2,'‖r‖²=4。'),
+    (3,'Aᵀr=(0,1)。'), (3,'r=(2,1,-1)。'),
+    (3,'a₁ᵀr=1。'), (3,'r·a_2=2。'), (3,'a2^Tr不为0。'),
+    (3,'残差平方和为0。'), (3,'rᵀr=4。'),
+    (4,'r=(1/6,-1/3,-1/6)。'), (4,'A^Tr=(0,1/3)。'),
+    (4,'残差平方和不等于1/6。'), (4,'‖Ax−b‖²=1/3。'),
+    (4,'‖b−Ax‖²=1/0。'), (4,'rᵀr=1/3。'),
+    (4,'∥r∥^2=1。'), (4,'a₂·r=-1/3。'), (4,'Aᵀr不等于零。'),
+])
+def test_false_residual_or_column_claim_is_withheld(n, statement):
+    assert read(n, statement) is None
+
+
+def test_out_of_scope_names_are_not_automatically_converted():
+    facts = {'p':['0','1','1'], 'b−p':['1','1','-1'], 'Aᵀ(b−p)':['0','0']}
+    assert screen(facts, 'a₃ᵀr=1。') is not None
+    assert screen(facts, 'uᵀr=1。') is not None
+    assert screen(facts, '‖Ax−b‖²=1。') is not None
+    assert screen(facts, '‖r‖=1。') is not None
+    assert screen(facts, 'r=2。') is not None
+    assert screen({'uᵀv':'3'}, 'r=(1,2)，rᵀr=5。') is not None

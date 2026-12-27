@@ -1,3 +1,3 @@
 """卡点教练: locally hosted, evidence-based linear algebra practice."""
 
-__version__ = '1.42.2'
+__version__ = '1.42.3'

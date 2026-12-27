@@ -100,3 +100,19 @@ def test_ordinary_explanations_must_not_carry_a_grade_or_link(content):
 @pytest.mark.parametrize('content', ['第2分量', '1 分之 1', '1 和 2 分别代入', 'A 的第2行'])
 def test_ordinary_mathematical_language_is_allowed(content):
     assert cloud_review._decode(raw(json.dumps({**FEEDBACK,'issue':content})))['issue'] == content
+
+
+@pytest.mark.parametrize('content,detail', [
+    (PRIVATE+' '+BODY,'unexpected_start'),
+    ('{"strength":"'+PRIVATE+'",','incomplete'),
+    ('{"strength":"'+PRIVATE,'incomplete'),
+    ('{"strength":"'+PRIVATE+'" "issue":"x"}','delimiter'),
+    ('{"strength"："'+PRIVATE+'"}','delimiter'),
+    ('{strength:"'+PRIVATE+'"}','property'),
+    ('{"strength":'+PRIVATE+'}','value'),
+])
+def test_bad_json_has_a_fixed_non_text_diagnostic(monkeypatch, content, detail):
+    output = reply(monkeypatch, raw(content))
+    info = output['analysis']
+    assert info['withheld'] and info['format_issue'] == 'invalid_json' and info['format_detail'] == detail
+    assert PRIVATE not in json.dumps(info, ensure_ascii=False)

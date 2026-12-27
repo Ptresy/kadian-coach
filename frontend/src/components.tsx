@@ -17,8 +17,8 @@ function PlainMath({value, inline}: {value: string; inline: boolean}) {
   return <span className={inline ? "math-inline" : "math-block"}>{readableMath(value)}</span>;
 }
 
-export function MathBlock({value, inline = false}: {value: string; inline?: boolean}) {
-  const fallback = <PlainMath value={value} inline={inline}/>;
+export function MathBlock({value, inline = false, plain}: {value: string; inline?: boolean; plain?: string}) {
+  const fallback = <PlainMath value={plain ?? value} inline={inline}/>;
   return <LazyContent plain={fallback}><RenderedMath value={value} inline={inline}/></LazyContent>;
 }
 export function Modal({

@@ -36,12 +36,22 @@ export type Step = {
   channel: string;
   concept_id: string;
 };
+export type VerifiedWalk = {
+  title: string;
+  rows: {label: string; value: string}[];
+  why: string;
+  question: string;
+  options: string[];
+  correct: number;
+  explain: string;
+};
 export type ProcessCoach = {
   version: number;
   process: 'supported'|'gap'|'coincidence'|'result_only'|'uncertain'|'error'|'in_progress';
   kind: string;
   label: string;
   detail: string;
+  walk?: VerifiedWalk;
   feedback?: string;
   probe?: {question:string; attempts:number; first_correct:boolean|null; solved:boolean};
 };

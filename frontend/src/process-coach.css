@@ -12,6 +12,32 @@
   cursor:pointer;font-size:14px;color:var(--coach-accent);font-weight:650;padding:10px 0;line-height:1.65
 }
 .method-feedback{font-size:14px;margin-top:14px}
+.method-check .method-walk summary {min-height:44px; font-size:15px; scroll-margin-top:76px}
+.method-check .method-walk small {margin:0 0 10px}
+.method-walk ol {padding:0; margin:0; list-style:none; counter-reset:walk}
+.method-walk li {position:relative; counter-increment:walk; padding:3px 0 12px 29px; font-size:15px}
+.method-walk li::before {
+  content:counter(walk); position:absolute; left:0; top:4px; background:#d4eee6; color:#0d5a4c;
+  font-size:13px; font-weight:700; width:21px; height:21px; border-radius:50%; text-align:center;
+}
+.method-walk li>span {font-size:13px; color:var(--coach-muted)}
+.method-walk li div {font-variant-numeric:tabular-nums; line-height:1.65}
+.walk-equation {display:flex; align-items:center; flex-wrap:wrap}
+.walk-equation>.math-inline {max-width:100%; overflow-x:auto; padding:3px 0; font-size:17px; scrollbar-width:thin}
+.walk-equation .katex {display:inline-block; font-size:1em; padding:3px 4px 3px 0}
+.walk-equation .katex:has(.mtable) {font-size:1.18em; padding:6px 5px 7px 0}
+.walk-question [aria-live] {scroll-margin-bottom:86px}
+.method-walk .walk-question {padding:12px; background:white; border:1px solid #cee4dc; border-radius:12px; margin-top:14px}
+.walk-question strong {font-size:15px; color:#0a5d50}
+.walk-question>span {font-size:12px; margin-left:9px; color:var(--coach-muted)}
+.walk-question [role=group] {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:10px}
+.walk-question button {
+  background:#f9fcfb; color:#0b5b50; font-weight:650; font-size:15px; min-width:0;
+  min-height:44px; padding:4px; border-radius:10px; border:1px solid #a1cbc2;
+}
+.walk-question button[aria-pressed=true] {background:#086b5f; color:white; border-color:#086b5f}
+.walk-question button:focus-visible {outline:2px solid #096256; outline-offset:2px}
+.method-check .walk-question [aria-live] p {margin:10px 0 0}
 .method-feedback>div,.fix-symbol>div{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
 :is(.method-feedback,.fix-symbol)>div button{font-size:14px;min-height:38px;min-width:37px;border:1px solid #bed4d0;background:white;color:#265b57;border-radius:8px;line-height:1.25;padding:7px 10px}
 :is(.method-feedback,.fix-symbol)>div button[aria-pressed=true]{color:white;background:var(--coach-accent);border-color:var(--coach-accent)}

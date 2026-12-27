@@ -8,9 +8,23 @@ _SCORE = re.compile(r'\d\s*(?:分(?!之|量|别)|[%％])|(?:得分为?|评分为
 
 
 class InvalidReview(ValueError):
-    def __init__(self, code):
+    def __init__(self, code, detail=None):
         super().__init__(code)
         self.code = code
+        self.detail = detail
+
+
+def _syntax_category(error):
+    # Return only a closed category. Never log or quote a completion.
+    if not error.doc.startswith(('{', '[')):
+        return 'unexpected_start'
+    if error.pos >= len(error.doc.rstrip()) or error.msg.startswith('Unterminated string'):
+        return 'incomplete'
+    if error.msg.startswith('Expecting property name'):
+        return 'property'
+    if 'delimiter' in error.msg:
+        return 'delimiter'
+    return 'value'
 
 
 def _unique(pairs):
@@ -49,7 +63,9 @@ def response(raw):
     except json.JSONDecodeError as exc:
         if exc.msg.startswith('Invalid \\') or 'control character' in exc.msg:
             raise InvalidReview('invalid_escape') from None
-        raise InvalidReview('multiple' if exc.msg == 'Extra data' else 'invalid_json') from None
+        if exc.msg == 'Extra data':
+            raise InvalidReview('multiple') from None
+        raise InvalidReview('invalid_json', _syntax_category(exc)) from None
     except (UnicodeError, RecursionError, OverflowError):
         raise InvalidReview('invalid_json') from None
     if not isinstance(data, dict):
