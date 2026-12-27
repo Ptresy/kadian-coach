@@ -785,12 +785,15 @@ export function TutorDock({
                         saveCheck(undefined);
                       } : undefined,
                     }}
-                    calculate={(operation, source) => {
+                    calculate={(operation, source, preserve) => {
                       if (mode !== 'free' || !('question' in inspection) || sending) return;
                       const original = matrixInput && matrixInput.length + (operation?.length ?? 0) + 2 <= 800
                         ? matrixInput : source ?? matrixInput ?? inspection.question;
                       const draft = operation ? original + '，求' + operation : original;
                       if (!draft || draft.length > 800) return;
+                      if (preserve && !matrixInput && !priorCheck) saveCheck({
+                        body: inspection, draft: thread.draft, matrix: matrixInput, id: thread.id,
+                      });
                       setMatrixInput(operation ? original : undefined);
                       edit({ draft, error: '', approved: undefined });
                       inspect({ question: draft });

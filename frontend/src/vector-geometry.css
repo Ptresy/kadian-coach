@@ -1,0 +1,56 @@
+.site-check .coordinate-line {
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  font-size:16px;
+  line-height:1.65;
+  padding:6px 10px;
+  background:white;
+  border-bottom:1px solid #e4eeec;
+  font-variant-numeric:tabular-nums;
+}
+.coordinate-line strong {flex:none; color:#006354;}
+.coordinate-line span {min-width:0; overflow-wrap:anywhere;}
+.vector-choice [role=group] > button.project-line,
+.vector-choice [role=group] > button:nth-child(5) {grid-column:1/-1;}
+.tutor-window .vector-choice .project-line {display:flex; justify-content:space-between; padding-inline:14px;}
+.vector-plot {margin:8px 0 0; padding:8px 8px 2px; border-radius:10px; background:#fff;}
+.vector-plot svg {display:block; width:100%; max-height:155px; margin:auto;}
+.vector-plot figcaption {
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:2px 12px;
+  margin-top:4px;
+  font-size:14px;
+  font-weight:600;
+}
+.vector-plot span {display:inline-flex; align-items:center; gap:4px;}
+.vector-plot span::before {content:""; width:14px; height:3px; background:currentColor; border-radius:3px;}
+.vector-plot span:nth-child(1) {color:#2756b2;}
+.vector-plot span:nth-child(2) {color:#465b6c;}
+.vector-plot span:nth-child(3) {color:#007265;}
+.vector-plot span:nth-child(3)::before {width:9px; height:9px; border:2px solid currentColor; border-radius:50%; background:white;}
+.vector-plot:focus-visible {outline:2px solid #007265;}
+.site-answer-label:has(.jump-plot) {gap:2px 4px;}
+.site-answer-label:has(.jump-plot) h3 {flex:1 0 max-content;}
+.tutor-window .site-answer-label:has(.jump-plot) button {min-width:44px; min-height:44px;}
+.vector-plot figcaption p {width:100%; font-weight:400; color:#394f52; margin:4px 0 6px;}
+.tutor-window .site-answer .projection-swap {
+  display:flex;
+  width:100%;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  padding:7px;
+  margin-top:10px;
+  min-height:46px;
+  color:#005e52;
+  border:1px solid #93c4bb;
+  border-radius:10px;
+  background:white;
+  font-weight:600;
+  font-size:15px;
+}
+.site-answer .projection-swap svg {flex:none;}
+.tutor-window .site-answer .projection-swap:is(:hover,:focus-visible) {background:#ddf6ed;}

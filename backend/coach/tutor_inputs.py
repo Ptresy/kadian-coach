@@ -305,7 +305,7 @@ def _equations(text):
     return Task('system', *coefficients(lines))
 
 
-def _plain(question, *, numeric_tuple=False):
+def _plain(question, *, numeric_tuple=False, orthogonal=False):
     # A complete diagonalizability question has an exact answer. Keep the
     # normal exclusions for all other predicates and for hint-only requests.
     if isinstance(question, str) and len(question) <= 800:
@@ -319,7 +319,7 @@ def _plain(question, *, numeric_tuple=False):
     if (
         not isinstance(question, str)
         or not 1 <= len(question) <= 800
-        or _BLOCK.search(question)
+        or _BLOCK.search(re.sub('判断|是否', '', question) if orthogonal else question)
         or any(t in question for t in ('@', '~', '#'))
     ):
         return ''
@@ -368,7 +368,7 @@ def _recheck(text, previous):
     text = _eigen_text(text).rstrip('。?？!！').strip()
     if _AGAIN.fullmatch(re.sub(r'\s+', '', text)):
         prior = read_task(previous[-1], previous[-4:-1])
-        if prior and prior.operation not in ('given', 'pair'):
+        if prior and prior.operation not in ('given', 'pair', 'vectors'):
             return replace(prior, carried=True)
         return None
     follow = re.fullmatch(r'(?:那)?(?:我写的)?(?:这个|该)向量\s*(?:对应于?|属于)\s*(.+)', text)
@@ -393,6 +393,9 @@ def read_task(question, previous=()):
         from .tutor_candidate import read_candidate
         if candidate := read_candidate(question, previous):
             return candidate
+        from .tutor_vectors import read_vectors
+        if vectors := read_vectors(question, previous):
+            return vectors
         text = _plain(question)
         if not text:
             return None

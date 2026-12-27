@@ -9,6 +9,8 @@ from dataclasses import replace
 import sympy as sp
 
 from .tutor_inputs import Task, read_task
+from .tutor_geometry import geometry
+from .tutor_vectors import GEOMETRY
 from .tutor_characteristic import characteristic
 from .tutor_operations import matrix_operation
 from .tutor_spaces import at_eigenvalue, eigenspaces, kernel
@@ -87,6 +89,8 @@ def _roots(a):
 
 def evaluate(task: Task, record=None):
     a, op = task.a, task.operation
+    if op in GEOMETRY:
+        return None if op == 'vectors' else geometry(task)
     source = task.label[0] + '=' + tex(a)
     if op == 'nullspace':
         return kernel(task, record)

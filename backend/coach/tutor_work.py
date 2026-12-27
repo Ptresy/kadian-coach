@@ -31,12 +31,15 @@ class Work:
     issue: bool = False
     comparison: tuple[tuple[str, str], ...] = ()
     eigen_check: dict | None = field(default=None, repr=False, compare=False)
+    vector_task: bool = False
 
     def note(self):
         two = self.operation in ('product', 'combination')
         context = ('沿用上一问的矩阵 A 和 B。' if two else '沿用上一问的原矩阵。') if self.carried else ''
         if self.carried and self.operation == 'system':
             context = '沿用上一问的方程组。'
+        if self.carried and self.vector_task:
+            context = '沿用上一问的向量。'
         if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
             context += r'\[' + self.source + r'\]'
         return {
@@ -57,6 +60,8 @@ class Work:
         }
         if self.eigen_check:
             data['特征值核对'] = self.eigen_check
+        if self.vector_task:
+            data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {
                 '矩阵名': self.source.partition('=')[0],

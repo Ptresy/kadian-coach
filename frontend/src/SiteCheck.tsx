@@ -5,6 +5,8 @@ import type { DraftCheck } from './aiChat';
 import { MathBlock } from './components';
 import { VectorForm, VectorRows } from './VectorForm';
 import type { TrialVector } from './vectorTrial';
+import { VectorMenu, ProjectionResult, type Geometry, type VectorChoices } from './VectorGeometry';
+import { drawing, readableColumns } from './projection';
 
 type Detail = { caption: string; action: string };
 type Frame = Detail & { rows: string[][]; changed: number[] };
@@ -13,12 +15,13 @@ type MathWork = {
   frames: Frame[]; split: number; details: Detail[];
   issue?: boolean;
   vector?: TrialVector;
+  geometry?: Geometry;
   eigen?: { matrix: string; values: string[] };
 };
 type MatrixInput = { label: string; entries: string[][]; rows: number; columns: number };
 type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
   { kind: 'pair'; operands: MatrixInput[]; compatible: boolean; actions: string[] };
-type Result = MathWork | MatrixChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+type Result = MathWork | MatrixChoices | VectorChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
 export type CheckBody = { question: string; previous?: string | string[] } |
   { context: { exercise_id: string; steps: string[] } };
 
@@ -77,6 +80,8 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
     return release;
   }, [result]);
   const frames = result.frames;
+  const present = (s: string) => result.geometry ? readableColumns(s) : s;
+  const plot = result.geometry?.picture;
   const inputs = result.source.split(',\\quad ');
   const unknowns = inputs.length === 3 && inputs[2].startsWith('(') ? inputs.pop() : undefined;
   const steps = [...frames, ...result.details];
@@ -89,21 +94,31 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
       <div className="site-source">
         <span>{unknowns
           ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
+          : result.carried && result.geometry ? '沿用上一问的向量'
           : result.carried ? isPair(result) ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
-          {inputs.map((expr, i) => <MathBlock key={i} value={expr} />)}
+          {inputs.map((expr, i) => <MathBlock key={i} value={present(expr)} />)}
         </div>
       </div>
       <section className={result.issue ? 'site-answer issue' : 'site-answer'}>
         <div className="site-answer-label">
           <h3>{result.title}</h3>
+          {plot && drawing(plot) && (
+            <button type="button" className="jump-plot" aria-label="查看投影图" onClick={e => {
+              const figure = e.currentTarget.closest('section')?.querySelector('figure');
+              figure?.focus({ preventScroll: true });
+              figure?.scrollIntoView({ block: 'center' });
+            }}>看图</button>
+          )}
           {item && <button type="button" onClick={() => {
             panel.current?.focus({ preventScroll: true });
             panel.current?.scrollIntoView({ block: 'center' });
           }}>看演算<ChevronDown size={16} /></button>}
         </div>
-        <MathBlock value={result.answer} />
+        <MathBlock value={present(result.answer)} />
         <p>{result.reason}</p>
+        {result.geometry?.operation === 'projection' && <ProjectionResult data={result.geometry}
+          swap={name => calculate(name, result.geometry?.input, true)} />}
         {result.vector && (
           <>
             <VectorRows vector={result.vector} />
@@ -134,7 +149,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           </div>
           <div aria-live="polite" aria-atomic="true">
             <p>{item.caption}</p>
-            {item.action && <MathBlock value={item.action} />}
+            {item.action && <MathBlock value={present(item.action)} />}
             {frames[index] && <RowBoard rows={frames[index].rows} changed={frames[index].changed} split={result.split} />}
           </div>
         </section>
@@ -149,6 +164,7 @@ function isPair(result: MathWork) {
 
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
+  'u=(3,2)，v=(1,−1)，求u在v上的投影',
   '求 [2 3;1 4] 的逆矩阵', '计算 [1 2;3 4] × [2;1]',
   'A=[1 2 3;2 4 6]，求 Ax=0 的基础解系',
   '求 [2 1;0 2] 的特征值与特征向量',
@@ -161,7 +177,7 @@ const samples = [
 type Props = {
   body: CheckBody;
   sample: (s: string) => void;
-  calculate: (operation?: string, source?: string) => void;
+  calculate: (operation?: string, source?: string, preserve?: boolean) => void;
   canReselect: boolean;
   editor: {
     open: boolean;
@@ -229,7 +245,11 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
           <ChevronLeft size={15} />恢复原提问
         </button>
       )}
-      {canReselect && !editor.open && <button type="button" className="matrix-return" onClick={() => calculate()}>
+      {result?.kind === 'math' && result.geometry ? (
+        <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.geometry?.input, true)}>
+          <ChevronLeft size={15} />用原向量，换个运算
+        </button>
+      ) : canReselect && !editor.open && <button type="button" className="matrix-return" onClick={() => calculate()}>
         <ChevronLeft size={15} />{result?.kind === 'math' && isPair(result) ? '用这两个矩阵，换个运算' : '同一矩阵，换个运算'}
       </button>}
       {blank ? (
@@ -249,6 +269,8 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>正在验算…</p>
       ) : result.kind === 'matrix' || result.kind === 'pair' ? (
         <MatrixMenu matrix={result} choose={calculate} />
+      ) : result.kind === 'vectors' ? (
+        <VectorMenu menu={result} choose={name => calculate(name, result.input, true)}/>
       ) : result.kind === 'math' ? (
         editor.open && result.vector ? (
           <VectorForm matrix={result.source.split(',\\quad ')[0]} formId={editor.formId}
@@ -267,7 +289,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         <div className="site-examples">
           <strong>暂时无法验算，已保留原文</strong>
           <p>{free
-            ? '一次写一个问题，试试四阶以内的数值矩阵或 2 到 4 行线性方程。概念、证明和只要提示的提问可交给 AI 讲解。'
+            ? '一次写一个问题。可验算 2 到 4 维实向量、四阶以内的数值矩阵或 2 到 4 行线性方程。求投影请写明方向，例如 u=(3,2)，v=(1,0)，求 u 在 v 上的投影。'
             : '这份草稿还不能按规则核对。请检查式子的符号和行列，或带上步骤向 AI 提问。'}</p>
         </div>
       )}

@@ -4,6 +4,8 @@ import sympy as sp
 
 from .tutor_inputs import read_task
 from .tutor_math import checked, tex
+from .tutor_vectors import actions, operands, vector_input
+from .tutor_geometry import picture
 
 
 def _factor(value):
@@ -99,6 +101,14 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
         return _choose_pair(task, question)
     if task.operation == 'given':
         return _choose_matrix(task, question)
+    if task.operation == 'vectors':
+        source = vector_input(task)
+        return {
+            'kind': 'vectors',
+            'input': source,
+            'operands': [{'label': name, 'values': [str(x) for x in col]} for name, col in operands(task)],
+            'actions': actions(task, 800 - len(source)),
+        }
     frames = []
     split = task.a.cols if task.operation in ('system', 'inverse') else 0
 
@@ -127,6 +137,15 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
     except (ArithmeticError, TypeError, ValueError, sp.matrices.exceptions.MatrixError):
         return unavailable
     extra = {}
+    if result.vector_task:
+        extra['geometry'] = {
+            'input': vector_input(task),
+            'names': list(task.names),
+            'reverse': task.reverse,
+            'operation': task.operation,
+        }
+        if plot := picture(task):
+            extra['geometry']['picture'] = plot
     if result.issue:
         extra['issue'] = True
     if result.targets or task.operation in ('candidate', 'eigenvectors', 'eigenspace'):

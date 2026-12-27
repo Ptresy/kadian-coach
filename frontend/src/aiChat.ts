@@ -6,6 +6,10 @@ export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; titl
 export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site' };
 
 export function nextQuestions(check: DraftCheck, free = false) {
+  if (free && check.title.endsWith('上的正交投影')) return [
+    ['交换方向', '反过来呢？'],
+    ['看夹角', '求这两个向量的夹角'],
+  ];
   if (free && (check.title === '特征值不对应' || check.title === '代入后不成立')) return [
     ['逐行核对', '把刚才的计算逐步展开，解释每一步的依据。'],
     ['反求特征值', '我写的这个向量对应哪个特征值？'],
@@ -91,8 +95,8 @@ export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[],
   };
 }
 
-// Only pass prior user questions for a matrix follow-up. A fresh matrix
-// or an intervening topic ends the chain. Assistant text is never included.
+// Carry only a short chain of student questions about the same numerical data.
+// Matrix, vector and system contexts are separate. Never include assistant text.
 function matrixTurn(text: string) {
   // A named column, including a pasted LaTeX column, is the student's
   // candidate. Remove it only for finding a matrix, never from the payload.
@@ -115,18 +119,34 @@ function matrixTurn(text: string) {
     || /(?:λ|\\?lambda)(?:_?\{?[1-4]\}?|[₁-₄])?\s*(?:[=＝]|为|取)|特征[值根]\s*(?:为|是|取|[=＝])?\s*[−+\-.\d]/i.test(rest)
     || vector && /吗|呢|是否|是不是|对不对|判断|检查|核验|验算|验证/.test(rest);
   const changed = /换(?:个话题|一?道题|题)|新题|另(?:一|外一)个问题/.test(text);
-  return { explicit, follow: follow && !changed, repeat, system };
+  const concepts = /正交|垂直|夹角|角度|余弦|投影|距离|内积|点积|点乘|数量积|长度|范数|单位化|单位向量|模长|的模|·|‖|cdot|Vert|⊥|langle|⟨/;
+  const coordinate = /(?:[uvwxyza-cαβγξη]|\\(?:alpha|beta|gamma|xi|eta))\s*[=＝]\s*(?:[(\[]|\\begin)/;
+  const numeric = /[(\[]\s*[+\-−.\d\\]/.test(plain);
+  const vectors = !/特征|矩阵|[AB]\s*[=＝]/.test(plain) && (coordinate.test(plain)
+    && (concepts.test(plain) || !/吗|对不对|是否|检查|核验|验算|验证|呢/.test(plain))
+    || numeric && (concepts.test(plain) || plain.includes('向量')));
+  const vectorGoal = !changed && !vectors && !explicit && !/[=＝()\d]/.test(plain) && compact.length < 40
+    && (concepts.test(compact) || /反过来|交换方向|cosθ/.test(compact));
+  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal };
 }
 
 export function matrixHistory(question: string, history: Turn[]) {
   const current = matrixTurn(question);
-  if (current.explicit || !current.follow) return;
+  if (current.explicit || current.vectors || !(current.follow || current.vectorGoal)) return;
   const trail = [];
   let repeat = current.repeat;
+  let forVector = current.vectorGoal;
   for (const turn of history.slice(-4).reverse()) {
     const previous = turn.question;
     const scope = matrixTurn(previous);
     trail.unshift(previous);
+    if (scope.vectors) return forVector || repeat ? (trail.length === 1 ? previous : trail) : undefined;
+    if (scope.vectorGoal && (forVector || repeat)) {
+      forVector = true;
+      repeat = false;
+      continue;
+    }
+    if (forVector && !scope.repeat) return;
     if (scope.explicit || (repeat && scope.system)) return trail.length === 1 ? previous : trail;
     if (!scope.follow) return;
     repeat = scope.repeat;
@@ -142,8 +162,8 @@ export function replyReview(mode: Mode, turns: Turn[], index: number): ReplyRevi
   if (mode !== 'free' || !turn || turn.origin || !turn.answer.trim() || !turn.question.trim()) return;
   const question = turn.question;
   const previous = matrixHistory(question, turns.slice(Math.max(index - 4, 0), index));
-  const {explicit, system} = matrixTurn(question);
-  if (!turn.check && !previous && !explicit && !system) return;
+  const {explicit, system, vectors} = matrixTurn(question);
+  if (!turn.check && !previous && !explicit && !system && !vectors) return;
   return { question, reply: turn.answer, ...(previous ? {previous} : {}) };
 }
 
