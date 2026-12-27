@@ -236,6 +236,9 @@ export default function App() {
   const [analysis, setAnalysis] = useState<PendingAnalysis>();
   const [steps, setSteps] = useState(["", ""]);
   const [dirty, setDirty] = useState(false);
+  // Once a student resumes typing, keep the keypad in place for this review.
+  // Collapsing it on blur shifts touch targets between pointerup and click.
+  const [keypadFor, setKeypadFor] = useState("");
   const [inputMode, setInputMode] = useState<
     "text" | "photo" | "handwriting" | "sample"
   >("text");
@@ -335,6 +338,7 @@ export default function App() {
   // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
   const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
   const reviewed = session && !dirty ? session.diagnosis : null;
+  const reviewKey = session ? session.id + ":" + session.revision_count : "";
   const sameSubmission = !!session && dirty &&
     JSON.stringify(steps.map(step => step.trim()).filter(Boolean)) === JSON.stringify(session.steps);
 
@@ -574,6 +578,7 @@ export default function App() {
   const retainSubmission = () => {
     if (!session || !sameSubmission || busy) return;
     setSteps(session.steps);
+    setKeypadFor("");
     setDirty(false);
     if (uploadId && session.upload_id === uploadId) setConfirmed(true);
     setNotice("算式没有变化，已保留上次核验。");
@@ -1512,7 +1517,8 @@ export default function App() {
                           const visual = last ? (last.correct ? "verified" : "incorrect") : state;
                           return (
                             <div className={"step-item " + visual} key={index}
-                              tabIndex={!dirty && session?.diagnosis.coach?.equations?.lines.includes(index+1) ? -1 : undefined}>
+                              tabIndex={!dirty && (session?.diagnosis.coach?.equations?.lines.includes(index+1) ||
+                                session?.diagnosis.coach?.choices?.some(item=>item.line===index+1)) ? -1 : undefined}>
                               <div className="step-number">
                                 {String(index + 1).padStart(2, "0")}
                               </div>
@@ -1528,7 +1534,10 @@ export default function App() {
                                     autoCapitalize="off"
                                     autoComplete="off"
                                     enterKeyHint="next"
-                                    onFocus={() => { activeStep.current = index; }}
+                                    onFocus={() => {
+                                      activeStep.current = index;
+                                      if (reviewed) setKeypadFor(reviewKey);
+                                    }}
                                     onKeyDown={event => {
                                       if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing
                                           || event.keyCode === 229) return;
@@ -1607,7 +1616,7 @@ export default function App() {
                           );
                         })}
                       </div>
-                      {!atRevisionLimit && <MathKeys
+                      {!atRevisionLimit && (!reviewed || keypadFor === reviewKey) && <MathKeys
                         field={() => stepFields.current[writingIndex()]}
                         onEdit={text => updateStep(writingIndex(), text)}
                         prefix={exercise.kind === "assumption" ? undefined : exercise.goal}

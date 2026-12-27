@@ -126,6 +126,8 @@ def mismatch(ex, step):
         return '正规方程', step['reason']
     if step.get('linear_equation'):
         return '核对方程', step['reason']
+    if step.get('choice_check'):
+        return '核对分量的选取', step['reason']
     if step.get('named_check'):
         return '逐项核对',step['reason']
     if ex['kind'] == 'rank' and 'rank(A)' in normalize(step.get('interpreted_as') or step['text']):
@@ -200,6 +202,8 @@ def draft_note(ex, work):
             detail = '按指定的行变换核对，结果矩阵的各项相符。'
         else:
             detail = '已核对当前结论。'
+        if choices := coach.get('choices'):
+            detail += '最终向量与本次选定的 ' + '、'.join(item['value'] for item in choices) + ' 一致。'
         if coach['process'] == 'result_only':
             detail += '省略的推导没有核验。'
         if info := coach.get('equations'):

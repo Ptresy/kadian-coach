@@ -15,7 +15,13 @@ class Trail:
     basis: list = field(default_factory=list)
     lines: list = field(default_factory=list)
     repeated: list = field(default_factory=list)
+    picks: list = field(default_factory=list)
     needed: int = 0
+
+    def with_choices(self, given):
+        if not self.picks:
+            return given
+        return given.col_join(sp.Matrix([p.row(given.cols - 1) for p in self.picks]))
 
     def add(self, index, matrix, needed):
         if not needed:
@@ -142,6 +148,13 @@ def check_relation(spec, text, trail, index, *, allow_single=False):
     given = a.row_join(b)
     combined = given.col_join(matrix.row_join(vector))
     if combined.rank() != rank:
+        if trail.picks:
+            restricted = trail.with_choices(given)
+            extra = restricted.col_join(matrix.row_join(vector))
+            if extra.rank() == restricted.rank():
+                return True, '按前面选定的分量可以推出这条关系。它只对本次选取成立，不额外计入原方程。'
+            if extra[:, :-1].rank() < extra.rank():
+                return False, '这条关系与前面选定的分量不能同时满足题设。请检查回代时的符号。'
         if combined[:, :-1].rank() == combined.rank():
             if (mode in ('eigenvector','nonzero-null') and combined.rank() == width
                     and not any(combined[:, -1])):

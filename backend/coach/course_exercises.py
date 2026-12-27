@@ -503,6 +503,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     from .orthogonal_answers import checkpoint_value
     from .normal_equations import check_line as normal_equation
     from .linear_steps import Trail, check_relation
+    from .solution_picks import prepare_picks, separate_picks, select, discrepancy
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -510,7 +511,9 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     check = exercise['_check']
     context = {name: sp.Matrix(rows) for name, rows in exercise['matrices'].items()}
     result, failed, reached_goal = [], False, False
-    readings = read_steps(exercise, steps)
+    prepared, picks = prepare_picks(check, steps)
+    readings = read_steps(exercise, prepared)
+    separate = separate_picks(readings, picks)
     trail = Trail()
     normal = check.get('task') == 'least_squares'
     relation = normal_equation if normal else check_relation
@@ -530,6 +533,22 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
         later_vector = bool(index + 1 < len(readings) and readings[-1].target
                             and not readings[-1].format_hint)
         intermediate = reading.partial_component and later_vector and not (index and readings[index - 1].component)
+        pick = picks.get(index)
+        if pick and (pick.explicit or intermediate or index in separate):
+            if any(r.family for r in readings):
+                item.update(reason='请把带参数的解和选定数值的特解分开核对。', format_issue=True)
+                result.append(item)
+                continue
+            if chosen := select(check, pick, trail, grouped=index in separate):
+                ok, reason = chosen
+                if ok and check['target'] in context and (mismatch := discrepancy([pick], context[check['target']])):
+                    ok, reason = False, mismatch
+                if not ok or index in separate or (not reading.target and (not reading.format_hint or reading.partial_component)):
+                    item.update(status='verified' if ok else 'incorrect', reason=reason,
+                                choice_check=True, confidence=0.99, channel='symbolic')
+                    failed = not ok
+                    result.append(item)
+                    continue
         if reading.format_hint and not intermediate:
             item.update(reason=reading.format_hint, format_issue=True)
             result.append(item)
@@ -602,7 +621,9 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                             explicit_result = True
                         except ValueError:
                             pass
-                    if explicit_result:
+                    if explicit_result and (mismatch := discrepancy(trail.picks, values[-1])):
+                        item.update(status='incorrect', reason=mismatch, choice_check=True)
+                    elif explicit_result:
                         reached_goal = True
                         context[check['target']] = values[-1]
                 failed = item['status'] == 'incorrect'
@@ -614,6 +635,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             _mark_narration(item)
         result.append(item)
     diagnosis = summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    if trail.picks and diagnosis['status'] in ('verified', 'in_progress'):
+        diagnosis['choices'] = [{'value':p.label(), 'line':p.index + 1} for p in trail.picks]
     if (info := trail.summary()) and diagnosis['status'] in ('verified', 'in_progress'):
         diagnosis['equations'] = info
     return compare_last(exercise, diagnosis, readings)

@@ -53,6 +53,7 @@ export type ProcessCoach = {
   detail: string;
   walk?: VerifiedWalk;
   equations?: { independent:number; needed:number; lines:number[]; repeated:number[] };
+  choices?: { value:string; line:number }[];
   feedback?: string;
   probe?: {question:string; attempts:number; first_correct:boolean|null; solved:boolean};
 };

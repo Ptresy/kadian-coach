@@ -153,6 +153,7 @@ def explain(ex, diagnosis):
     steps, status = diagnosis['steps'], diagnosis['status']
     kind, process = 'none', status
     walkthrough = None
+    choices = diagnosis.get('choices') or diagnosis.get('coach', {}).get('choices')
     equations = diagnosis.get('equations') or diagnosis.get('coach', {}).get('equations')
     if status == 'needs_revision':
         i = diagnosis['first_issue']
@@ -201,6 +202,10 @@ def explain(ex, diagnosis):
                 label = '结果正确，部分方程有依据'
                 if not walkthrough:
                     detail = '已核对写出的关系和最终向量。可以直接换题，也可以补充剩余的独立方程。'
+        if choices:
+            if not equations:
+                label = '取值和答案一致'
+            detail = '最终向量满足题设。选取只限定这组解，不计入原方程的独立条件。'
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'
@@ -219,6 +224,9 @@ def explain(ex, diagnosis):
         label, detail = '还差一步', diagnosis['summary']
         if steps[-1].get('named_check'):
             label, detail = '已核对部分结果', steps[-1]['reason']
+        elif steps[-1].get('choice_check'):
+            goal = ex['_check']['target']
+            label, detail = '可以这样取，继续回代', f'请沿用刚才的取值，写出完整的列向量 {goal}。'
         elif steps[-1].get('normal_equation'):
             label, detail = '已核对列式，继续求解', steps[-1]['reason'] + '接下来可直接写出 x 的数值列向量。'
         elif steps[-1].get('linear_equation'):
@@ -227,6 +235,9 @@ def explain(ex, diagnosis):
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)
     if walkthrough:
         coach['walk'] = walkthrough
+    if choices:
+        coach['choices'] = choices
+        diagnosis.pop('choices', None)
     if equations:
         coach['equations'] = equations
         diagnosis.pop('equations', None)

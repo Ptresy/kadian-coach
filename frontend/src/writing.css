@@ -403,8 +403,6 @@
 }
 
 
-/* Read the checked work first. Focusing a line brings its keys back. */
-.answer-sheet[data-reviewed] .step-list:not(:focus-within) + .math-keys:not(:focus-within),
 .answer-sheet .steps-actions:empty {display:none;}
 .answer-sheet[data-reviewed] .step-verdict {scroll-margin-top:86px;}
 .answer-sheet .issue-actions {

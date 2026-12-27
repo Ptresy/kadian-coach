@@ -85,6 +85,16 @@ export function MethodCheck({coach, session, busy, onAction, edit, revisit}:{
   return <section className={'method-check method-'+coach.process+(inlineIssue?' method-inline':'')} aria-label="过程核对">
     {!inlineIssue && <>
       <h3><CornerDownRight size={18}/>{coach.label}</h3>
+      {!!coach.choices?.length && (
+        <div className="chosen-values" role="group" aria-label="这组解的取值">
+          {coach.choices.map(({value,line})=>(
+            <button type="button" key={line} onClick={()=>revisit(line)}
+              aria-label={'回看第 '+line+' 步的取值 '+value}>
+              <b>{value}</b><span>回看第 {line} 步</span>
+            </button>
+          ))}
+        </div>
+      )}
       {coach.equations && <EquationEvidence value={coach.equations} revisit={revisit}/>}
       {!shown && <p>{coach.detail}</p>}
       {coach.walk && <Verification walk={coach.walk}/>}
