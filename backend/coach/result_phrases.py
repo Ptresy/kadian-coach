@@ -70,7 +70,7 @@ def read_label(text, *, kind='course', spec=None, final=True, single_entry=False
     if not spec or not spec.get('target'):
         return text
     from .orthogonal_answers import read_result
-    text = read_result(spec, text)
+    text = read_result(spec, text, final=final)
     if task in ('det_sparse', 'independence_det'):
         text = _label(text, _DET_A, spec['target'])
     elif task == 'independence_rank':

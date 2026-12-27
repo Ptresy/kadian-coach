@@ -181,6 +181,12 @@ def explain(ex, diagnosis):
             'gap': ('结果正确，过程未连上', '前面的算式本身成立。请写出它与 det(A) 的关系，草算可留在草稿中。'),
             'coincidence': ('数值相同，方法待确认', '副对角线的乘积为零，加减都会得到同一个数。换个数再试，看看符号是否选对。'),
         }[process]
+        if process == 'result_only' and (ex.get('_check') or {}).get('task') in (
+            'inner_product', 'projection_line', 'projection_plane',
+        ):
+            from .step_analysis import verified_condition
+            if proof := verified_condition(ex, diagnosis).get('等价性核对'):
+                detail = proof + '省略的推导没有核验。'
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'

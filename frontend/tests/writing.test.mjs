@@ -18,7 +18,7 @@ test('按核验后的乘除顺序显示算式，保留简单结果和无法确�
 test('用判题端给出的行列顺序显示矩阵，不替学生转置或合并相邻数字', () => {
   assert.deepEqual(readbackMatrix('B=[[1,-1/2],[0,3],[1,2.5]]'), {
     shape: '3 行 × 2 列',
-    latex: 'B=\\begin{bmatrix}1&-\\frac{1}{2}\\\\0&3\\\\1&2.5\\end{bmatrix}',
+    latex: 'B=\\begin{bmatrix}1&-\\frac{1}{2}\\\\[0.45em]0&3\\\\[0.45em]1&2.5\\end{bmatrix}',
   });
   assert.equal(readbackMatrix('A*B=[[1,2]]').shape, '1 行 × 2 列');
   for (const text of ['det(A)=5', 'B=[[1 2,3]]','A=[[1,2],[3]]','v=[[1/0]]','v=[[1+1]]','x=[[\\sqrt{3}]]'])
@@ -111,7 +111,7 @@ test('带参数时显示方向和常数项，避免只展示 t=0 的特解', () 
     shape:'1 个参数',latex:'x=\\begin{bmatrix}1\\\\2\\\\0\\end{bmatrix}+t\\begin{bmatrix}0\\\\-1\\\\1\\end{bmatrix}',
   });
   assert.equal(readbackMatrix('v=k1*[[1/2],[1/2]],k1≠0').latex,
-    'v=k_{1}\\begin{bmatrix}\\frac{1}{2}\\\\\\frac{1}{2}\\end{bmatrix},\\quad k_{1}\\ne 0');
+    'v=k_{1}\\begin{bmatrix}\\frac{1}{2}\\\\[0.45em]\\frac{1}{2}\\end{bmatrix},\\quad k_{1}\\ne 0');
   assert.equal(readbackMatrix('x=[[1],[1]]+s*[[0],[1]]+α*[[1],[0]]').shape,'2 个参数');
   for (const text of ['v=t*[[1],[1]],k≠0','v=t*[[1],[1]]','x=[[1],[1]]+t*[[1]]',
     'x=[[1],[2]]+t*[[1,2]]','x=[[0],[0]]+t*[[1],[0]]+t*[[0],[1]]',
@@ -162,4 +162,16 @@ test('单元素乘积和带名称的连等式给出对应写法，不带原题�
   assert.equal(inputCue('product','A*B',help),help);
   assert.match(independentHint({kind:'det',id:'det-01',input_help:'原题数据'}),/算式 = 数值/);
   assert.match(inputCue('rank','rank(A)'),/秩为/);
+});
+
+test('投影题只提供本题可用的符号，按原稿光标位置插入', () => {
+  const item={kind:'course', goal:'p', concept_id:'orthogonality'};
+  const keys=id=>notationKeys({...item,id},'').map(pair=>pair[1]);
+  assert.deepEqual(keys('orthogonality-02'),['u', ',', 'ᵀ']);
+  assert.deepEqual(keys('orthogonality-03'),['A', 'a₁', 'a₂', ',']);
+  assert.deepEqual(keys('orthogonality-01'),[]);
+  assert.deepEqual(keys('orthogonality-04'),[]);
+  const {value,caret}=insertSymbol('p=−a₁',2,2,keys('orthogonality-03')[2]);
+  assert.equal(value,'p=a₂−a₁');
+  assert.equal(caret,4);
 });

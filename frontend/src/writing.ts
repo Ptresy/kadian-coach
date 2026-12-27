@@ -111,9 +111,11 @@ export function readbackMatrix(reading: string) {
     }
     body.push(cells.join('&'));
   }
+  // Leave room between denominators and the next row's numerators on a phone.
+  const separator = body.some(row => row.includes('\\frac')) ? '\\\\[0.45em]' : '\\\\';
   return {
     shape: rows.length + ' 行 × ' + width + ' 列',
-    latex: match[1].replace('*', '') + '=\\begin{bmatrix}' + body.join('\\\\') + '\\end{bmatrix}',
+    latex: match[1].replace('*', '') + '=\\begin{bmatrix}' + body.join(separator) + '\\end{bmatrix}',
   };
 }
 
@@ -149,6 +151,8 @@ export function notationKeys(exercise: WritingExercise | undefined, draft: strin
   if (!exercise || exercise.kind !== 'course') return [];
   const { goal, concept_id } = exercise;
   switch (exercise.id) {
+    case 'orthogonality-02': return [['u','u'], [',',','], ['转置 ᵀ','ᵀ']];
+    case 'orthogonality-03': return [['A','A'], ['a₁','a₁'], ['a₂','a₂'], [',',',']];
     case 'eigenvalues-04': {
       const variable = /λ|\\lambda/.test(draft) ? 'λ' : draft.includes('x') ? 'x' : 't';
       return [variable + '³', variable + '²', variable, ','].map(value => [value, value]);

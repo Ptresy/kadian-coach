@@ -391,9 +391,10 @@ def _make_exercise(concept, number, q=1, *, rng=None):
         help_text = '可以直接写“正定”或“非正定”，也可填 1 或 0。'
     elif task == 'inner_product':
         help_text = '可直接填内积数值，或写 u·v=…、vᵀu=…。如果同时判断正交，记得先写内积。'
-    elif task in ('projection_line', 'projection_plane'):
-        help_text = ('按顺序填 ' + str(len(matrices['b'])) + ' 个分量，用逗号隔开。'
-                     '可写「投影向量 p=(…)」，分数系数请加括号或乘号。')
+    elif task == 'projection_line':
+        help_text = '按顺序填 2 个分量，用逗号隔开。也可写 p=ku，把 k 换成算出的数。分数系数请加括号或乘号。'
+    elif task == 'projection_plane':
+        help_text = '按顺序填 3 个分量，用逗号隔开。也可写 p=A(…，…)ᵀ 或用 a₁、a₂ 作线性组合，它们分别是 A 的前两列。'
     elif task == 'least_squares':
         help_text = '可写「最小二乘解 x=(…，…)」，或按分量填 x₁、x₂。分数系数请加括号或乘号。'
     elif mode in ('eigenvector', 'nonzero-null'):

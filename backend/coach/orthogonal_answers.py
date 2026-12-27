@@ -90,6 +90,9 @@ def _scaled(text):
     if not match:
         return text
     k = match['k']
+    from .projection_forms import grouped
+    if not grouped(k):
+        raise FormatIssue('系数里的加减要一起放进括号，再乘整个列向量。')
     if ('/' in k and not k.endswith(')') and not match['times']) or not _number(k):
         return text
     column = compact_matrix(match['coords'], 'column')
@@ -107,7 +110,7 @@ def _scaled(text):
     return '[[' + '],['.join(values) + ']]'
 
 
-def read_result(spec, text):
+def read_result(spec, text, *, final=True):
     """Map only complete task aliases. Extra math stays for equality checks."""
     if not spec or (task := spec.get('task')) not in _TASKS:
         return text
@@ -115,7 +118,7 @@ def read_result(spec, text):
         text = _inner_claim(text)
     goal = spec['target']
     head = re.split(_EQ, text, maxsplit=1)
-    if len(head) == 2 and _alias(task, head[0]):
+    if len(head) == 2 and (_alias(task, head[0]) or head[0].strip() == goal):
         text = goal + '=' + head[1].strip()
     elif len(head) == 1 and _alias(task, head[0]):
         return goal
@@ -139,6 +142,9 @@ def read_result(spec, text):
             raise FormatIssue('点积是一个数。若写的是每项乘积，请把各项相加，填写最后的数值。')
     if task != 'inner_product':
         cells = [_scaled(cell) for cell in cells]
+    if task in ('projection_line', 'projection_plane'):
+        from .projection_forms import expand
+        cells = expand(spec, cells, final=final)
     return '='.join(cells)
 
 
@@ -167,7 +173,6 @@ def _product(cell, context):
 def checkpoint_value(spec, term, context):
     """Use only named givens in practice. Never treat a formula as a submitted number."""
     from .engine import parse_value
-    from .math_input import _number
 
     task = spec.get('task')
     if task not in _TASKS:
@@ -175,9 +180,10 @@ def checkpoint_value(spec, term, context):
     if task in ('inner_product', 'projection_line') and _dot(term):
         return _product(term, context)
     if task == 'projection_line' and term.endswith(('u', 'b')):
+        from .projection_forms import combination
+        if (result := combination(term, context, True)) is not None:
+            return result
         scale = term[:-1].strip().removesuffix('*').strip()
-        if _number(scale) and ('/' not in scale or scale.endswith(')') or term[:-1].strip().endswith('*')):
-            return parse_value(scale) * context[term[-1]]
         fraction = re.sub(r'\s+', '', scale)
         match = re.fullmatch(r'\(([^()]+)\)/\(([^()]+)\)', fraction)
         if not match and fraction.startswith('((') and fraction.endswith('))'):
