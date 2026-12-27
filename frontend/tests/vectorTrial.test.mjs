@@ -4,6 +4,20 @@ import { pasteVector, vectorQuestion } from '../src/vectorTrial.ts';
 
 const fixed = { matrix:'B=[7 0;5 4]', label:'B', order:2, symbol:'v', value:'7' };
 
+test('部分代回只带上有值的变量，明确的零和留空分开处理',()=>{
+  const system={input:'x1+x2+x3=3, x2+x3=2',names:['x1','x2','x3'],claim:'解'};
+  assert.deepEqual(vectorQuestion(system,[' ','','０']),{question:system.input+'，我算 x3=0 对吗？'});
+  assert.deepEqual(vectorQuestion(system,['−１／２','', ' 2 ']),{question:system.input+'，我算 x1=-1/2，x3=2 对吗？'});
+  assert.equal(vectorQuestion(system,['','','']).index,0);
+  assert.equal(vectorQuestion(system,['','1/0','']).index,1);
+  assert.equal(vectorQuestion(system,['1','3 4', '1']).index,1);
+  for(const claim of ['唯一解','通解','全部解','一组解']){
+    assert.equal(vectorQuestion({...system,claim},['1','','0']).index,1);
+    assert.deepEqual(vectorQuestion({...system,claim},['1','2','0']),
+      {question:system.input+'，我算 x1=1，x2=2，x3=0 是'+claim+'吗？'});
+  }
+});
+
 test('explicitly quote the same matrix, symbol, signed fractions and λ', () => {
   assert.deepEqual(vectorQuestion(fixed,['−３ ／ ５','－１']), {
     question:'B=[7 0;5 4]，λ=7，v=(-3/5,-1) 对吗？'

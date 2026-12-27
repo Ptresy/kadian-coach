@@ -1387,6 +1387,12 @@ dialog.tutor-window[data-compact='true'] {
 .vector-form p, .vector-form small {font-size:14px; color:#476169; line-height:1.55;}
 .vector-form small {display:block; margin-top:10px;}
 .vector-inputs {display:flex; gap:7px; margin:10px 0 6px;}
+.vector-inputs.system-inputs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; align-items:start;}
+.system-inputs input::placeholder {font-size:14px; color:#607778; font-weight:400;}
+.system-inputs label span {font-size:17px;}
+.vector-form .system-inputs .vector-error {font-size:14px; line-height:1.45; margin-top:0;}
+.site-check .site-answer.partial {background:#f0f5fc; box-shadow:inset 3px 0 #4a729e;}
+.site-answer.partial h3,.tutor-window .site-answer.partial .site-answer-label button {color:#264f75;}
 .vector-inputs label {flex:1 1 0; display:grid; min-width:0; gap:4px; text-align:center; color:#46646a;}
 .vector-inputs label.selected {color:#005e50; font-weight:700;}
 .vector-inputs input {

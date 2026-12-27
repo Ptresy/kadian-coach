@@ -8,6 +8,7 @@ export type { CheckBody } from './checkResult';
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
   'x+y=3，2x+3y=8，我算 x=2，y=1 对吗？',
+  'x+y+z=3，y+z=2，我先算 x=1，这步对吗？',
   'u=(3,2)，v=(1,−1)，求u在v上的投影',
   'A=[1 0;1 1;1 2]，b=(1,2,4)，求最小二乘解',
   'A=[1 0;1 1;1 2]，求 QR 分解',
@@ -48,6 +49,7 @@ function SimpleResult({result, calculate, reading}: Pick<DetailProps, 'result' |
     <div className={result.issue ? 'site-answer issue' : 'site-answer'}>
       <h3>{result.title}</h3>
       {result.equationTrial && <MathBlock value={result.equationTrial.values} />}
+      {result.partialTrial && <MathBlock value={result.partialTrial.values} />}
       <MathBlock value={result.answer} />
       <p>{result.reason}</p>
       {!!(result.frames.length || result.details.length) && (
@@ -101,9 +103,11 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
   return (
     <section className="site-check" aria-label="本站验算">
       <h3><Calculator size={18} />{editor.open
-        ? (result?.kind === 'matrix' || (result?.kind === 'math' && result.qrTrial) ? '核验我的 QR' : '核验我的向量')
+        ? (result?.kind === 'matrix' || (result?.kind === 'math' && result.qrTrial) ? '核验我的 QR'
+          : result?.kind === 'math' && result.system ? '代回方程组' : '核验我的向量')
         : free ? '本站验算' : '本站核对草稿'}</h3>
-      <p className="site-note">{editor.open ? '仅在本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
+      <p className="site-note">{editor.open || (result?.kind==='math' && result.system)
+        ? '仅本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
       {!editor.open && result?.kind === 'math' && result.fit ? (
         <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.fit?.input, true)}>
           <ChevronLeft size={15} />用同一组 A 和 b，换个问题

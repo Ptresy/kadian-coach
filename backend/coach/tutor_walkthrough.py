@@ -160,6 +160,12 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
         extra['qrTrial'] = result.qr_trial
     if result.equation_trial:
         extra['equationTrial'] = result.equation_trial
+    if result.partial_trial:
+        extra['partialTrial'] = result.partial_trial
+    if task.operation in ('system','check_system','partial_system') and not task.fit_pair:
+        from .tutor_partial import editor
+        if form := editor(task):
+            extra['system'] = form
     if task.fit_pair:
         extra['fit'] = {'input': fit_input(task), 'operation': task.operation}
         option = {

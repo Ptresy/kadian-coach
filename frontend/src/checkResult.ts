@@ -1,5 +1,5 @@
 import type { DraftCheck } from './aiChat';
-import type { TrialVector } from './vectorTrial';
+import type { TrialVector, SystemFields } from './vectorTrial';
 import type { QRResult } from './qrTrial';
 import type { Geometry, VectorChoices } from './VectorGeometry';
 
@@ -12,6 +12,9 @@ export type MathWork = {
   vector?: TrialVector;
   qrTrial?: QRResult;
   equationTrial?: { values: string; matches: boolean[]; unique: boolean | null; claim: string };
+  partialTrial?: { values: string; missing: string[]; feasible: boolean; forced: string[]; variable: string[];
+    remaining: number | null; originalFree: number | null; conflict: number[]; inconsistent: boolean };
+  system?: SystemFields;
   geometry?: Geometry;
   fit?: { input: string; operation: string };
   eigen?: { matrix: string; values: string[] };

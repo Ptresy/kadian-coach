@@ -40,11 +40,12 @@ class Work:
     qr_data: dict | None = field(default=None, repr=False, compare=False)
     qr_trial: dict | None = field(default=None, repr=False, compare=False)
     equation_trial: dict | None = field(default=None, repr=False, compare=False)
+    partial_trial: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
         context = ('沿用上一问的矩阵 A 和 B。' if two else '沿用上一问的原矩阵。') if self.carried else ''
-        if self.carried and self.operation in ('system','check_system'):
+        if self.carried and self.operation in ('system','check_system','partial_system'):
             context = '沿用上一问的方程组。'
         if self.carried and self.operation in FIT:
             context = '沿用上一问的 A 和 b。'
@@ -53,7 +54,7 @@ class Work:
         if self.carried and len(context + self.source + self.answer + self.reason) <= 350:
             context += r'\[' + self.source + r'\]'
         return {
-            'state': 'issue' if self.issue else 'ok',
+            'state': 'issue' if self.issue else ('pending' if self.partial_trial else 'ok'),
             'line': 0,
             'title': self.title,
             'detail': context + r'\[' + self.answer + r'\]' + self.reason,
@@ -120,7 +121,18 @@ class Work:
                         '候选不满足方程组不能推出方程组无解。满足全部方程不能直接推出是唯一解。'
                         '没有书写推导不算错误，不能猜测学生使用了哪一步消元。',
             }
-        if self.equation_trial or self.qr_trial or self.qr or self.vector_task or self.operation in FIT:
+        if self.partial_trial:
+            p = self.partial_trial
+            data['部分取值核对'] = {
+                '学生代入': p['values'], '还没填': p['missing'], '能否补全': p['feasible'],
+                '原题本身无解': p['inconsistent'], '产生矛盾的式号': p['conflict'],
+                '在原题全部解中固定': p['forced'], '可随原题整组解改变': p['variable'],
+                '原题自由度': p['originalFree'], '给定这些值后剩余自由度': p['remaining'],
+                '说明': '只核对学生写出的取值能否补全。可补全不等于已经答完，选定后唯一能补全不代表原题唯一。'
+                        '不猜空白为零，不编造推导。给出一个下一步提示，不替学生填其余未知数。'
+                        '若原题有解但代入后冲突，不能说原题无解，也不要把矛盾归咎于其中一个变量。',
+            }
+        if self.partial_trial or self.equation_trial or self.qr_trial or self.qr or self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {

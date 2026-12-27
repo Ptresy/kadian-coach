@@ -119,6 +119,8 @@ function ColumnSteps({ qr, index, count, choose }: {
 
 function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
   const trial = result.equationTrial;
+  const partial = result.partialTrial;
+  const proposal = trial ?? partial;
   const [index, setIndex] = useState(Math.max(0, trial?.matches.indexOf(false) ?? 0));
   const panel = useRef<HTMLElement>(null);
   const picker = useRevealChoices(result);
@@ -136,19 +138,20 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
     <>
       <div className="site-source">
         <span>{unknowns
-          ? <>{trial ? (result.carried ? '沿用原方程，按顺序代入' : '按顺序代入') : '未知数顺序'} <MathBlock inline value={unknowns} /></>
+          ? <>{proposal ? (result.carried ? '沿用原方程，按顺序代入' : '按顺序代入') : '未知数顺序'} <MathBlock inline value={unknowns} /></>
           : result.carried && result.fit ? '沿用上一问的 A 和 b'
           : result.carried && result.geometry ? '沿用上一问的向量'
           : result.carried ? isPair(result) ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
           {inputs.map((expr, i) => <MathBlock key={i} value={present(expr)} />)}
         </div>
-        {trial && <div className="trial-coordinates">
+        {proposal && <div className="trial-coordinates">
           <span>你写的值</span>
-          {trial.values.split(',\\quad ').map(value=><MathBlock inline key={value} value={value}/>)}
+          {proposal.values.split(',\\quad ').map(value=><MathBlock inline key={value} value={value}/>)}
+          {partial && <span>还没填 <MathBlock inline value={partial.missing.join(',')} /></span>}
         </div>}
       </div>
-      <section className={result.issue ? 'site-answer issue' : 'site-answer'}>
+      <section className={result.issue ? 'site-answer issue' : partial ? 'site-answer partial' : 'site-answer'}>
         <div className="site-answer-label">
           <h3>{result.title}</h3>
           {plot && drawing(plot) && (
@@ -164,7 +167,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           }}>看演算<ChevronDown size={16} /></button>}
         </div>
         {result.qr?.factors.length ? <div ref={picker}><Factors qr={result.qr}/></div>
-          : <MathBlock value={present(result.answer)} />}
+          : !partial?.feasible && <MathBlock value={present(result.answer)} />}
         <p>{result.reason}</p>
         {trial && <div className="equation-status" role="group" aria-label="逐式代回">
           {trial.matches.map((ok,i) => <button type="button" key={i} data-match={ok} aria-pressed={i===index}
@@ -177,6 +180,9 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
             <span>第 {i+1} 式</span><strong>{ok?'成立':'不成立'}</strong>
           </button>)}
         </div>}
+        {result.system && <button type="button" className="trial-entry" onClick={start}>
+          {partial?.feasible ? '接着填其余变量' : proposal ? '修改数值再验' : '代入我算的值'}<ChevronRight size={16}/>
+        </button>}
         {result.qrTrial && <>
           <QRSteps trial={result.qrTrial} choose={step=>{
             setIndex(step);
@@ -226,7 +232,7 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
           </div>
           <div aria-live="polite" aria-atomic="true">
             <p>{item.caption}</p>
-            {item.action && (result.qr ? item.action.split(',\\quad ').map((part,i)=>
+            {item.action && (result.qr || partial ? item.action.split(',\\quad ').map((part,i)=>
               <MathBlock key={index+'-'+i} value={present(part)} />) : <MathBlock value={present(item.action)} />)}
             {frames[index] && <RowBoard rows={frames[index].rows} changed={frames[index].changed} split={result.split} />}
           </div>
@@ -315,6 +321,9 @@ export default function CheckDetails({result, calculate, editor}: DetailProps) {
     return <VectorMenu menu={result} choose={name => calculate(name, result.input, true)} />;
   if (editor.open && result.qrTrial)
     return <QRForm formId={editor.formId} source={result.qrTrial} verify={editor.verify}/>;
+  if (editor.open && result.system)
+    return <VectorForm vector={result.system} matrix={result.source.split(',\\quad ').slice(0,2)}
+      formId={editor.formId} verify={editor.verify}/>;
   if (editor.open && result.vector) return (
     <VectorForm matrix={result.source.split(',\\quad ').slice(0, result.fit ? 2 : 1)} formId={editor.formId}
       vector={result.vector} verify={editor.verify} />

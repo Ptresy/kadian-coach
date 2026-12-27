@@ -142,6 +142,9 @@ def review_reply(question, previous, reply):
 
 def reviewed_steps(reference, text):
     """If a checkable contradiction is found, rebuild the explanation from site data."""
+    if reference and '部分取值核对' in reference:
+        from .tutor_partial import review_partial
+        return review_partial(reference, text)
     if reference and '方程组代回' in reference:
         from .tutor_system_trial import review_system
         return review_system(reference, text)

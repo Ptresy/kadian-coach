@@ -85,7 +85,7 @@ def test_distinguish_a_particular_point_from_an_entire_family():
 
 @pytest.mark.parametrize('question,history',[
     (ASK,[]), (ASK,[UNIQUE,'换题']), (ASK,['A=[1 0;0 2]']), (ASK,['u=(1,2),v=(3,4)']),
-    ('x=1，对吗',[UNIQUE]), ('x=1,x=2，对吗',[UNIQUE]), ('x=1,z=2 对吗？',[UNIQUE]),
+    ('x=1，是通解吗',[UNIQUE]), ('x=1,x=2，对吗',[UNIQUE]), ('x=1,z=2 对吗？',[UNIQUE]),
     ('x₁=1,y=2 对吗',[UNIQUE]), ('(y,z)=(1,2)对吗',[UNIQUE]),
     ('x=1/0,y=2 对吗',[UNIQUE]), ('x=1 2,y=2 对吗',[UNIQUE]),
     ('如果x=1,y=2，对吗',[UNIQUE]), ('x=1,y=2，对吗，顺便算秩',[UNIQUE]),

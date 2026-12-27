@@ -639,3 +639,18 @@ def test_site_and_cloud_check_the_same_system_trial(chat,monkeypatch,reply,confl
     assert (result.get('origin')=='site')==conflict and result['check']['state']=='issue'
     assert result['answer']==(review['correction'] if conflict else reply)
     assert len(calls)==1 and not api.get('/api/sessions').json()
+
+
+def test_one_coordinate_can_be_valid_while_the_answer_is_incomplete(chat,monkeypatch):
+    api,calls,_=chat
+    monkeypatch.setitem(globals(),'ANSWER','方程组有唯一解。')
+    sys='x+y=3,2x+2y=6'
+    query='取 x=2 可以吗？'
+    posted=api.post(PATH,json={**ASK,'question':query,'history':[{'question':sys,'answer':'y=0'}]})
+    assert posted.status_code==200
+    info=json.loads(json.loads(calls[0].content)['messages'][-1]['content'])['数值验算']['部分取值核对']
+    assert info['还没填']==['y'] and info['能否补全']
+    assert info['原题自由度']==1 and info['给定这些值后剩余自由度']==0
+    result=posted.json()
+    assert result['origin']=='site' and result['check']['state']=='pending'
+    assert '可行取法' in result['answer'] and '唯一解' not in result['answer']

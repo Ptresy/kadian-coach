@@ -11,14 +11,14 @@ _VAR = r'(?:x[1-4]|[xyzw])'
 _CRITERION = r'唯一解|全部解|通解|特解|一组解|一个解|解'
 _CHECK = r'(?:对吗|正确吗|是否正确|是对的吗|可以吗|成立吗|对不对)'
 _QUESTION = re.compile(
-    rf'(?:[,;；]?\s*)(?:(?:代回|这样)?{_CHECK}|'
+    rf'(?:[,;；]?\s*)(?:(?:代回|这样|这一步|这步)?{_CHECK}|'
     r'(?:是否)?满足(?:这个|原|上面的?)?方程组吗?|'
     rf'(?:是否是|是不是|是否为|是)\s*(?:这个|该|原|上面的?)?(?:方程组)?(?:的)?'
     rf'(?P<claim>{_CRITERION})吗?|吗)\s*$'
 )
 _INTRO = re.compile(
     r'^(?:那么|那)?(?:请问|请|帮我)?(?P<verify>核对|验算|检验|验证|检查|判断)?(?:一下)?\s*'
-    r'(?:我算出来的|我算出的?|我得到的|我解得|我算得|我算的|我算|我的|我写的|我得到|它的)?\s*'
+    r'(?:我先算出|我先算|我算出来的|我算出的?|我得到的|我解得|我算得|我算的|我算|我的|我写的|我得到|它的)?\s*'
     rf'(?P<claim>{_CRITERION})?(?:是|为)?\s*[:：]?\s*'
 )
 _QUERY = re.compile(r'对吗|正确|对的|可以吗|成立吗|对不对|是否|吗|核对|验算|检验|验证|检查|判断')
@@ -51,12 +51,12 @@ def _point(body, names):
         if (transpose and column.rows>1) or (not transpose and column.cols>1 and re.match(r'\[\s*\[',text)):
             return None
         mapping = dict(zip(order,column))
-        return tuple(mapping[name] for name in names)
+        return tuple(mapping[name] for name in names), ()
     if explicit:
         return None
     text = re.sub(rf'(取|令|得|则)\s+(?={_VAR}\s*=)', r'\1', text)
     parts = re.split(rf'[,;；\n]\s*|[ \t]+(?={_VAR}\s*=)',text)
-    if len(parts)!=len(names):
+    if len(parts)>len(names):
         return None
     mapping = {}
     for part in parts:
@@ -64,7 +64,9 @@ def _point(body, names):
         if not match or match[1] not in names or match[1] in mapping:
             return None
         mapping[match[1]] = _scalar(match[2].strip())
-    return tuple(mapping[name] for name in names)
+    # Only named coordinates can be partial. A short tuple is ambiguous.
+    positions = tuple(i for i,name in enumerate(names) if name in mapping)
+    return tuple(mapping[names[i]] for i in positions), (positions if len(positions)<len(names) else ())
 
 
 def _candidate(original, text, *, carried):
@@ -79,9 +81,15 @@ def _candidate(original, text, *, carried):
         return None
     claim = head['claim'] or (tail and tail['claim']) or '解'
     body = (rest[:tail.start()] if tail else rest).rstrip()
-    values = _point(body,original.names)
-    if not values:
+    point = _point(body,original.names)
+    if not point:
         return None
+    values, positions = point
+    if positions:
+        if head['claim'] or (tail and tail['claim']) or original.a.rows<2:
+            return None
+        return Task('partial_system',original.a,original.b,original.names,carried=carried,
+                    trial=values,positions=positions)
     return Task('check_system',original.a,original.b,original.names,carried=carried,
                 trial=values,system_claim=claim)
 
@@ -116,7 +124,7 @@ def read_system_trial(text, previous):
     if not previous:
         return None
     prior = read_task(previous[-1],previous[-4:-1])
-    if prior and prior.operation in ('system','check_system','fit_data'):
+    if prior and prior.operation in ('system','check_system','partial_system','fit_data'):
         return _candidate(prior,text,carried=True)
     return None
 

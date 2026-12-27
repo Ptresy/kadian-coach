@@ -11,19 +11,22 @@ export type TrialVector = {
   direction?: -1 | 0 | 1;
 };
 
+export type SystemFields = { input: string; names: string[]; entries: string[]; claim: string };
 type VectorQuestion = { question: string } | { index: number; reason: string };
 
 function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a;
 }
 
-export function vectorQuestion(trial: TrialVector, entries: string[]): VectorQuestion {
-  if (entries.length !== trial.order || trial.order < 1 || trial.order > 4)
+export function vectorQuestion(trial: TrialVector | SystemFields, entries: string[]): VectorQuestion {
+  const order = 'names' in trial ? trial.names.length : trial.order;
+  if (entries.length !== order || order < 1 || order > 4)
     return { index: 0, reason: '请核对向量的分量个数。' };
   const values: string[] = [];
   for (const [index, text] of entries.entries()) {
     const value = text.trim().replace(/[０-９]/g, c => String(c.charCodeAt(0) - 0xff10))
       .replace(/[−－]/g, '-').replaceAll('＋','+').replaceAll('．','.').replaceAll('／','/').replace(/\s*\/\s*/g,'/');
+    if (!value && 'names' in trial) { values.push(''); continue; }
     if (!value) return { index, reason: '还没有填。分量可以是 0。' };
     const match = /^([+-]?)(\d{1,5}(?:\.\d{1,4})?|\.\d{1,4})(?:\/(\d{1,5}))?$/.exec(value);
     if (!match) return { index, reason: '请填整数、有限小数或分数，例如 -1/2。' };
@@ -37,6 +40,16 @@ export function vectorQuestion(trial: TrialVector, entries: string[]): VectorQue
     if (Math.max(numerator, denominator) > divisor * 10000)
       return { index, reason: '请化简到分子绝对值与分母都不超过 10000 的分数。' };
     values.push(value);
+  }
+  if ('names' in trial) {
+    const written = values.flatMap((v,i)=>v ? [trial.names[i]+'='+v] : []);
+    if (!written.length) return {index:0, reason:'请至少填一个值，其他可以留空。'};
+    const scope = trial.claim !== '解';
+    if (scope && written.length < order)
+      return {index:values.indexOf(''), reason:'要核对“'+trial.claim+'”，请先填全各个值。'};
+    const question = trial.input+'，我算 '+written.join('，')+(scope?' 是'+trial.claim+'吗？':' 对吗？');
+    if (question.length > 800) return {index:0, reason:'原题较长，请返回修改，先精简一下方程。'};
+    return {question};
   }
   const vector = trial.symbol + '=(' + values.join(',') + ')';
   if (trial.fit) {

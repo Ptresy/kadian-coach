@@ -101,6 +101,9 @@ def evaluate(task: Task, record=None):
     if op == 'check_system':
         from .tutor_system_trial import verify_system
         return verify_system(task)
+    if op == 'partial_system':
+        from .tutor_partial import check_partial
+        return check_partial(task)
     if op in TRIALS:
         return check_trial(task)
     if op in FIT:
