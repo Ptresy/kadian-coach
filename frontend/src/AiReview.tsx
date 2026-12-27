@@ -35,6 +35,9 @@ export default function AiReview({
   const [busy, setBusy] = useState<'options' | 'send' | undefined>(pending ? 'send' : undefined);
   const [error, setError] = useState('');
   const [open, setOpen] = useState(!!reply || !!pending);
+  const withheldNotice = reply?.analysis?.withheld && reply.analysis.withheld_reason
+    ? reply.feedback.issue
+    : '';
   useEffect(() => {
     if (!pending) return;
     let active = true;
@@ -150,8 +153,14 @@ export default function AiReview({
           )}
           {reply && (
             <>
+              {withheldNotice && (
+                <aside className="review-withheld" aria-label="未采用 AI 讲解的原因">
+                  <strong>本次保留本站核验结果</strong>
+                  <div>{withheldNotice}</div>
+                </aside>
+              )}
               {reply.analysis && <StepFocus analysis={reply.analysis} onLocate={onLocate} />}
-              {reply.analysis?.withheld ? (
+              {withheldNotice ? null : reply.analysis?.withheld ? (
                 <strong>{reply.analysis.proof?.local_power ? '系统核对 · 本次未发送至云端，不计次数' : '系统核对提示 · 未采用 AI 意见'}</strong>
               ) : (
                 <>
@@ -169,7 +178,12 @@ export default function AiReview({
                     ['next_step', '接下来怎么写'],
                     ['strength', '已有依据'],
                   ] as const
-                ).map(([key, label]) => (
+                ).filter(([key]) => {
+                  if (key === 'issue' && withheldNotice) return false;
+                  if (key !== 'strength' || !reply.analysis?.withheld) return true;
+                  const { equivalence, basis, paper } = reply.analysis;
+                  return reply.feedback.strength !== (equivalence || (!paper && basis));
+                }).map(([key, label]) => (
                   <div key={key}>
                     <dt>{label}</dt>
                     <dd><AnswerMath text={reply.feedback[key]} /></dd>

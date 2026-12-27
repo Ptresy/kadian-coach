@@ -34,6 +34,7 @@ export type Analysis = {
     criteria: { label: string; line: number | null }[];
   };
   withheld?: boolean;
+  withheld_reason?: 'numeric_conflict' | 'verdict_conflict' | 'step_reference' | 'score_claim' | 'unsafe_format' | 'invalid_format';
   paper: boolean;
 };
 export type Reply = {

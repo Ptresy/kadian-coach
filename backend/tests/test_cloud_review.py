@@ -399,6 +399,12 @@ def test_verified_explanation_is_not_a_second_verdict(setup, monkeypatch, change
 @pytest.mark.parametrize('qid, entry, sentence, withheld', [
     ('orthogonality-01', 's=-2', 'uᵀv不等于零，所以两向量不正交。', False),
     ('orthogonality-01', 's=-2', 'u与v相互垂直。', True),
+    ('orthogonality-01', 's=-2', '<u,v>=0。', True),
+    ('orthogonality-01', 's=-2', '⟨v,u⟩=1。', True),
+    ('orthogonality-01', 's=-2', '第 2 分量对应的乘积是 -1。', False),
+    ('orthogonality-02', 'p=u', 'p=(2)u。', True),
+    ('orthogonality-03', 'p=a₂-a₁', 'p=A(1,-1)ᵀ。', True),
+    ('orthogonality-03', 'p=a₂-a₁', 'p=A(-1,1)ᵀ。', False),
     ('orthogonality-02', 'p=(1,2)', 'uᵀ(b−p)=5。', True),
     ('orthogonality-03', 'p=(0,1,1)', 'b−p=(0,0,0)ᵀ，所以残差为零。', True),
     ('orthogonality-03', 'p=(0,1,1)', 'Aᵀ(b−p)=(0,0)ᵀ，残差不等于零。', False),
@@ -415,6 +421,7 @@ def test_verified_dot_and_projection_prose_cannot_override_the_check(setup, monk
     assert len(sent) == 1 and sent[0]['已验数值']
     assert report['step'] == 0 and report['finding'] == 'clear'
     assert report['withheld'] is withheld
+    assert report.get('withheld_reason') == ('numeric_conflict' if withheld else None)
     assert report['equivalence'] == sent[0]['等价性核对']
     assert (sentence in data['feedback']['explanation']) == (not withheld)
     if withheld:

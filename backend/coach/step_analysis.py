@@ -170,7 +170,37 @@ def _response(raw):
     return data
 
 
-def _read(raw, material):
+_WITHHELD = {
+    'numeric_conflict': 'AI 讲解里的数值或正交关系与本站验算不符',
+    'verdict_conflict': 'AI 对结果的判断与本站核验不符',
+    'step_reference': 'AI 引用的步骤无法与这份原稿对应',
+    'score_claim': 'AI 讲解里出现了分数或百分比',
+    'unsafe_format': 'AI 回复含有链接或不支持的标记',
+    'invalid_format': 'AI 回复的内容不完整或格式无法核对',
+}
+
+_STEP_REFERENCE = re.compile(r'第\s*[0-9一二三四五六七八九十百]+\s*([步行])')
+_MATRIX_OWNER = re.compile(r'(?:矩阵(?:\s*[A-Z])?|(?<![a-zA-Z])[A-Z])\s*(?:的\s*)?$')
+
+
+def _step_reference(text):
+    """A matrix row is not a line of the student's solution."""
+    for match in _STEP_REFERENCE.finditer(text):
+        if match[1] == '行' and _MATRIX_OWNER.search(text[:match.start()]):
+            continue
+        return True
+    return False
+
+
+def _read(raw, material, *, audit=None):
+    # Record only a fixed reason, never provider prose, raw JSON or exception text.
+    def reject(code, step=None, state=None):
+        if audit is not None:
+            audit['reason'] = code
+        if state is None:
+            raise ValueError
+        return None, step, state
+
     data = _response(raw)
     locked = _explain_only(material)
     number = data.get('step', 0 if locked else None)
@@ -184,10 +214,14 @@ def _read(raw, material):
     feedback = cloud_review._decode(raw)
     proof_mode = '证明任务' in material and expected is None
     for text in feedback.values():
-        if re.search(r'https?://|<[^>]+>|\d\s*(?:分(?!之)|[%％])', text):
-            raise ValueError
-        if not proof_mode and re.search(r'第\s*[0-9一二三四五六七八九十百]+\s*[步行]', text):
-            raise ValueError
+        # Only allow a complete two-symbol inner product, never HTML attributes.
+        markup = re.sub(r'<\s*[uv]\s*[,，]\s*[uv]\s*>', '', text) if '已验数值' in material else text
+        if re.search(r'https?://|<[^>]+>', markup, re.I):
+            return reject('unsafe_format')
+        if re.search(r'\d\s*(?:分(?!之|量|别)|[%％])', text):
+            return reject('score_claim')
+        if not proof_mode and _step_reference(text):
+            return reject('step_reference')
     if proof_mode:
         feedback = proof_analysis.references(material, data.get('proof'), number, feedback)
         if feedback is None:
@@ -200,7 +234,7 @@ def _read(raw, material):
         from .orthogonal_review import screen
         checked = screen(material['已验数值'], '。'.join(feedback.values()))
         if checked is None:
-            return None, 0, 'clear'
+            return reject('numeric_conflict', 0, 'clear')
         prose = checked
     conflict = re.search(
         r'(?:不正确|不成立|算错|解法错误|答案错误|不符合题[意设]|不满足|不是特征向量|必须改|应判错|有误|错了|无效|不对|有错误|计算错误|不等于|不合法|并非正确|不能作为)',
@@ -211,12 +245,14 @@ def _read(raw, material):
         prose,
     )
     if verified and (finding == 'error' or conflict or (differs and finding != 'clear')):
-        return None, 0, 'clear'
+        return reject('verdict_conflict', 0, 'clear')
     if expected is not None:
-        if number != expected or finding != material['规则结论']:
-            raise ValueError
+        if finding != material['规则结论']:
+            return reject('verdict_conflict')
+        if number != expected:
+            return reject('step_reference')
         if finding in ('uncertain', 'gap', 'continue') and conflict:
-            return None, number, finding
+            return reject('verdict_conflict', number, finding)
     elif bool(number) != (finding in ('error', 'gap', 'uncertain')):
         raise ValueError
     elif differs and (finding in ('error', 'gap') or conflict):
@@ -229,6 +265,20 @@ def _read(raw, material):
 def analyze(settings, material, *, before_cloud=None):
     proof_mode = '证明任务' in material
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
+    if _explain_only(material) and (facts := material.get('已验数值')):
+        instruction += (
+            '\n只引用已验数值，不要重新猜测列向量或补写未提交的步骤。'
+            '请用题中的数字解释数学条件，再给一种独立自检方法。不要使用步号、评分或百分比。'
+        )
+        if 'b−p' in facts:
+            product = 'Aᵀ(b−p)' if 'Aᵀ(b−p)' in facts else 'uᵀ(b−p)'
+            instruction += (
+                f'区别投影 p、残差 b−p 与正交条件 {product}。'
+                f'{product} 为零只表示残差与目标子空间正交，不能由此推出残差为零。'
+                '请先解释 p 为何属于该子空间，再说明正交条件。'
+            )
+        elif 'uᵀv' in facts:
+            instruction += '请用对应分量的乘积解释点积的符号，并依据实际的 uᵀv 判断正交性。'
     bounds = proof_analysis.adjugate_bounds(material) if proof_mode else None
     chain = bounds or (proof_analysis.gram_chain(material) if proof_mode else None)
     guide = proof_analysis.guide(material) if proof_mode else None
@@ -314,11 +364,12 @@ def analyze(settings, material, *, before_cloud=None):
     }
     local_evidence = bool(minimal or strictness or chain)
     unusable = False
+    audit = {}
     try:
         raw = cloud_review._completion(
             settings, cloud_review.ProofPayload(payload) if proof_mode else payload
         )
-        feedback, number, state = _read(raw, material)
+        feedback, number, state = _read(raw, material, audit=audit)
     except HTTPException as exc:
         if not proof_mode or exc.status_code != 502:
             raise
@@ -409,6 +460,7 @@ def analyze(settings, material, *, before_cloud=None):
             detail['guide'] = guide
         proof = {'proof': detail}
     withheld = feedback is None
+    reason = None
     if withheld:
         feedback = {
             'strength': material.get('等价性核对')
@@ -420,6 +472,9 @@ def analyze(settings, material, *, before_cloud=None):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
+        if not proof_mode:
+            reason = audit.get('reason', 'invalid_format')
+            feedback['issue'] = _WITHHELD[reason] + '，已隐藏。请以本站核验和原稿为准。'
         if facts := material.get('已验数值'):
             if 'uᵀv' in facts:
                 feedback.update(
@@ -477,6 +532,7 @@ def analyze(settings, material, *, before_cloud=None):
             'equivalence': material.get('等价性核对', ''),
             **proof,
             'withheld': withheld,
+            **({'withheld_reason': reason} if reason else {}),
         },
         'model': settings[1],
         'provider': 'UniPortAI',

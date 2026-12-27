@@ -14,11 +14,12 @@ _CLAIM = re.compile(
     r'(?<![a-zA-Z0-9_+*/^·ᵀ=-])'
     r'(?P<name>[uv]ᵀ[uv]|[uv]·[uv]|点积|内积|[Au]ᵀ\(b-p\)|b-p|p-b|残差|p)'
     r'(?P<operator>不等于|不为|不是|≠|=|为|是|等于)'
-    rf'(?P<value>零向量|零|{_VECTOR}|{_NUMBER})'
+    rf'(?P<value>零向量|零|{_VECTOR}|{_NUMBER}'
+    rf'|A[*·]?(?P<coeff>{_VECTOR})|(?P<scale>(?:[+-]?\({_NUMBER}\)|{_NUMBER})[*·]?|[+-]?)u)'
     r'(?=$|[。，,！；;、:：!]|[.](?!\d))'
 )
 _ORTHOGONAL = re.compile(
-    r'(?:u[与和]v|v[与和]u|两(?:个)?向量)(?P<negative>不)?(?:相互|互相)?(?:正交|垂直)(?=$|[。，,！；;!.])'
+    r'(?:u[与和]v|v[与和]u|两(?:个)?向量)(?:是)?(?P<negative>不)?(?:相互|互相)?(?:正交|垂直)(?:的)?(?=$|[。，,！；;!.])'
 )
 _CONDITION = re.compile(r'如果|假如|假设|若|当|例如|比如|举例|改成|反例|试试|设想|是否')
 _OTHER_DOT = re.compile(r'^(?:u·v|v·u|vᵀu|点积|内积)$')
@@ -34,6 +35,20 @@ def _agrees(match, facts):
     if _OTHER_DOT.fullmatch(name):
         name = 'uᵀv'
     key = 'b−p' if name in ('b-p', 'p-b', '残差') else name.replace('-', '−')
+    if match['coeff'] is not None or match['scale'] is not None:
+        if name != 'p':
+            return None
+        if match['coeff'] is not None:
+            key, literal = 'p 对 A 的列系数', match['coeff']
+        else:
+            key = 'p 对 u 的系数'
+            scale = match['scale'].rstrip('*·')
+            sign = -1 if scale.startswith('-') else 1
+            raw = scale[1:] if scale.startswith(('+', '-')) else scale
+            try:
+                literal = str(sign * Fraction(raw.strip('()') or '1'))
+            except (ValueError, ZeroDivisionError):
+                return False
     if key not in facts:
         return None
     values = facts[key]
@@ -43,13 +58,15 @@ def _agrees(match, facts):
         expected = [-x for x in expected]
     try:
         if literal.startswith('('):
-            if name == '残差':
-                return None  # conventions r=b-p and r=p-b both occur
             observed = [Fraction(x) for x in literal[1:literal.index(')')].split(',')]
+            if name == '残差':
+                # Both conventions occur. Only reject a value impossible in either.
+                if observed == [-x for x in expected]:
+                    return None
         else:
             number = Fraction(0) if literal.startswith('零') else Fraction(literal)
             if column and number:
-                return None
+                return False if name == 'p' else None
             observed = [number] * len(expected)
     except (ValueError, ZeroDivisionError):
         return False
@@ -63,6 +80,7 @@ def screen(facts, text):
     s = re.sub(r'(?<!\d) | (?!\d)', '', s)
     s = s.translate(str.maketrans('（）＝−－，⋅', '()=--,·'))
     s = re.sub(r'\^(?:\{T\}|T)', 'ᵀ', s)
+    s = re.sub(r'[<〈⟨]([uv]),([uv])[>〉⟩]', r'\1·\2', s)
     if 'uᵀv' in facts:
         perpendicular = Fraction(facts['uᵀv']) == 0
         for match in _ORTHOGONAL.finditer(s):

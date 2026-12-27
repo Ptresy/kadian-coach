@@ -150,12 +150,12 @@ def evidence(check, steps) -> tuple[str, dict] | None:
                 return None
             k = u.dot(value) / u.dot(u)
             text = f'p 在直线上，p=({k})u。残差 b−p={_column(r)}，uᵀ(b−p)=0。'
-            return text, {**facts, 'uᵀ(b−p)': '0'}
+            return text, {**facts, 'p 对 u 的系数': str(k), 'uᵀ(b−p)': '0'}
         a = data['A']
         coeff, params = a.gauss_jordan_solve(value)
         if params.rows:
             return None
         text = (f'p 属于列空间，p=A{_column(coeff)}。残差 b−p={_column(r)}，'
                 f'Aᵀ(b−p)={_column(a.T*r)}，与每一列都正交。')
-        return text, {**facts, 'Aᵀ(b−p)': list(map(str, a.T*r))}
+        return text, {**facts, 'p 对 A 的列系数': list(map(str, coeff)), 'Aᵀ(b−p)': list(map(str, a.T*r))}
     return None

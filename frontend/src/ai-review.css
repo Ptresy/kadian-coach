@@ -8,6 +8,8 @@
 .ai-message dl {margin:10px 0 0;}
 .ai-message dt {font-weight:bold; margin-top:9px; color:#344c87;}
 .ai-message dd {margin:0; white-space:pre-wrap; color:#172f49;}
+.review-withheld {background:#fff8e9; color:#66421a; padding:10px 12px; margin:0 0 12px; border-left:3px solid #bd832f; border-radius:4px 9px 9px 4px; text-wrap:pretty;}
+.review-withheld strong {display:block; margin-bottom:3px; color:#55320e;}
 
 .analysis-opt, .ai-review {scroll-margin-block:84px 106px; min-width:0; max-width:100%;}
 .analysis-opt {margin-top:10px; border:1px solid #c8d6f2; border-radius:12px; color:#254174; background:#f7faff;}
