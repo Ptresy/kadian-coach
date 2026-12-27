@@ -1395,6 +1395,35 @@ dialog.tutor-window[data-compact='true'] {
 }
 .tutor-window :is(.trial-entry,.vector-edit-keys button):active {background:#d8efe6;}
 
+.qr-form {min-width:0; color:#163842;}
+.qr-original {display:flex; gap:14px; align-items:center; justify-content:center; background:#f0f6f4; border-radius:12px; padding:8px;}
+.qr-original b {color:#065f54;}
+.qr-original code {white-space:pre; font-size:15px; line-height:1.45; overflow-x:auto; overscroll-behavior-x:contain;}
+.qr-form p {font-size:14px; line-height:1.55; margin:10px 0; color:#405b60;}
+.qr-field {margin-top:8px; display:flex; align-items:baseline; gap:5px 10px; flex-wrap:wrap;}
+.qr-field label {font-size:16px; font-weight:700;}
+.qr-field small {font-size:13px; color:#446066;}
+.tutor-window .qr-field textarea {
+  flex:1 0 100%; min-width:0; width:100%; padding:5px 10px; background:#fff; border:1px solid #89ada8;
+  border-radius:10px; color:#153840; font-size:16px; line-height:1.5; font-variant-numeric:tabular-nums;
+  min-height:60px; resize:vertical; scroll-margin-block:54px 75px;
+}
+.qr-field textarea::placeholder {color:#58716f;}
+.qr-field textarea:focus {outline:2px solid #027366; outline-offset:1px;}
+.qr-field textarea[aria-invalid=true] {background:#fff6e8; border-color:#984507; outline-color:#aa5109;}
+.qr-field p[role=alert] {margin:0; color:#863e00; font-weight:650;}
+.qr-status {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); list-style:none; padding:0; gap:6px; margin:12px 0 4px;}
+.tutor-window .qr-status button {
+  width:100%; display:flex; gap:4px; align-items:center; justify-content:flex-start; min-height:44px; padding:4px 7px;
+  border:1px solid #a8d4c6; border-radius:9px; background:#fff; color:#066151; font-size:14px; font-weight:600;
+}
+.tutor-window .qr-status [data-state=issue] button {background:#fff1d9; border-color:#d48c3d; color:#853c00;}
+.tutor-window .qr-status button:disabled {border:1px dashed #b1c3c2; background:#f4f6f6; color:#556867; opacity:1;}
+.qr-status button svg {flex:none;}
+.tutor-window .matrix-choice button.trial-entry {background:#e9f7f2; color:#065f54; border-color:#9bc9bb; display:flex;}
+.qr-form .vector-edit-keys {margin-top:8px;}
+.qr-form .vector-edit-keys button {font-size:18px;}
+
 
 .tutor-window .chat-reply > button {
   min-height:44px; font-size:14px; display:inline-flex; gap:5px; padding-inline:5px;

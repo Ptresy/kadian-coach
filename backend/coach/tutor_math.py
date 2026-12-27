@@ -88,6 +88,9 @@ def evaluate(task: Task, record=None):
     if op in GEOMETRY:
         return None if op == 'vectors' else geometry(task)
     source = task.label[0] + '=' + tex(a)
+    if op == 'check_qr':
+        from .tutor_qr_trial import check_trial as check_qr_trial
+        return check_qr_trial(task)
     if op in ('qr', 'orthogonalize', 'orthonormal', 'qr_q', 'qr_r'):
         from .tutor_qr import decompose
         return decompose(task)

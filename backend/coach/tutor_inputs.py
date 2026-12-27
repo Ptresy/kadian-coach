@@ -25,6 +25,7 @@ class Task:
     fit_pair: bool = False
     trial: tuple[sp.Rational, ...] = ()
     sign_convention: int = 0
+    qr_submission: tuple[str, str] | None = None
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -395,6 +396,9 @@ def _recheck(text, previous):
 def read_task(question, previous=()):
     """An unrecognized clause vetoes the whole calculation, never just the clause."""
     try:
+        if isinstance(question, str) and 'Q' in question and 'R' in question and re.search(r'[QR]\}?\s*[=＝]', question):
+            from .tutor_qr_trial import read_trial
+            return read_trial(question, previous)
         from .tutor_candidate import read_candidate
         if candidate := read_candidate(question, previous):
             return candidate
@@ -435,7 +439,7 @@ def read_task(question, previous=()):
                 return replace(pair, carried=True) if pair else None
             if factor and prior and prior.operation in ('qr','qr_q','qr_r'):
                 return replace(prior, operation='qr_'+factor[1].lower(), carried=True)
-            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace', 'candidate', 'qr_q', 'qr_r')):
+            if prior and (prior.operation in _OPS or prior.operation in ('given', 'ata', 'aat', 'eigenspace', 'candidate', 'qr_q', 'qr_r', 'check_qr')):
                 marker = re.sub(r'那么|那|它|这个矩阵|刚才|上面|原矩阵|该矩阵', '', text)
                 marker = re.sub(r'(?:再|继续)求', '求', marker)
                 if prior.operation in ('eigenspace', 'candidate') and _FIXED_VALUE.fullmatch(

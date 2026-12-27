@@ -38,6 +38,7 @@ class Work:
     residual_sign: int = 0
     qr: dict | None = field(default=None, repr=False, compare=False)
     qr_data: dict | None = field(default=None, repr=False, compare=False)
+    qr_trial: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
@@ -104,7 +105,13 @@ class Work:
                         '紧凑 QR 只取秩个正交单位列。正交基可逐列乘非零常数，标准正交基须保持单位长度。'
                         'Q 的列变号时 R 的对应行也要变号。检验 QᵀQ=I 和 QR 等于原矩阵，不凭外观下结论。',
             }
-        if self.qr or self.vector_task or self.operation in FIT:
+        if self.qr_trial:
+            data['学生的QR分解'] = {
+                'Q': self.qr_trial['q'], 'R': self.qr_trial['r'], '通过': not self.issue,
+                '说明': '核验给出的 Q 和 R。先看维数、正交归一、上三角结构，再看乘积是否还原原矩阵。'
+                        '只解释已核对的条件，指出第一处不满足的条件。不要擅自要求正对角元或唯一解。',
+            }
+        if self.qr_trial or self.qr or self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {

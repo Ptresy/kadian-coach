@@ -112,6 +112,18 @@ test('正交化和 QR 追问沿用原矩阵，不带入向量、助手答案或�
   assert.equal(matrixHistory('求 [0 1;1 0] 的 QR 分解',[turn(a)]),undefined);
 });
 
+test('Q 与 R 一起提交时沿用上一次的原题，不从回答里找数据',async()=>{
+  const {matrixHistory}=await code();
+  const a='B=[1 1;1 -1]', pair='Q=1/√2 [1 1;1 -1]，R=√2 [1 0;0 1]，对吗';
+  const turn=question=>({question,answer:'假设 A=[1]'});
+  assert.equal(matrixHistory(pair,[turn(a)]),a);
+  assert.deepEqual(matrixHistory(pair,[a,'求QR分解'].map(turn)),[a,'求QR分解']);
+  assert.deepEqual(matrixHistory('展开步骤',[a,pair].map(turn)),[a,pair]);
+  assert.equal(matrixHistory(pair,[a,'换题'].map(turn)),undefined);
+  assert.equal(matrixHistory(a+'，'+pair,[turn('A=[2]')]),undefined);
+  assert.equal(matrixHistory(pair,[turn('A=[1],b=[2]')]),undefined);
+});
+
 test('续讲只从连续的学生问题中恢复核对数据', async () => {
   const { matrixHistory, CONTINUE_QUESTION } = await code();
   const turn = question => ({question,answer:'另一个矩阵 A=[1 2;3 4]'});

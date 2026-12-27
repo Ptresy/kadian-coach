@@ -131,7 +131,7 @@ def review_reply(question, previous, reply):
         'kind': 'review',
         'scope': 'eigen' if work.eigen_check else 'polynomial' if work.coefficients else
                  'normal' if work.operation == 'normal' else 'fit' if work.fit_check else
-                 'qr' if work.qr else 'calculation',
+                 'qr' if work.qr or work.qr_trial else 'calculation',
         'source': work.source,
         'correction': correction,
         'title': work.title,
@@ -142,6 +142,9 @@ def review_reply(question, previous, reply):
 
 def reviewed_steps(reference, text):
     """If a checkable contradiction is found, rebuild the explanation from site data."""
+    if reference and '学生的QR分解' in reference:
+        from .tutor_qr_trial import review_trial
+        return review_trial(reference, text)
     if reference and '正交化复算' in reference:
         from .tutor_qr_review import review_qr
         return review_qr(reference, text)

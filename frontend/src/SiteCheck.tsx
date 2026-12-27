@@ -98,7 +98,9 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
   }, [body, trial, blank]);
   return (
     <section className="site-check" aria-label="本站验算">
-      <h3><Calculator size={18} />{editor.open ? '核验我的向量' : free ? '本站验算' : '本站核对草稿'}</h3>
+      <h3><Calculator size={18} />{editor.open
+        ? (result?.kind === 'matrix' || (result?.kind === 'math' && result.qrTrial) ? '核验我的 QR' : '核验我的向量')
+        : free ? '本站验算' : '本站核对草稿'}</h3>
       <p className="site-note">{editor.open ? '仅在本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
       {!editor.open && result?.kind === 'math' && result.fit ? (
         <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.fit?.input, true)}>

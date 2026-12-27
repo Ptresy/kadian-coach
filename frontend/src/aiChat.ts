@@ -128,12 +128,13 @@ function matrixTurn(text: string) {
     vector = true;
     return '~';
   });
-  const explicit = /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/.test(rest);
+  const proposal = /Q\}?\s*[=＝]/.test(plain) && /R\}?\s*[=＝]/.test(plain) && !/[AB]\}?\s*[=＝]/.test(plain);
+  const explicit = !proposal && /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/.test(rest);
   const compact = text.replace(/[\s。?？!！]/g, '').replaceAll('，', ',');
   const repeat = compact === CONTINUE_QUESTION.slice(0,-1).replace('，', ',') ||
     /^(?:把刚才的计算逐步展开,解释每一步的依据|这道题算完后,怎样用另一种方法快速自检|(?:请)?(?:展开步骤|写出详细步骤|给出详细过程|复核上面的计算|再算一遍|能再详细一点吗))$/.test(compact);
-  const system = /[xyzw]/.test(rest) && (rest.match(/[=＝]/g) || []).length >= 2 && !vector;
-  const orthogonalColumns = /QR|正交化|正交基|正交单位化/i.test(compact) ||
+  const system = !proposal && /[xyzw]/.test(rest) && (rest.match(/[=＝]/g) || []).length >= 2 && !vector;
+  const orthogonalColumns = proposal || /QR|正交化|正交基|正交单位化/i.test(compact) ||
     /^(?:请)?(?:求出|求|给出|写出|查看|看)?(?:矩阵)?[QR](?:矩阵)?(?:是多少|是什么|怎么算|怎么求)?呢?$/.test(compact);
   const follow = repeat || orthogonalColumns || /(?:这个|该)向量|那|它|再求|这个矩阵|刚才|上面|原矩阵|该矩阵|继续求|[AB]/.test(rest)
     || /\([-+−/.,，\d\s]+\)\s*(?:ᵀ|\^T)?\s*(?:是|能).*特征向量/.test(rest)

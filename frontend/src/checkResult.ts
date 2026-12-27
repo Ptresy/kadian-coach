@@ -1,5 +1,6 @@
 import type { DraftCheck } from './aiChat';
 import type { TrialVector } from './vectorTrial';
+import type { QRResult } from './qrTrial';
 import type { Geometry, VectorChoices } from './VectorGeometry';
 
 type Detail = { caption: string; action: string };
@@ -9,6 +10,7 @@ export type MathWork = {
   frames: Frame[]; split: number; details: Detail[];
   issue?: boolean;
   vector?: TrialVector;
+  qrTrial?: QRResult;
   geometry?: Geometry;
   fit?: { input: string; operation: string };
   eigen?: { matrix: string; values: string[] };

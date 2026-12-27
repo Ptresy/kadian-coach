@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MathBlock } from './components';
 import { VectorForm, VectorRows } from './VectorForm';
+import { QRForm, QRSteps } from './QRForm';
 import { VectorMenu, ProjectionResult } from './VectorGeometry';
 import { drawing, readableColumns } from './projection';
 import { isPair, type DetailProps, type MatrixChoices, type MathWork, type Props } from './checkResult';
@@ -160,6 +161,14 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
         {result.qr?.factors.length ? <div ref={picker}><Factors qr={result.qr}/></div>
           : <MathBlock value={present(result.answer)} />}
         <p>{result.reason}</p>
+        {result.qrTrial && <>
+          <QRSteps trial={result.qrTrial} choose={step=>{
+            setIndex(step);
+            panel.current?.focus({ preventScroll:true });
+            panel.current?.scrollIntoView({ block:'center' });
+          }}/>
+          <button type="button" className="trial-entry" onClick={start}>修改 Q、R 再核对<ChevronRight size={16}/></button>
+        </>}
         {result.fit && <div ref={picker} className="fit-controls">
           {result.vector?.fit && <button type="button" className="fit-entry" onClick={start}>
             {result.vector.entries.length ? '修改 ' + result.vector.symbol + ' 再验' :
@@ -230,10 +239,11 @@ function FitMenu({matrix, calculate, editor}: Pick<DetailProps, 'calculate' | 'e
     propose={matrix.source ? next => { select(next); editor.start(); } : undefined} />;
 }
 
-function MatrixMenu({ matrix, choose, propose }: {
+function MatrixMenu({ matrix, choose, propose, tryQR }: {
   matrix: MatrixChoices;
   choose: (action: string) => void;
   propose?: (symbol: FitSymbol) => void;
+  tryQR?: () => void;
 }) {
   const picker = useRevealChoices(matrix);
   const inputs = matrix.kind === 'matrix' ? [matrix] : matrix.operands;
@@ -248,6 +258,9 @@ function MatrixMenu({ matrix, choose, propose }: {
           </div>
         ))}
       </div>
+      {tryQR && <button type="button" className="trial-entry" onClick={tryQR}>
+        核验我的 QR <ChevronRight size={16}/>
+      </button>}
       {propose && (
         <fieldset className="fit-try">
           <legend>先验我的答案</legend>
@@ -278,10 +291,14 @@ function MatrixMenu({ matrix, choose, propose }: {
 export default function CheckDetails({result, calculate, editor}: DetailProps) {
   if (result.kind === 'fit')
     return <FitMenu matrix={result} calculate={calculate} editor={editor} />;
-  if (result.kind === 'matrix' || result.kind === 'pair')
-    return <MatrixMenu matrix={result} choose={calculate} />;
+  if (result.kind === 'matrix') return editor.open
+    ? <QRForm formId={editor.formId} source={result} verify={editor.verify} />
+    : <MatrixMenu matrix={result} choose={calculate} tryQR={editor.start} />;
+  if (result.kind === 'pair') return <MatrixMenu matrix={result} choose={calculate} />;
   if (result.kind === 'vectors')
     return <VectorMenu menu={result} choose={name => calculate(name, result.input, true)} />;
+  if (editor.open && result.qrTrial)
+    return <QRForm formId={editor.formId} source={result.qrTrial} verify={editor.verify}/>;
   if (editor.open && result.vector) return (
     <VectorForm matrix={result.source.split(',\\quad ').slice(0, result.fit ? 2 : 1)} formId={editor.formId}
       vector={result.vector} verify={editor.verify} />
