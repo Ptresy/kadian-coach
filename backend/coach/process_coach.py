@@ -156,7 +156,14 @@ def explain(ex, diagnosis):
         i = diagnosis['first_issue']
         kind, label, detail = _cause(ex, steps, i)
         process = 'error'
-        if kind == 'unclassified':
+        if steps[i].get('chain_issue'):
+            if kind == 'sign':
+                detail += steps[i]['reason']
+            else:
+                if kind != 'arithmetic':
+                    kind = 'equality'
+                label, detail = '连等式核对', steps[i]['reason']
+        elif kind == 'unclassified':
             # A failed substitution can be located without guessing its cause.
             from .tutor_feedback import mismatch
             label, detail = mismatch(ex, steps[i]) or (label, detail)
@@ -227,6 +234,10 @@ def contextual_hint(coach, level, fallback, revisions):
         return ('先逐字对照原稿，看看有没有少一笔。', '对照原稿的符号、分母与上下标，只更正识别错的位置。', '把原稿中这一行拆开录入，确认以后再核验。')[level-1]
     if feedback == 'method':
         return ('保留你的写法，先指出这行依赖哪条条件。','把不同解法中能直接核对的关系单独写成一行。','用题目给出的数据检验这条关系，再回到目标。')[level-1]
+    if kind == 'equality':
+        return ('只看提示中的那个等号。左右两边分别算一次，得到的值相同吗？',
+                '写成连等式时，每个等号都要成立。若在列举不同的解，请分行写出变量和各自的值。',
+                '把等号左边、右边的结果分别代回原题。若两者都满足条件，它们也不一定相等。')[level-1]
     if feedback == 'arithmetic' and kind != 'arithmetic':
         return ('按你的判断，先独立重算这一行。','把较长的算式拆开，逐个核对中间数。','把重算的值代回原式，留意负号和括号。')[level-1]
     if level == 1 and kind not in ('none', 'unclassified') and any(

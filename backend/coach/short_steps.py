@@ -201,33 +201,47 @@ def row_matrix(ex):
     return a
 
 
-def compare_last(ex, diagnosis, readings):
-    """Report a final value independently. Never clear a failed or unknown step."""
-    for step, reading in zip(diagnosis['steps'], readings):
-        if step['status'] == 'uncertain' and step['channel'] == 'unverified':
-            if hint := issue(reading.text):
-                step['reason'] = hint
-                step['format_issue'] = True
-    first = diagnosis['first_issue']
-    if first is None or first >= len(readings)-1 or not readings[-1].target:
-        return diagnosis
-    if family := readings[-1].family:
-        ok, _ = family.verify(ex['_check'])
-        diagnosis['final_check'] = {'index': len(readings)-1, 'correct': bool(ok)}
-        return diagnosis
-    parts = readings[-1].text.split('=')
-    if len(parts) != 2:
-        return diagnosis
-    goal = normalize(ex['goal'])
-    if parts[1].replace(' ', '') == goal:
-        parts.reverse()
-    if parts[0].replace(' ', '') != goal:
-        return diagnosis
+def _chain_difference(left, right, position):
+    """Locate a broken link using only the expressions the student wrote."""
+    import sympy as sp
+    from .engine import equal
+    intro = f'第 {position} 个等号'
+    if isinstance(left, sp.MatrixBase) and isinstance(right, sp.MatrixBase):
+        if left.shape != right.shape:
+            return intro + f'两边的矩阵大小不同，左边是 {left.rows}×{left.cols}，右边是 {right.rows}×{right.cols}。'
+        row, col = next((i, j) for i in range(left.rows) for j in range(left.cols)
+                        if not equal(left[i, j], right[i, j]))
+        intro += f'两边的第 {row+1} 行第 {col+1} 列不一致。'
+        left, right = left[row, col], right[row, col]
+    elif isinstance(left, sp.MatrixBase) or isinstance(right, sp.MatrixBase):
+        return intro + '一边是数，另一边是矩阵。请确认是否写错了运算或括号。'
+    if max(len(str(left)), len(str(right))) > 32:
+        return intro + '左右的计算结果不同。请先分别计算这两项。'
+    return intro + f'左边算得 {left}，右边算得 {right}。'
+
+
+def _compare_result(ex, reading, original):
+    """Check the endpoint and any written links without borrowing earlier steps."""
     from .course_exercises import _matches
     from .engine import equal
     import sympy as sp
+    if reading.family:
+        ok, _ = reading.family.verify(ex['_check'])
+        return bool(ok), ''
+    parts = reading.text.split('=')
+    if not 2 <= len(parts) <= 6:
+        return None, ''
+    goal = normalize(ex['goal'])
+    reverse = parts[-1].replace(' ', '') == goal
+    if reverse:
+        parts.reverse()
+    if parts[0].replace(' ', '') != goal:
+        return None, ''
     try:
-        value = parse_value(parts[1])
+        # Every other term must be a self-contained value. Never skip an
+        # unsupported expression just because the last token looks plausible.
+        written = [parse_value(term) for term in parts[1:]]
+        value = written[-1]
         if ex['kind'] == 'course':
             ok = _matches(ex['_check'], value)
         elif ex['kind'] == 'row':
@@ -235,7 +249,41 @@ def compare_last(ex, diagnosis, readings):
         else:
             ctx = {k: sp.Matrix(v) for k, v in ex['matrices'].items()}
             ok = equal(parse_value(goal, ctx), value)
+        if reverse:
+            written.reverse()
+        # A caption or implicit target adds an equality only in the canonical
+        # reading. Number the signs actually visible in the student's work.
+        implicit = len(re.findall('[=＝]', original)) == len(written) - 1
+        start = 1 if reverse or implicit else 2
+        for pos, (left, right) in enumerate(zip(written, written[1:]), start):
+            if not equal(left, right):
+                detail = _chain_difference(left, right, pos)
+                endpoint = '开头' if reverse else '最后'
+                verdict = '单独符合题意，但整行连等式不成立。' if ok else '也不符合题意。'
+                return bool(ok), detail + endpoint + '的结果' + verdict
+        return bool(ok), ''
     except (ValueError, ArithmeticError, TypeError, AttributeError, sp.matrices.exceptions.MatrixError):
-        return diagnosis
-    diagnosis['final_check'] = {'index': len(readings)-1, 'correct': bool(ok)}
+        return None, ''
+
+
+def compare_last(ex, diagnosis, readings):
+    """Report a final value independently. Never clear a failed or unknown step."""
+    first = diagnosis['first_issue']
+    for i, (step, reading) in enumerate(zip(diagnosis['steps'], readings)):
+        if step['status'] == 'uncertain' and step['channel'] == 'unverified':
+            if hint := issue(reading.text):
+                step['reason'] = hint
+                step['format_issue'] = True
+        if first is None or not reading.target:
+            continue
+        independent = i == len(readings) - 1 and first < i
+        if not independent and not (step['status'] == 'incorrect' and reading.text.count('=') >= 2):
+            continue
+        ok, conflict = _compare_result(ex, reading, step['text'])
+        if conflict:
+            # Do not turn an internally contradictory line green even when its
+            # endpoint in isolation happens to satisfy the task.
+            step.update(reason=conflict, chain_issue=True)
+        elif independent and ok is not None:
+            diagnosis['final_check'] = {'index': i, 'correct': ok}
     return diagnosis

@@ -6,7 +6,7 @@ android {
         applicationId 'cn.kadian.coach'
         minSdk 26
         targetSdk 35
-        versionCode 83
-        versionName '1.39.1'
+        versionCode 84
+        versionName '1.39.2'
     }
 }

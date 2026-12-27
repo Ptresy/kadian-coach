@@ -174,6 +174,8 @@ def draft_note(ex, work):
                       or '这行还不能按规则验证。不能据此判错，也不能认定其后的推导成立。')
         if last := result.get('final_check'):
             detail += '单独核算，末行结果正确。' if last['correct'] else '单独核算，末行结果也不符。'
+        elif first < len(work)-1 and result['steps'][-1].get('chain_issue'):
+            detail += '另外，末行' + result['steps'][-1]['reason']
     elif result['goal_reached'] and coach['process'] in ('supported','result_only'):
         state = 'ok'
         proof = verified_condition(ex,result).get('等价性核对')
