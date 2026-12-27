@@ -396,7 +396,7 @@ def _make_exercise(concept, number, q=1, *, rng=None):
     elif task == 'projection_plane':
         help_text = '按顺序填 3 个分量，用逗号隔开。也可写 p=A(…，…)ᵀ 或用 a₁、a₂ 作线性组合，它们分别是 A 的前两列。'
     elif task == 'least_squares':
-        help_text = '可写「最小二乘解 x=(…，…)」，或按分量填 x₁、x₂。分数系数请加括号或乘号。'
+        help_text = '可直接填 x=(…，…)，或写 x₁=…，x₂=…。练习时可先写 AᵀAx=Aᵀb，再把各个方程分行写出。'
     elif mode in ('eigenvector', 'nonzero-null'):
         help_text += ' 带参数时可写 t(…)ᵀ，t≠0。'
     elif mode == 'basis' and check['parameters']['space'] in ('kernel','eigenspace'):
@@ -483,6 +483,9 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
         expression = expand_notation(expected, normalized)
         if '=' in expression:
             parts = expression.split('=')
+            if len(parts) == 3:
+                from .normal_equations import result_links
+                parts = result_links(expected, [part.strip() for part in parts])
             if len(parts) == 2 and parts[-1].strip() == expected['target']:
                 parts.reverse()
             if len(parts) != 2 or parts[0].strip() != expected['target']:
@@ -498,6 +501,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     from .engine import CalculationLimit, equal, is_narration, normalize, parse_value, summarize, _mark_narration
     from .short_steps import read_steps, compare_last
     from .orthogonal_answers import checkpoint_value
+    from .normal_equations import check_line as normal_equation
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -548,7 +552,12 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             result.append(item)
             continue
         try:
-            if '=' in line and not any(token in line for token in ('==', '!=', '>=', '<=')):
+            if checked := normal_equation(check, line):
+                ok, reason = checked
+                item.update(status='verified' if ok else 'incorrect', reason=reason, normal_equation=True,
+                            confidence=0.99, channel='symbolic')
+                failed = not ok
+            elif '=' in line and not any(token in line for token in ('==', '!=', '>=', '<=')):
                 expressions = [part.strip() for part in line.split('=')]
                 if not 2 <= len(expressions) <= 6:
                     raise ValueError('请把等式拆成更小的步骤')

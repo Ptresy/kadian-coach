@@ -197,8 +197,9 @@ def checkpoint_value(spec, term, context):
         compact = re.sub(r'\s+', '', term)
         if re.fullmatch(r'A\.T\*?[Ab]', compact):
             return context['A'].T * context[compact[-1]]
-        if re.fullmatch(r'(?:A\*?)?\(A\.T\*?A\)\*\*-1\*?A\.T\*?b', compact):
+        from .normal_equations import fit_formula
+        if formula := fit_formula(compact):
             a, b = context['A'], context['b']
             x = (a.T * a).inv() * a.T * b
-            return a*x if compact.startswith('A') else x
+            return a*x if formula == 'projection_plane' else x
     return parse_value(term, context)

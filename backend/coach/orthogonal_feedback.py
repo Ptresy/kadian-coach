@@ -140,6 +140,21 @@ def evidence(check, steps) -> tuple[str, dict] | None:
             claim = '正交' if value == 0 else '不正交'
             text = f'各项乘积为 {_list(terms)}，相加得到 uᵀv={value}，所以两个向量{claim}。'
             return text, {'uᵀv': str(value)}
+        if task == 'least_squares':
+            a, b = data['A'], data['b']
+            if not isinstance(value, sp.MatrixBase) or value.shape != (a.cols, 1):
+                return None
+            p = a * value
+            r = b - p
+            if any(a.T * r):
+                return None
+            text = (f'代入 x={_column(value)}，Ax={_column(p)}。'
+                    f'残差 b−Ax={_column(r)}，Aᵀ(b−Ax)={_column(a.T*r)}。'
+                    '残差与每一列正交，满足正规方程。')
+            return text, {
+                'x': list(map(str, value)), 'p': list(map(str, p)),
+                'b−p': list(map(str, r)), 'Aᵀ(b−p)': list(map(str, a.T*r)),
+            }
         if _projection(task, data, value):
             return None
         r = data['b'] - value

@@ -95,7 +95,7 @@ def verified_condition(exercise, diagnosis):
         return {'等价性核对':last['reason']}
     check = exercise.get('_check') or {}
     mode = check.get('mode')
-    if check.get('task') in ('inner_product', 'projection_line', 'projection_plane'):
+    if check.get('task') in ('inner_product', 'projection_line', 'projection_plane', 'least_squares'):
         from .orthogonal_feedback import evidence as orthogonal_evidence
         if not diagnosis.get('goal_reached'):
             return {}
@@ -261,7 +261,12 @@ def analyze(settings, material, *, before_cloud=None):
             '\n只引用已验数值，不要重新猜测列向量或补写未提交的步骤。'
             '请用题中的数字解释数学条件，再给一种独立自检方法。不要使用步号、评分或百分比。'
         )
-        if 'b−p' in facts:
+        if 'x' in facts:
+            instruction += (
+                '这是最小二乘题。系数是 x，投影是 p=Ax。沿用学生的系数，用 r=b−Ax 与 Aᵀr=0 解释最优性。'
+                '残差不必为零，不能强求 Ax=b。'
+            )
+        elif 'b−p' in facts:
             product = 'Aᵀ(b−p)' if 'Aᵀ(b−p)' in facts else 'uᵀ(b−p)'
             instruction += (
                 f'区别投影 p、残差 b−p 与正交条件 {product}。'
@@ -484,6 +489,11 @@ def analyze(settings, material, *, before_cloud=None):
                 feedback.update(
                     explanation='点积是对应分量的乘积之和。在标准欧氏内积下，和为零才正交。',
                     next_step='交换两个向量再算一次，看看每一项的乘积是否相同。',
+                )
+            elif 'x' in facts:
+                feedback.update(
+                    explanation='在 A 的所有列组合中，Ax 离 b 最近。此时 b−Ax 与每一列正交，但未必为零。',
+                    next_step='先算出 Ax，再用 b 减去它。把所得残差分别与 A 的每一列做内积。',
                 )
             elif 'b−p' in facts:
                 feedback.update(

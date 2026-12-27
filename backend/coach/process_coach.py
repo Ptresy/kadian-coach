@@ -182,7 +182,7 @@ def explain(ex, diagnosis):
             'coincidence': ('数值相同，方法待确认', '副对角线的乘积为零，加减都会得到同一个数。换个数再试，看看符号是否选对。'),
         }[process]
         if process == 'result_only' and (ex.get('_check') or {}).get('task') in (
-            'inner_product', 'projection_line', 'projection_plane',
+            'inner_product', 'projection_line', 'projection_plane', 'least_squares',
         ):
             from .step_analysis import verified_condition
             if proof := verified_condition(ex, diagnosis).get('等价性核对'):
@@ -205,6 +205,8 @@ def explain(ex, diagnosis):
         label, detail = '还差一步', diagnosis['summary']
         if steps[-1].get('named_check'):
             label, detail = '已核对部分结果', steps[-1]['reason']
+        elif steps[-1].get('normal_equation'):
+            label, detail = '已核对列式，继续求解', steps[-1]['reason'] + '接下来可直接写出 x 的数值列向量。'
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)
     probe = _probe(ex)
     if probe and (status == 'verified' or status == 'needs_revision' and kind != 'unclassified'):

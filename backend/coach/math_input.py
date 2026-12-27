@@ -293,6 +293,13 @@ def read_variant(payload, submitted):
             raise FormatIssue('请检查分量编号是否连续，从 1 开始，每项之间用逗号隔开。')
     text = re.sub(r'^(行列式(?:的值)?|(?:矩阵)?A的秩|秩)\s*(?:为|是|[:：])\s*', r'\1=', text)
     entries = [p.strip() for p in text.split('=')]
+    if len(entries) <= 2 and spec and spec.get('task') in ('least_squares', 'projection_plane'):
+        from .normal_equations import fit_formula
+        if fit_formula(entries[-1]) == spec['task'] and (len(entries) == 1 or entries[0] == goal):
+            raise FormatIssue('已读到公式。请在等号后补上算出的数值向量，或直接填结果。')
+    if len(entries) >= 3:
+        from .normal_equations import result_links
+        entries = result_links(spec, entries)
     # Only a named target may start a chain. Validate *every* adjacent
     # equality using student numbers before grading the terminal expression.
     if 3 <= len(entries) <= 5 and entries[0].replace(' ', '') in _aliases(ex) | {goal}:

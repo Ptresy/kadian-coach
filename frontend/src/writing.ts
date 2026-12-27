@@ -91,10 +91,25 @@ function readbackFamily(reading: string): {shape: string; latex: string} | null 
   return {shape: condition ? '参数非零' : params.size + ' 个参数', latex: reading[0] + '=' + parts.join(condition ? '' : '+')};
 }
 
+function readbackNormalEquation(reading: string): {shape: string; latex: string} | null {
+  const parts = reading.split('=').map(s => s.trim());
+  if (parts.length !== 3 || !/^[xp]$/.test(parts[0]) || !parts[2].startsWith('[[')) return null;
+  const formula = /^(A\*?)?\(A\.T\*?A\)(?:\*\*-1|\*\*\(-1\)|⁻¹)\*?(?:A\.T\*?b|\(A\.T\*?b\))$/.exec(parts[1].replace(/\s/g, ''));
+  if (!formula || !!formula[1] !== (parts[0] === 'p')) return null;
+  const column = readbackMatrix(parts[0] + '=' + parts[2]);
+  if (!column || !column.shape.endsWith('× 1 列')) return null;
+  const expression = (formula[1] ? 'A' : '') + '(A^{\\mathsf T} A)^{-1} A^{\\mathsf T} b';
+  return {
+    shape: column.shape,
+    latex: '\\begin{aligned}' + parts[0] + '&=' + expression + '\\\\[0.45em]&=' + column.latex.slice(2) + '\\end{aligned}',
+  };
+}
+
 // Only typeset a complete numeric matrix, exactly as grouped by the grader.
 // Leave general expressions and incomplete rows in their original notation.
 export function readbackMatrix(reading: string) {
   if (reading.length > 800) return null;
+  if (/^[xp]\s*=/.test(reading) && reading.includes('A.T')) return readbackNormalEquation(reading);
   if (reading.includes('*[[')) return readbackFamily(reading);
   const match = /^([A-Za-z]|A\*B)=\[\[(.+)\]\]$/.exec(reading);
   if (!match) return null;
@@ -153,6 +168,7 @@ export function notationKeys(exercise: WritingExercise | undefined, draft: strin
   switch (exercise.id) {
     case 'orthogonality-02': return [['u','u'], [',',','], ['转置 ᵀ','ᵀ']];
     case 'orthogonality-03': return [['A','A'], ['a₁','a₁'], ['a₂','a₂'], [',',',']];
+    case 'orthogonality-04': return [['x₁','x₁'], ['x₂','x₂'], ['Aᵀ','Aᵀ'], [',',',']];
     case 'eigenvalues-04': {
       const variable = /λ|\\lambda/.test(draft) ? 'λ' : draft.includes('x') ? 'x' : 't';
       return [variable + '³', variable + '²', variable, ','].map(value => [value, value]);

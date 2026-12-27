@@ -122,6 +122,8 @@ def mismatch(ex, step):
         return None
     if step.get('parameter_check'):
         return '核对参数与方向',step['reason']
+    if step.get('normal_equation'):
+        return '正规方程', step['reason']
     if step.get('named_check'):
         return '逐项核对',step['reason']
     if ex['kind'] == 'rank' and 'rank(A)' in normalize(step.get('interpreted_as') or step['text']):

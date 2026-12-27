@@ -164,13 +164,27 @@ test('单元素乘积和带名称的连等式给出对应写法，不带原题�
   assert.match(inputCue('rank','rank(A)'),/秩为/);
 });
 
+test('正规方程的连等式分行排版，保留系数、目标和原来写出的分数', () => {
+  for (const formula of ['(A.TA)⁻¹A.Tb','(A.T A)**(-1)*(A.T b)','(A.T*A)**-1*A.T*b']) {
+    const x = readbackMatrix('x=' + formula + '=[[5/6],[3/2]]');
+    assert.equal(x.shape,'2 行 × 1 列');
+    assert.match(x.latex,/begin\{aligned\}x&=/);
+    assert.ok(x.latex.includes('\\frac{5}{6}'));
+    const p = readbackMatrix('p=A' + formula + '=[[0],[1],[1]]');
+    assert.ok(p.latex.includes('p&=A('));
+  }
+  for(const text of ['p=(A.TA)⁻¹A.Tb=[[1],[2]]','x=(A.TA)⁻¹A.Tb+1=[[1],[2]]',
+                     'x=(A.TA)⁻¹A.Tb=[[1,2]]','x=(A.TA)⁻¹A.Tb=[[1],[2]]=[[1],[3]]'])
+    assert.equal(readbackMatrix(text),null);
+});
+
 test('投影题只提供本题可用的符号，按原稿光标位置插入', () => {
   const item={kind:'course', goal:'p', concept_id:'orthogonality'};
   const keys=id=>notationKeys({...item,id},'').map(pair=>pair[1]);
   assert.deepEqual(keys('orthogonality-02'),['u', ',', 'ᵀ']);
   assert.deepEqual(keys('orthogonality-03'),['A', 'a₁', 'a₂', ',']);
   assert.deepEqual(keys('orthogonality-01'),[]);
-  assert.deepEqual(keys('orthogonality-04'),[]);
+  assert.deepEqual(keys('orthogonality-04'),['x₁','x₂','Aᵀ',',']);
   const {value,caret}=insertSymbol('p=−a₁',2,2,keys('orthogonality-03')[2]);
   assert.equal(value,'p=a₂−a₁');
   assert.equal(caret,4);

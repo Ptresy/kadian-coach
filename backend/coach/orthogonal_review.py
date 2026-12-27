@@ -12,7 +12,8 @@ _NUMBER = r'[+-]?(?:\d{1,24}(?:\.\d{1,24})?|\d{1,24}/\d{1,24})'
 _VECTOR = rf'\({_NUMBER}(?:,{_NUMBER}){{1,5}}\)(?:ᵀ|\^T)?'
 _CLAIM = re.compile(
     r'(?<![a-zA-Z0-9_+*/^·ᵀ=-])'
-    r'(?P<name>[uv]ᵀ[uv]|[uv]·[uv]|点积|内积|[Au]ᵀ\(b-p\)|b-p|p-b|残差|p)'
+    r'(?P<name>[uv]ᵀ[uv]|[uv]·[uv]|点积|内积|[Au]ᵀ\(b-p\)|b-p|p-b|残差|p|'
+    r'Aᵀ\((?:b-Ax|Ax-b)\)|b-Ax|Ax-b|Ax|x)'
     r'(?P<operator>不等于|不为|不是|≠|=|为|是|等于)'
     rf'(?P<value>零向量|零|{_VECTOR}|{_NUMBER}'
     rf'|A[*·]?(?P<coeff>{_VECTOR})|(?P<scale>(?:[+-]?\({_NUMBER}\)|{_NUMBER})[*·]?|[+-]?)u)'
@@ -32,6 +33,9 @@ def _conditional(text, start):
 
 def _agrees(match, facts):
     name, literal = match['name'], match['value']
+    if 'x' in facts:
+        name = {'Ax':'p', 'b-Ax':'b-p', 'Ax-b':'p-b', 'Aᵀ(b-Ax)':'Aᵀ(b-p)',
+                'Aᵀ(Ax-b)':'Aᵀ(b-p)'}.get(name, name)
     if _OTHER_DOT.fullmatch(name):
         name = 'uᵀv'
     key = 'b−p' if name in ('b-p', 'p-b', '残差') else name.replace('-', '−')
@@ -66,7 +70,7 @@ def _agrees(match, facts):
         else:
             number = Fraction(0) if literal.startswith('零') else Fraction(literal)
             if column and number:
-                return False if name == 'p' else None
+                return False if name in ('p', 'x') else None
             observed = [number] * len(expected)
     except (ValueError, ZeroDivisionError):
         return False
