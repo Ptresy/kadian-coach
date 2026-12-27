@@ -194,13 +194,23 @@ export function FormulaPreview({ text, original, alternate, onChoose, disabled }
       showHint(Array.from(math).some((el) => el.scrollWidth > el.clientWidth + 2));
     };
     check();
-    const size = new ResizeObserver(check);
-    const changes = new MutationObserver(check);
-    size.observe(area);
-    changes.observe(area, { childList: true, subtree: true });
+    const size = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : undefined;
+    const changes = typeof MutationObserver === 'function' ? new MutationObserver(check) : undefined;
+    if (size) size.observe(area);
+    else {
+      window.addEventListener('resize',check);
+      window.visualViewport?.addEventListener('resize',check);
+    }
+    changes?.observe(area, { childList: true, subtree: true });
+    document.fonts?.addEventListener?.('loadingdone',check);
     return () => {
-      size.disconnect();
-      changes.disconnect();
+      if (size) size.disconnect();
+      else {
+        window.removeEventListener('resize',check);
+        window.visualViewport?.removeEventListener('resize',check);
+      }
+      document.fonts?.removeEventListener?.('loadingdone',check);
+      changes?.disconnect();
     };
   }, [text]);
   if (!text?.trim()) return null;

@@ -1,81 +1,6 @@
-.chat-fab {
-  position: fixed;
-  z-index: 24;
-  isolation: isolate;
-  right: max(22px, env(safe-area-inset-right));
-  bottom: 26px;
-  width: 58px;
-  height: 58px;
-  padding: 0;
-  border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow:
-    0 5px 17px #04383738,
-    0 1px 3px #073d351a;
-  background: radial-gradient(circle at 26% 0%, #15927e, #09695e 62%, #07514b);
-  color: white;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  display: grid;
-  place-items: center;
-  -webkit-tap-highlight-color: transparent;
-}
-.chat-fab[hidden],
-body:has(.exam-check[data-independent='active'], .paper-dialog[open]) .app-shell > .chat-fab {
-  display: none;
-}
-.chat-fab.dock-left {
-  right: auto;
-  left: max(14px, env(safe-area-inset-left));
-}
-.chat-fab:active {
-  cursor: grabbing;
-}
-.chat-fab:focus-visible,
 .tutor-window button:focus-visible {
   outline: 3px solid #edb657;
   outline-offset: 2px;
-}
-.chat-fab > span {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 30px;
-  border: 1.7px solid #c9fff1;
-  border-radius: 14px 14px 14px 5px;
-  font:
-    700 16px/1 system-ui,
-    sans-serif;
-  letter-spacing: -0.03em;
-}
-.chat-fab > span svg {
-  position: absolute;
-  right: -5px;
-  top: -6px;
-  color: #fff7c0;
-  background: #0d7768;
-  border-radius: 50%;
-}
-.chat-fab .chat-dot {
-  position: absolute;
-  right: -1px;
-  top: 0;
-  color: #04695c;
-  background: white;
-  border-radius: 50%;
-  padding: 2px;
-}
-.chat-fab i.chat-dot {
-  width: 14px;
-  height: 14px;
-  background: #ffc85c;
-  border: 2px solid white;
-}
-.chat-fab.on-paper {
-  bottom: calc(100px + env(safe-area-inset-bottom));
 }
 body:has(.tutor-window[open]) {
   overflow: hidden;
@@ -590,40 +515,6 @@ dialog.tutor-window.expanded {
   color: var(--chat-teal);
 }
 @media (max-width: 760px) {
-  /* Start in the header so the button cannot cover keys, submit or feedback.
-     A manually moved shortcut is pinned back only for the keyboard or camera. */
-  .app-shell[data-writing] > .chat-fab:not([data-moved]) {
-    top: 8px;
-    bottom: auto;
-    right: max(68px, calc(60px + env(safe-area-inset-right)));
-  }
-  .app-shell[data-writing] > .chat-fab:not([data-moved]),
-  .app-shell[data-capturing] > .chat-fab {
-    width: 44px;
-    height: 44px;
-    box-shadow: 0 2px 6px #04383726;
-  }
-  .app-shell[data-capturing] > .chat-fab {
-    --chat-anchored: 1;
-    top: 8px !important;
-    bottom: auto !important;
-    left: auto !important;
-    right: max(68px, calc(60px + env(safe-area-inset-right))) !important;
-    touch-action: manipulation;
-    cursor: pointer;
-  }
-  .app-shell[data-writing] > .chat-fab:not([data-moved]) > span,
-  .app-shell[data-capturing] > .chat-fab > span {
-    width: 28px;
-    height: 25px;
-    font-size: 13px;
-  }
-  .chat-fab {
-    bottom: calc(83px + env(safe-area-inset-bottom));
-    right: max(14px, env(safe-area-inset-right));
-    width: 55px;
-    height: 55px;
-  }
   dialog.tutor-window,
   dialog.tutor-window.expanded {
     --chat-h: min(740px, calc(var(--chat-space, 100dvh) - 6px), max(570px, calc(var(--chat-space, 100dvh) * 0.84)));

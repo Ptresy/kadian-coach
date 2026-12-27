@@ -5,7 +5,9 @@ export function questionSpace(available: number) {
 
 export function watchHeader(resize: () => void) {
   const header = document.querySelector('.topbar');
-  if (!header || !('ResizeObserver' in window)) return () => {};
+  // The property can exist with a non-callable value in an embedded view.
+  // Callers already listen to viewport resize independently.
+  if (!header || typeof ResizeObserver !== 'function') return () => {};
   const watcher = new ResizeObserver(resize);
   watcher.observe(header);
   return () => watcher.disconnect();

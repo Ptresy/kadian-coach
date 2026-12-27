@@ -2,6 +2,34 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { insertSymbol, writingCue, editFormula, hasBlankSlot, notationKeys, readbackMatrix, readbackArithmetic } from '../src/writing.ts';
 
+test('浏览器没有可用的尺寸观察器时，仍能打开练习和退出', async()=>{
+  const {watchHeader}=await import('../src/writing.ts');
+  const header={};
+  const doc=globalThis.document, observer=globalThis.ResizeObserver;
+  try {
+    globalThis.document={querySelector:()=>header};
+    for(const missing of [undefined,null,{}]){
+      globalThis.ResizeObserver=missing;
+      const stop=watchHeader(()=>{});
+      stop();
+    }
+    let active;
+    globalThis.ResizeObserver=class {
+      observe(target){active=target;}
+      disconnect(){active=null;}
+    };
+    const stop=watchHeader(()=>{});
+    assert.equal(active,header);
+    stop();
+    assert.equal(active,null);
+  } finally {
+    if(doc===undefined) delete globalThis.document;
+    else globalThis.document=doc;
+    if(observer===undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver=observer;
+  }
+});
+
 test('按核验后的乘除顺序显示算式，保留简单结果和无法确定的原文', () => {
   assert.deepEqual(readbackArithmetic('det(A)=2*(4)-3*(1)=5'), {
     shape: '算式', latex: '\\det(A)=2\\times (4)-3\\times (1)=5',

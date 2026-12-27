@@ -43,7 +43,7 @@ export default function ChatComposer({
       width = box.clientWidth;
       fit(box);
     };
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => {
+    const observer = typeof ResizeObserver !== 'function' ? undefined : new ResizeObserver(() => {
       if (box.clientWidth !== width) resize();
     });
     observer?.observe(box);

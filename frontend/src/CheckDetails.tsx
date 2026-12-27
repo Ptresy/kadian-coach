@@ -71,7 +71,7 @@ function useRevealChoices(result: MathWork | MatrixChoices) {
       if (gap > 0) scroll.scrollTop += top == null ? gap + 16 : Math.min(gap + 16, top - bounds.top - 6);
     };
     const frame = requestAnimationFrame(reveal);
-    const sizes = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(reveal);
+    const sizes = typeof ResizeObserver !== 'function' ? undefined : new ResizeObserver(reveal);
     sizes?.observe(card);
     sizes?.observe(scroll);
     const gestures = ['wheel', 'pointerdown', 'touchstart', 'keydown'];

@@ -70,7 +70,7 @@ export function VectorForm({ vector, formId, verify, matrix }: {
         else if (rect.top < area.top + 12) scroller.scrollTop += rect.top - area.top - 12;
       });
     };
-    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(adjust);
+    const resize = typeof ResizeObserver !== 'function' ? undefined : new ResizeObserver(adjust);
     resize?.observe(scroller);
     scroller.addEventListener('focusin', adjust);
     return () => {
