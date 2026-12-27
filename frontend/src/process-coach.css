@@ -12,6 +12,15 @@
   cursor:pointer;font-size:14px;color:var(--coach-accent);font-weight:650;padding:10px 0;line-height:1.65
 }
 .method-feedback{font-size:14px;margin-top:14px}
+.method-equations{font-size:14px;margin:12px 0;border-block:1px solid #cce2dc;padding:12px 0}
+.method-equations>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.method-equations b{color:#075c51;margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.relation-count{margin:8px 0}
+.relation-count span{flex:1;border-radius:5px;background:#c6dcd7;height:6px}
+.relation-count .confirmed{background:#0a7968}
+.relation-lines{margin-top:10px;color:var(--coach-muted)}
+.relation-lines button{min-height:44px;min-width:56px;background:white;color:#075c51;font-weight:600;border:1px solid #aacfc5;padding:7px 10px;border-radius:9px}
+.step-item[tabindex]:focus{outline:3px solid #087765;outline-offset:2px;border-radius:12px}
 .method-check .method-walk summary {min-height:44px; font-size:15px; scroll-margin-top:76px}
 .method-check .method-walk small {margin:0 0 10px}
 .method-walk ol {padding:0; margin:0; list-style:none; counter-reset:walk}

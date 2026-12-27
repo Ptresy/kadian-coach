@@ -53,8 +53,27 @@ function Verification({walk}: {walk: VerifiedWalk}) {
   </details>;
 }
 
-export function MethodCheck({coach, session, busy, onAction, edit}:{
+function EquationEvidence({value, revisit}: {
+  value: NonNullable<ProcessCoach['equations']>; revisit:(number:number)=>void;
+}) {
+  const {independent, needed, lines, repeated} = value;
+  return <section className="method-equations" aria-label="独立方程核对">
+    <div><strong>已核对的独立方程</strong><b>{independent} / {needed} 条</b></div>
+    <div className="relation-count" aria-hidden="true">
+      {Array.from({length:needed},(_,i)=><span key={i} className={i<independent?'confirmed':''}/>)}
+    </div>
+    <small>{independent===needed ? '独立方程已列全，条数不计分。' : '可跳步，只统计写出的关系，不计分。'}
+      {repeated.length>0 && '第 '+repeated.slice(0,3).join('、')+(repeated.length>3?' 等':'')+' 步能从前面的式子推出，不重复计数。'}</small>
+    <div className="relation-lines">
+      <span>回看原稿</span>
+      {lines.map(n=><button type="button" key={n} aria-label={'回看第 '+n+' 步'} onClick={()=>revisit(n)}>第 {n} 步</button>)}
+    </div>
+  </section>;
+}
+
+export function MethodCheck({coach, session, busy, onAction, edit, revisit}:{
   coach:ProcessCoach; session:Session; busy:boolean; onAction:(action:CoachAction)=>Promise<boolean>; edit:()=>void;
+  revisit:(number:number)=>void;
 }) {
   const [reply,setReply]=useState('');
   const p=coach.probe;
@@ -66,6 +85,7 @@ export function MethodCheck({coach, session, busy, onAction, edit}:{
   return <section className={'method-check method-'+coach.process+(inlineIssue?' method-inline':'')} aria-label="过程核对">
     {!inlineIssue && <>
       <h3><CornerDownRight size={18}/>{coach.label}</h3>
+      {coach.equations && <EquationEvidence value={coach.equations} revisit={revisit}/>}
       {!shown && <p>{coach.detail}</p>}
       {coach.walk && <Verification walk={coach.walk}/>}
     </>}

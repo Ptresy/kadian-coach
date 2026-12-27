@@ -8,6 +8,7 @@ import re
 class Components:
     expression: str = ''
     hint: str = ''
+    partial: bool = False
 
 
 _KEY = r'(?:[xyzw]|[xcvbp](?:_?\{[1-6]\}|_?[1-6]))'
@@ -74,7 +75,8 @@ def read(spec, text):
             return Components(hint=f'请检查{note} {label}。本题应按 ' + '、'.join(labels) + ' 填写。')
         coords[label] = value
     if missing := [key for key in labels if key not in coords]:
-        return Components(hint=f'本题需要 {n} 行 × 1 列，还缺 ' + '、'.join(missing) + '。可以另起一行补齐分量。')
+        return Components(hint=f'本题需要 {n} 行 × 1 列，还缺 ' + '、'.join(missing) + '。可以另起一行补齐分量。',
+                          partial=len(parts) == 1)
     return Components(expression=_assemble(spec, [(i+1, coords[key]) for i, key in enumerate(labels)]))
 
 

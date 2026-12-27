@@ -124,6 +124,8 @@ def mismatch(ex, step):
         return '核对参数与方向',step['reason']
     if step.get('normal_equation'):
         return '正规方程', step['reason']
+    if step.get('linear_equation'):
+        return '核对方程', step['reason']
     if step.get('named_check'):
         return '逐项核对',step['reason']
     if ex['kind'] == 'rank' and 'rank(A)' in normalize(step.get('interpreted_as') or step['text']):
@@ -200,4 +202,8 @@ def draft_note(ex, work):
             detail = '已核对当前结论。'
         if coach['process'] == 'result_only':
             detail += '省略的推导没有核验。'
+        if info := coach.get('equations'):
+            detail += f"已写出的关系含 {info['independent']} 条独立方程，题设共有 {info['needed']} 条。"
+            if coach['process'] == 'supported':
+                detail += '未写出的运算没有逐行核验。'
     return {'state': state, 'line': first+1 if first is not None else 0, 'title': title, 'detail': detail}

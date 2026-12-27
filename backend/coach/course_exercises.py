@@ -502,6 +502,7 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     from .short_steps import read_steps, compare_last
     from .orthogonal_answers import checkpoint_value
     from .normal_equations import check_line as normal_equation
+    from .linear_steps import Trail, check_relation
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -510,6 +511,9 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     context = {name: sp.Matrix(rows) for name, rows in exercise['matrices'].items()}
     result, failed, reached_goal = [], False, False
     readings = read_steps(exercise, steps)
+    trail = Trail()
+    normal = check.get('task') == 'least_squares'
+    relation = normal_equation if normal else check_relation
     for index, raw in enumerate(steps):
         item = {'index': index, 'text': raw, 'status': 'uncertain', 'reason': '当前只核验题目指定目标和明确的数值等式。请按输入提示写出数值或矩阵；中文证明仍需人工核对。',
                 'confidence': 0.35, 'channel': 'unverified', 'concept_id': exercise['concept_id']}
@@ -521,7 +525,12 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             item.update(status='dependent', confidence=0, reason='前面的步骤需要先修正，这一行暂不继续判定。')
             result.append(item)
             continue
-        if reading.format_hint:
+        # x₂=… before a separate complete vector can be an elimination
+        # step. A missing final component or a malformed group stays a hint.
+        later_vector = bool(index + 1 < len(readings) and readings[-1].target
+                            and not readings[-1].format_hint)
+        intermediate = reading.partial_component and later_vector and not (index and readings[index - 1].component)
+        if reading.format_hint and not intermediate:
             item.update(reason=reading.format_hint, format_issue=True)
             result.append(item)
             continue
@@ -552,11 +561,14 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             result.append(item)
             continue
         try:
-            if checked := normal_equation(check, line):
+            if checked := relation(check, line, trail, index, allow_single=later_vector):
                 ok, reason = checked
-                item.update(status='verified' if ok else 'incorrect', reason=reason, normal_equation=True,
+                item.update(status='verified' if ok else 'incorrect', reason=reason,
                             confidence=0.99, channel='symbolic')
+                item['normal_equation' if normal else 'linear_equation'] = True
                 failed = not ok
+            elif intermediate:
+                item.update(reason=reading.format_hint, format_issue=True)
             elif '=' in line and not any(token in line for token in ('==', '!=', '>=', '<=')):
                 expressions = [part.strip() for part in line.split('=')]
                 if not 2 <= len(expressions) <= 6:
@@ -602,6 +614,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             _mark_narration(item)
         result.append(item)
     diagnosis = summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
+    if (info := trail.summary()) and diagnosis['status'] in ('verified', 'in_progress'):
+        diagnosis['equations'] = info
     return compare_last(exercise, diagnosis, readings)
 
 

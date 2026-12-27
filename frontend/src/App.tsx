@@ -1511,7 +1511,8 @@ export default function App() {
                             ? session.diagnosis.final_check : undefined;
                           const visual = last ? (last.correct ? "verified" : "incorrect") : state;
                           return (
-                            <div className={"step-item " + visual} key={index}>
+                            <div className={"step-item " + visual} key={index}
+                              tabIndex={!dirty && session?.diagnosis.coach?.equations?.lines.includes(index+1) ? -1 : undefined}>
                               <div className="step-number">
                                 {String(index + 1).padStart(2, "0")}
                               </div>
@@ -1681,7 +1682,11 @@ export default function App() {
                         <AnalyzeOnSubmit steps={steps} disabled={!!busy} onConfirm={() => diagnose(false,true)} />}
                       {session?.diagnosis.coach && !dirty && <MethodCheck key={session.id+":"+session.revision_count}
                         session={session} coach={session.diagnosis.coach} busy={!!busy} onAction={respond}
-                        edit={addReasoning}/>}
+                        edit={addReasoning} revisit={number=>{
+                          const row = stepFields.current[number-1]?.closest<HTMLElement>('.step-item');
+                          row?.focus({preventScroll:true});
+                          row?.scrollIntoView({behavior:'instant', block:'center'});
+                        }}/>}
                       {reviewed && (
                         <div className="diagnosis-foot">
                           <span>

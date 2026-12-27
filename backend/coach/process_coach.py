@@ -153,6 +153,7 @@ def explain(ex, diagnosis):
     steps, status = diagnosis['steps'], diagnosis['status']
     kind, process = 'none', status
     walkthrough = None
+    equations = diagnosis.get('equations') or diagnosis.get('coach', {}).get('equations')
     if status == 'needs_revision':
         i = diagnosis['first_issue']
         kind, label, detail = _cause(ex, steps, i)
@@ -190,6 +191,16 @@ def explain(ex, diagnosis):
             if proof := condition.get('等价性核对'):
                 detail = proof + '省略的推导没有核验。'
                 walkthrough = condition.get('复算过程')
+        if equations:
+            if equations['independent'] == equations['needed']:
+                process = 'supported'
+                label = '关键方程和结果都已核对'
+                if not walkthrough:
+                    detail = '你写的方程和题设方程同解，最终向量也满足要求。未写出的运算不在核验范围内。'
+            else:
+                label = '结果正确，部分方程有依据'
+                if not walkthrough:
+                    detail = '已核对写出的关系和最终向量。可以直接换题，也可以补充剩余的独立方程。'
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'
@@ -210,9 +221,15 @@ def explain(ex, diagnosis):
             label, detail = '已核对部分结果', steps[-1]['reason']
         elif steps[-1].get('normal_equation'):
             label, detail = '已核对列式，继续求解', steps[-1]['reason'] + '接下来可直接写出 x 的数值列向量。'
+        elif steps[-1].get('linear_equation'):
+            goal = ex['_check']['target']
+            label, detail = '已核对列式，继续求解', steps[-1]['reason'] + f'接下来可直接写出 {goal} 的数值列向量。'
     coach = dict(process=process, kind=kind, label=label, detail=detail, version=0)
     if walkthrough:
         coach['walk'] = walkthrough
+    if equations:
+        coach['equations'] = equations
+        diagnosis.pop('equations', None)
     probe = _probe(ex)
     if probe and (status == 'verified' or status == 'needs_revision' and kind != 'unclassified'):
         coach['probe'] = dict(question=probe[0], attempts=0, first_correct=None, solved=False)

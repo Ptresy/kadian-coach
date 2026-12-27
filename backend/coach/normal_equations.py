@@ -3,9 +3,7 @@ import re
 
 import sympy as sp
 
-from .engine import parse_value
-from .math_input import compact_matrix
-from .tutor_equations import Side
+from .linear_steps import _literal, read_rows
 
 _LHS = re.compile(r'(?:A\.T\*?A|\(A\.T\*?A\))\*?x')
 _RHS = re.compile(r'A\.T\*?b')
@@ -38,16 +36,6 @@ def result_links(spec, entries):
     return [entries[0], *entries[2:]]
 
 
-def _literal(text, column=False):
-    raw = compact_matrix(text, 'column' if column else '')
-    if raw is None and text.startswith('[[') and text.endswith(']]'):
-        raw = text
-    if not raw:
-        return None
-    value = parse_value(raw)
-    return value if isinstance(value, sp.MatrixBase) else None
-
-
 def _block(left, right, gram, rhs):
     lhs = re.sub(r'\s+', '', left)
     if _LHS.fullmatch(lhs):
@@ -65,39 +53,13 @@ def _block(left, right, gram, rhs):
     return None
 
 
-def _rows(text, width):
-    """Numeric coefficients only. Keep x1=... answer fields on their usual path."""
-    if not re.search(r'x_?\{?[1-4]', text):
-        return None
-    env = re.fullmatch(r'\\begin\{(cases|aligned)\}(.+)\\end\{\1\}', text, re.S)
-    if env:
-        text = re.sub(r'&\s*=', '=', env[2])
-    text = text.replace(r'\\', ';').replace('·', '*')
-    text = re.sub(r'x_\{([1-4])\}|x_([1-4])', lambda m: 'x' + (m[1] or m[2]), text)
-    lines = re.split(r'[,;；]\s*|\r?\n+', text.strip())
-    if not 1 <= len(lines) <= 4 or any(s.count('=') != 1 for s in lines):
-        return None
-    if any(re.match(r'^\s*x[1-4]\s*=', s) or re.search(r'/\s*[\d.]+\s*x', s) for s in lines):
-        return None
-    names = tuple(f'x{i+1}' for i in range(width))
-    rows = []
-    for line in lines:
-        left, right = line.split('=')
-        fields = Side(left, names).read().plus(Side(right, names).read(), -1).entries
-        if not any(fields[:-1]):
-            return None
-        rows.append([*fields[:-1], -fields[-1]])
-    aug = sp.Matrix(rows)
-    return aug[:, :-1], aug[:, -1]
-
-
-def check_line(spec, text):
+def check_line(spec, text, trail=None, index=0, *, allow_single=False):
     if (spec.get('task') != 'least_squares' or not 1 <= len(text) <= 500
-            or '=' not in text or 'x' not in text):
+            or '=' not in text or not re.search('[xyzw]', text)):
         return None
-    text = re.sub(r'^(?:正规方程组?|法方程组?)\s*(?:为|是|[:：])?\s*', '', text)
+    text = re.sub(r'^(?:正规方程组?|法方程组?|(?:消元|代入|整理|化简|回代)(?:后得?|可?得))\s*(?:为|是|[:：])?\s*', '', text)
     text = re.sub(r'x̂|\\hat(?:\{x\}|x)', 'x', text)
-    if not re.search(r'A\.T|x_?\{?[1-4]|[\])]\s*[*·]?\s*x', text):
+    if not re.search(r'A\.T|x_?\{?[1-4]|[yzw]|[\])]\s*[*·]?\s*x', text):
         return None
     a, b = (sp.Matrix(spec['matrices'][key]) for key in ('A', 'b'))
     gram, rhs = a.T*a, a.T*b
@@ -110,13 +72,13 @@ def check_line(spec, text):
             zero = sp.zeros(a.cols, 1) if endpoint == '0' else _literal(endpoint, True)
             if zero is None or zero.shape != rhs.shape:
                 return None
-            for index, entry in enumerate(zero, 1):
+            for position, entry in enumerate(zero, 1):
                 if entry:
-                    return False, (f'正规方程要求残差与每一列正交。你写的第 {index} 项非零，'
-                                   f'请重新检查与 A 第 {index} 列的内积。')
+                    return False, (f'正规方程要求残差与每一列正交。你写的第 {position} 项非零，'
+                                   f'请重新检查与 A 第 {position} 列的内积。')
             return True, '残差与每一列正交，这与正规方程等价。'
         block = _block(left, right, gram, rhs) or _block(right, left, gram, rhs)
-    pair = block or _rows(text, a.cols)
+    pair = block or read_rows(text, a.cols, 'x', allow_single)
     if pair is None:
         return None
     matrix, vector = pair
@@ -132,6 +94,8 @@ def check_line(spec, text):
             clue = (f'左侧系数对应 A 的第 {column} 列。请把这一列与 b 做内积，检查右端。'
                     if column else '请检查系数、符号以及等号右边是否同步变换。')
             return False, f'正规方程无法推出{position}。{clue}'
+    if trail is not None and (not block or 'A.T' not in re.sub(r'\s+', '', text)):
+        trail.add(index, matrix, a.cols)
     if matrix.rank() == a.cols:
         return True, '这组方程与正规方程等价。'
     return True, '这条关系可以从正规方程推出。'

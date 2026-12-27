@@ -30,6 +30,7 @@ class Reading:
     repeated_labels: bool = False
     polynomial: 'Polynomial | None' = None
     format_hint: str = ''
+    partial_component: bool = False
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -157,7 +158,7 @@ def read_steps(ex, steps):
         group = grouped.get(i)
         if isinstance(group, Components):
             if group.hint:
-                result.append(Reading(value, format_hint=group.hint))
+                result.append(Reading(value, format_hint=group.hint, partial_component=group.partial))
                 continue
             value = group.expression
         else:
