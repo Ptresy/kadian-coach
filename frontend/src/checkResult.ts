@@ -24,9 +24,11 @@ type MatrixInput = { label: string; entries: string[][]; rows: number; columns: 
 export type MatrixChoices = (MatrixInput & { kind: 'matrix'; actions: string[] }) |
   { kind: 'fit'; input: string; operands: MatrixInput[]; actions: string[]; source?: string[] } |
   { kind: 'pair'; operands: MatrixInput[]; compatible: boolean; actions: string[] };
-export type Result = MathWork | MatrixChoices | VectorChoices | { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
-export type CheckBody = { question: string; previous?: string | string[] } |
-  { context: { exercise_id: string; steps: string[] } };
+export type NextHint = { kind: 'hint'; title:string; action:string; prompt:string; line:number };
+export type Result = MathWork | MatrixChoices | VectorChoices | NextHint |
+  { kind: 'draft'; check: DraftCheck } | { kind: 'unsupported' };
+export type CheckBody = ({ question: string; previous?: string | string[] } |
+  { context: { exercise_id: string; steps: string[] } }) & { hint?:true };
 
 export type Props = {
   body: CheckBody;

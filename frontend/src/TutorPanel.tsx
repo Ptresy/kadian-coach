@@ -272,6 +272,7 @@ export default function TutorPanel({
   const checkable = mode === 'steps' && topic && 'exercise_id' in topic.ref;
   const canInspect = mode === 'free' ||
     (checkable && !tooLong && topic.steps.length > 0 && topic.steps.every(s => s.length <= 800));
+  const canHint = canInspect || (mode === 'problem' && !!topic && 'exercise_id' in topic.ref);
   const sameInput = mode === 'free' || (checkable && JSON.stringify(thread.topic?.steps) === JSON.stringify(topic.steps));
   const latestCheck = sameInput ? thread.turns.at(-1)?.check : undefined;
   const fallback = thread.error && sameInput ? thread.fallback : undefined;
@@ -453,16 +454,22 @@ export default function TutorPanel({
     void send();
   }
   function verify() {
-    if (sending || !canInspect) return;
+    runCheck(false);
+  }
+  function runCheck(hint: boolean) {
+    if (sending || !(hint ? canHint : canInspect)) return;
     input.current?.blur();
     editVector(false);
     saveCheck(undefined);
     setMatrixInput(undefined);
+    const options = hint ? { hint:true as const } : {};
     if (mode === 'free') {
       const previous = matrixHistory(payload.question, payload.history);
-      inspect({ question: payload.question, ...(previous ? { previous } : {}) });
+      inspect({ ...options, question: payload.question, ...(previous ? { previous } : {}) });
     } else if (topic && 'exercise_id' in topic.ref) {
-      inspect({ context: { exercise_id: topic.ref.exercise_id, steps: [...topic.steps] } });
+      inspect({ ...options, context: {
+        exercise_id: topic.ref.exercise_id, steps: mode==='steps' && !topic.unconfirmed ? [...topic.steps] : [],
+      } });
     } else return;
     show('check');
   }
@@ -985,6 +992,7 @@ export default function TutorPanel({
                     disabled={disabled}
                     retry={!!thread.error}
                     inspection={canInspect ? (mode === 'free' ? '本站验算' : '核对草稿') : undefined}
+                    nextHint={canHint ? () => runCheck(true) : undefined}
                     change={(draft) => edit({ draft, error: '' })}
                     verify={verify}
                     submit={submit}

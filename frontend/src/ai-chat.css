@@ -404,26 +404,24 @@ dialog.tutor-window.expanded {
   color: #8a4b12;
   margin: 0 2px 5px;
 }
-@media (max-width: 540px) {
-  .chat-bottom form.chat-with-check {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 8px;
-  }
-  .chat-with-check textarea {
-    grid-column: 1 / -1;
-    width: 100%;
-  }
-  .chat-with-check .chat-send {
-    width: 100%;
-    border-radius: 13px;
-    font-size: 14px;
-    font-weight: 620;
-  }
-  .chat-with-check .chat-inspect svg,
-  .chat-with-check .chat-send span {
-    display: block;
-  }
+.chat-bottom form.chat-with-check {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 8px;
+}
+.chat-with-check textarea {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.chat-with-check .chat-send {
+  width: 100%;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.chat-with-check .chat-inspect svg,
+.chat-with-check .chat-send span {
+  display: block;
 }
 .tutor-window .chat-send:disabled {
   background: #d8ebe6;
@@ -1129,6 +1127,23 @@ dialog.tutor-window[data-compact='true'] {
 .tutor-window button.chat-inspect {
   min-height:44px; flex:none; font-size:14px; font-weight:620; padding:0 10px;
   color:#065f54; background:#e4f5f0; border-radius:13px; white-space:nowrap;
+}
+.tutor-window button.chat-hint-button {
+  flex:none; min-height:44px; padding:0 8px; font-weight:620; font-size:14px;
+  white-space:nowrap; border:1px solid #e4bd83; color:#804815; background:#fff7e9; border-radius:13px;
+}
+.next-hint {background:#eef7f4; padding:15px; border:1px solid #c8e4dc; border-radius:14px;}
+.next-hint h4 {font-size:17px; line-height:1.5; color:#055d51;}
+.tutor-window .next-hint p {margin:8px 0; color:#1a3b43; font-size:16px; line-height:1.7;}
+.next-hint details {border-top:1px solid #c7ded9; margin-top:12px;}
+.next-hint summary {min-height:44px; line-height:1.5; padding-top:11px; cursor:pointer; color:#08675a; font-size:15px; font-weight:650;}
+.next-hint blockquote {margin:10px 0; max-height:104px; overflow:auto;}
+.chat-bottom form.chat-with-hint {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+@media (max-width:540px) {
+  .tutor-window .chat-with-hint :is(.chat-hint-button,.chat-inspect,.chat-send) {padding-inline:2px;}
+}
+@media (max-width:410px) {
+  .chat-with-hint :is(.chat-inspect,.chat-send) svg {display:none;}
 }
 .site-check {color:var(--chat-ink); font-size:15px; overflow-wrap:anywhere; line-height:1.65;}
 .site-check h3 {display:flex; align-items:center; gap:7px; font-size:17px; line-height:1.45;}

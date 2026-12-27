@@ -654,3 +654,31 @@ def test_one_coordinate_can_be_valid_while_the_answer_is_incomplete(chat,monkeyp
     result=posted.json()
     assert result['origin']=='site' and result['check']['state']=='pending'
     assert '可行取法' in result['answer'] and '唯一解' not in result['answer']
+
+
+def test_next_hint_is_read_only_local_and_separate_from_an_answer(chat):
+    api,calls,_=chat
+    base=api.get('/api/progress').json()
+    info=api.get(PATH).json()
+    eq='x+y=3，2x+3y=8'
+    for body in [
+        {'question':eq},{'question':'x=1 对吗？','previous':[eq]},
+        {'context':{'exercise_id':'det-01'}},{'context':EX},
+    ]:
+        resp=api.post(PATH+'/check',json={**body,'hint':True})
+        assert resp.status_code==200
+        data=resp.json()
+        assert set(data)=={'kind','line','title','action','prompt'} and data['kind']=='hint'
+        assert '我的第一行' not in resp.text and 'y=2' not in resp.text
+    for invalid in [
+        {'question':eq,'reply':'编造的答案'}, {'question':eq,'context':EX},
+        {'context':{'attempt_id':'0'*32,'index':0,'steps':['1=2']}},
+        {'context':{'exercise_id':'missing'}}, {'context':{**EX,'steps':['1'*801]}},
+        {'question':eq,'hint':'yes'}, {'context':EX,'previous':['1=2']},
+    ]:
+        assert api.post(PATH+'/check',json={'hint':True,**invalid}).status_code==422
+    assert api.post(PATH+'/check',json={'context':{'exercise_id':'det-01'}}).status_code==422
+    full=api.post(PATH+'/check',json={'question':eq}).json()
+    assert full['kind']=='math' and 'y=2' in full['answer']
+    assert not calls and api.get(PATH).json()==info and not api.get('/api/sessions').json()
+    assert api.get('/api/progress').json()==base

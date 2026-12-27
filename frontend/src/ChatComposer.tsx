@@ -23,13 +23,14 @@ type Props = {
   disabled: boolean;
   retry: boolean;
   inspection?: '本站验算' | '核对草稿';
+  nextHint?: () => void;
   change: (text: string) => void;
   verify: () => void;
   submit: () => void;
 };
 
 export default function ChatComposer({
-  input, value, revisiting, busy, disabled, retry, inspection, change, verify, submit,
+  input, value, revisiting, busy, disabled, retry, inspection, nextHint, change, verify, submit,
 }: Props) {
   const [pasteBlocked, blockPaste] = useState(false);
   const hint = useId();
@@ -61,7 +62,7 @@ export default function ChatComposer({
   }, [input]);
   useLayoutEffect(() => {
     if (input.current) fit(input.current);
-  }, [input, value, inspection]);
+  }, [input, value, inspection, !!nextHint]);
 
   return (
     <>
@@ -71,7 +72,7 @@ export default function ChatComposer({
         </div>
       )}
       <form
-        className={inspection ? 'chat-with-check' : undefined}
+        className={inspection || nextHint ? 'chat-with-check'+(inspection && nextHint ? ' chat-with-hint' : '') : undefined}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -104,6 +105,11 @@ export default function ChatComposer({
             }
           }}
         />
+        {nextHint && (
+          <button type="button" className="chat-hint-button" disabled={busy} onClick={nextHint}>
+            只给下一步
+          </button>
+        )}
         {inspection && (
           <button type="button" className="chat-inspect" disabled={busy} onClick={verify}>
             <Calculator size={17} aria-hidden="true" />

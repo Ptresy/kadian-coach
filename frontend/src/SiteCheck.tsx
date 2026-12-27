@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calculator, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Lightbulb, LoaderCircle } from 'lucide-react';
 import { api } from './api';
 import { MathBlock } from './components';
 import { isPair, type DetailProps, type Props, type Result } from './checkResult';
@@ -87,7 +87,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
   const request = useRef<{ trial: number; promise: Promise<Result> } | null>(null);
   const free = 'question' in body;
   const blank = free && !body.question;
-  const { View, offline, retry } = useCheckView(free && !blank);
+  const { View, offline, retry } = useCheckView(free && !blank && !body.hint);
   // Do not pull the text out from under someone reading it on a slow link.
   const [reading, keepText] = useState(false);
   useEffect(() => {
@@ -96,17 +96,25 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
     if (request.current?.trial !== trial)
       request.current = { trial, promise: api<Result>('/ai-chat/check', 'POST', body) };
     request.current.promise
-      .then(reply => { if (active) setResult(reply); })
+      .then(reply => {
+        if (!active) return;
+        // Never show a full answer if an older server ignores hint mode.
+        setResult(body.hint && reply.kind!=='hint' ? {kind:'unsupported'} : reply);
+      })
       .catch(e => { if (active) setFailure(e instanceof Error ? e.message : '验算未完成。'); });
     return () => { active = false; };
   }, [body, trial, blank]);
   return (
-    <section className="site-check" aria-label="本站验算">
-      <h3><Calculator size={18} />{editor.open
+    <section className="site-check" aria-label={body.hint?'本站提示':'本站验算'}>
+      <h3>{body.hint ? <Lightbulb size={19}/> : <Calculator size={18} />}{body.hint ? '只给下一步' : editor.open
         ? (result?.kind === 'matrix' || (result?.kind === 'math' && result.qrTrial) ? '核验我的 QR'
           : result?.kind === 'math' && result.system ? '代回方程组' : '核验我的向量')
         : free ? '本站验算' : '本站核对草稿'}</h3>
-      <p className="site-note">{editor.open || (result?.kind==='math' && result.system)
+      <p className="site-note">{body.hint
+        ? ('context' in body
+          ? body.context.steps.length ? '根据题目和 ' + body.context.steps.length + ' 步原稿' : '仅根据题目'
+          : '本站提示') + '，不发给云端 AI，不提交作答。'
+        : editor.open || (result?.kind==='math' && result.system)
         ? '仅本站验算，不占 AI 次数，不改分。' : '由学习服务器计算，不调用云端 AI，不占答疑次数，不改分。'}</p>
       {!editor.open && result?.kind === 'math' && result.fit ? (
         <button type="button" className="matrix-return" onClick={() => calculate(undefined, result.fit?.input, true)}>
@@ -130,10 +138,26 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
       ) : failure ? (
         <div role="alert" className="chat-warning">
           {failure}
-          <button type="button" onClick={() => { setFailure(''); setTrial(t => t + 1); }}>重新验算</button>
+          <button type="button" onClick={() => { setFailure(''); setTrial(t => t + 1); }}>{body.hint ? '重新获取提示' : '重新验算'}</button>
         </div>
       ) : !result ? (
-        <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>正在验算…</p>
+        <p className="chat-wait" role="status"><LoaderCircle className="spin" size={17}/>{body.hint?'正在准备提示…':'正在验算…'}</p>
+      ) : result.kind === 'hint' ? (
+        <div className="next-hint" role="status">
+          <h4>{result.title}</h4>
+          {'context' in body && result.line>0 && body.context.steps[result.line-1] &&
+            <blockquote>{body.context.steps[result.line-1]}</blockquote>}
+          <p>{result.action}</p>
+          <details>
+            <summary>做完这一步，怎么自检？</summary>
+            <p>{result.prompt}</p>
+          </details>
+        </div>
+      ) : body.hint ? (
+        <div className="site-examples" role="status">
+          <strong>还没读准这道题，原文已保留</strong>
+          <p>请写清要做的运算和已知条件。比如“求 [2 3;1 4] 的逆矩阵”，或“x+y=3，2x+3y=8，我算 x=1 对吗？”</p>
+        </div>
       ) : result.kind !== 'draft' && result.kind !== 'unsupported' ? (
         View && !reading ? <View result={result} editor={editor} calculate={calculate} /> : (
           <>

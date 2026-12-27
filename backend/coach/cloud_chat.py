@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from fastapi.responses import JSONResponse
-from pydantic import Field, StringConstraints, model_validator
+from pydantic import Field, StrictBool, StringConstraints, model_validator
 
 from . import cloud_review
 from .chat_completion import InvalidReply, decode
@@ -80,14 +80,15 @@ class ManualCheck(StrictBody):
     previous: Question | Annotated[list[Question], Field(min_length=1, max_length=4)] | None = None
     context: Exercise | None = None
     reply: ResponseText | None = None
+    hint: StrictBool = False
 
     @model_validator(mode='after')
     def one_input(self):
-        if self.question and self.context is None:
+        if self.question and self.context is None and not (self.hint and self.reply):
             return self
         if self.context and not self.question and not self.previous and not self.reply:
             steps = self.context.steps
-            if steps and max(map(len, steps)) <= 800 and sum(map(len, steps)) <= 3000:
+            if (steps or self.hint) and max(map(len, steps),default=0) <= 800 and sum(map(len, steps)) <= 3000:
                 return self
         raise ValueError('请只核对当前作答，或只输入一道数值题。')
 
@@ -174,6 +175,9 @@ def install(app, current_user, db_session, slots):
             raise HTTPException(429, '验算正忙，请稍后重试。')
         try:
             if body.context is None:
+                if body.hint:
+                    from .tutor_hint import free_hint
+                    return free_hint(body.question, body.previous)
                 if body.reply is not None:
                     from .tutor_review import review_reply
                     return review_reply(body.question, body.previous, body.reply)
@@ -182,6 +186,9 @@ def install(app, current_user, db_session, slots):
                 question = get_exercise(body.context.exercise_id)
             except ValueError:
                 raise HTTPException(422, '当前题目不可用，请重新选题。') from None
+            if body.hint:
+                from .tutor_hint import exercise_hint
+                return exercise_hint(question, body.context.steps)
             note = draft_note(question, body.context.steps)
             return {'kind': 'draft', 'check': note} if note else {'kind': 'unsupported'}
         finally:
