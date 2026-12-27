@@ -371,6 +371,15 @@ dialog.tutor-window.expanded {
   font-size:14px;padding:7px 12px;min-height:40px;
 }
 .tutor-window .chat-next .ask-next:hover {background:#e5f5ee;}
+.chat-partial {
+  color:#475f63; background:#f1f5f6; border-inline-start:3px solid #709698; padding:8px 10px;
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; font-size:14px; line-height:1.6;
+}
+.tutor-window .chat-partial button {
+  border:1px solid #9fc8bf; color:#065f54; background:white; padding:6px 12px;
+  border-radius:10px; min-height:44px; font-size:14px; font-weight:640;
+}
+.tutor-window .chat-partial button:disabled {color:#586f74; background:transparent;}
 .chat-reply > div {
   white-space: pre-wrap;
   user-select: text;

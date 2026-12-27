@@ -33,7 +33,7 @@ import {
 import { api, APIError } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
-import { makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Topic } from './aiChat';
+import { CONTINUE_QUESTION, makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Topic } from './aiChat';
 import ReplyReview from './ReplyReview';
 import AnswerMath from './AnswerMath';
 import ChatComposer from './ChatComposer';
@@ -902,7 +902,14 @@ export function TutorDock({
                           </div>
                           <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'}
                             review={replyReview(mode, thread.turns, i)} />
-                          {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
+                          {t.truncated && <div className="chat-partial">
+                            <span>这段回答还没讲完。已保留前面的内容。</span>
+                            {i===thread.turns.length-1 && !sending && !thread.error && !thread.draft.trim() &&
+                              <button type="button" disabled={unavailable || tooLong} onClick={()=>{
+                                edit({draft:CONTINUE_QUESTION,approved:undefined,error:''});
+                                requestAnimationFrame(()=>input.current?.focus());
+                              }}>填入续讲问题</button>}
+                          </div>}
                         </div>
                       ))}
                       {waiting && (
@@ -933,7 +940,7 @@ export function TutorDock({
                     )}
                     {revisiting && !sending && !thread.error && (
                       <div className="chat-next">
-                        {latestCheck && !thread.draft.trim() && nextQuestions(latestCheck, mode === 'free').map(([label, draft]) =>
+                        {latestCheck && !thread.turns.at(-1)?.truncated && !thread.draft.trim() && nextQuestions(latestCheck, mode === 'free').map(([label, draft]) =>
                           <button key={label} type="button" className="ask-next" onClick={() => {
                             edit({draft, error:''});
                             input.current?.focus();

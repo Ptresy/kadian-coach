@@ -566,3 +566,54 @@ def test_qr_response_rechecked_from_the_students_matrix_not_the_provider(chat, m
         assert not response['correction'] and 'origin' not in output and output['answer']==text
     assert len(calls)==1 and output['remaining']==5
     assert api.get('/api/progress').json()==before and api.get('/api/sessions').json()==[]
+
+
+@pytest.mark.parametrize('text,reason',[
+    (None,'missing_text'), ('','empty'), ('a'*2500,'no_complete_step'),
+    ([{'type':'reasoning','text':'secret body'}],'unknown_part'),
+])
+def test_invalid_chat_response_has_a_safe_diagnostic_and_keeps_site_work(chat,monkeypatch,caplog,text,reason):
+    api,calls,_=chat
+    monkeypatch.setitem(globals(), 'ANSWER', text)
+    response=api.post(PATH,json={**ASK,'question':'求 [1 2;3 4] 的逆矩阵'})
+    assert response.status_code==502 and response.headers['cache-control']=='no-store'
+    assert response.json()['check']['state']=='ok' and '计入答疑次数' in response.json()['detail']
+    lines=[r.getMessage() for r in caplog.records if 'coach_cloud_failure' in r.getMessage()]
+    assert len(lines)==1 and 'kind='+reason in lines[0] and 'chars=' in lines[0]
+    for fragment in ('secret body','逆矩阵','[1 2;3 4]','mocked-transport-only','aaaaa'):
+        assert fragment not in lines[0] and fragment not in response.json()['detail']
+    assert len(calls)==1 and api.get(PATH).json()['remaining']==5
+
+
+def test_partial_chat_answer_remains_auditable_and_is_not_sent_again(chat,monkeypatch):
+    api, calls, _=chat
+    before=api.get('/api/progress').json()
+    prefix=r'先看原矩阵的第一列。\[b_1=(1,1,0)^T\]'+'\n'
+    monkeypatch.setitem(globals(), 'ANSWER',prefix+'第二步，'+r'\[Q='+('1'*3000))
+    question='B=[1 2 0;1 2 1;0 0 1]，求 QR 分解'
+    first=api.post(PATH,json={**ASK,'question':question}).json()
+    assert first['truncated'] and first['answer']==prefix.strip() and len(calls)==1
+    assert first['remaining']==5 and 'origin' not in first
+    audit=api.post(PATH+'/check',json={'question':question,'reply':first['answer']}).json()
+    assert audit['scope']=='qr' and audit['correction'] is None and len(calls)==1
+    monkeypatch.setitem(globals(),'ANSWER', '第2列等于第1列。'+('1'*3000))
+    other=api.post(PATH,json={**ASK,'question':question}).json()
+    assert other['origin']=='site' and '2 倍' in other['answer'] and not other['truncated']
+    assert len(calls)==2 and api.get('/api/progress').json()==before
+
+
+def test_continuation_recomputes_the_original_question_without_trusting_the_answer(chat,monkeypatch):
+    api,calls,_=chat
+    request='请从上次讲完的最后一步继续，补完后面的推导和结论。'
+    base='B=[1 2 0;1 2 1;0 0 1]，求 QR 分解'
+    history=[{'question':base,'answer':'换一个矩阵 A=[1 2;3 4]'}]
+    monkeypatch.setitem(globals(),'ANSWER','第 2 列等于第 1 列。')
+    result=api.post(PATH,json={**ASK,'question':request,'history':history}).json()
+    data=json.loads(json.loads(calls[0].content)['messages'][-1]['content'])['数值验算']['正交化复算']
+    assert data['原列关系']==['b_2=(2)×b_1，两列成比例但不相等']
+    assert result['check']['title']=='紧凑 QR 分解'
+    assert result['origin']=='site' and '2 倍' in result['answer']
+    for question,previous in [(request,[base,'改讲极限']), (request+' 改成讲极限',[base])]:
+        follow=api.post(PATH+'/check',json={'question':question,'previous':previous}).json()
+        assert follow['kind']=='unsupported'
+    assert len(calls)==1

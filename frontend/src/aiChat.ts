@@ -113,6 +113,8 @@ export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[],
 
 // Carry only a short chain of student questions about the same numerical data.
 // Matrix, vector and system contexts are separate. Never include assistant text.
+export const CONTINUE_QUESTION = '请从上次讲完的最后一步继续，补完后面的推导和结论。';
+
 function matrixTurn(text: string) {
   // A named column, including a pasted LaTeX column, is the student's
   // candidate. Remove it only for finding a matrix, never from the payload.
@@ -128,7 +130,8 @@ function matrixTurn(text: string) {
   });
   const explicit = /[\[［]|\\begin\{[pbvB]?matrix\}|\([^()]*[;；][^()]*\)|\|[^|]+[;；][^|]+\|/.test(rest);
   const compact = text.replace(/[\s。?？!！]/g, '').replaceAll('，', ',');
-  const repeat = /^(?:把刚才的计算逐步展开,解释每一步的依据|这道题算完后,怎样用另一种方法快速自检|(?:请)?(?:展开步骤|写出详细步骤|给出详细过程|复核上面的计算|再算一遍|能再详细一点吗))$/.test(compact);
+  const repeat = compact === CONTINUE_QUESTION.slice(0,-1).replace('，', ',') ||
+    /^(?:把刚才的计算逐步展开,解释每一步的依据|这道题算完后,怎样用另一种方法快速自检|(?:请)?(?:展开步骤|写出详细步骤|给出详细过程|复核上面的计算|再算一遍|能再详细一点吗))$/.test(compact);
   const system = /[xyzw]/.test(rest) && (rest.match(/[=＝]/g) || []).length >= 2 && !vector;
   const orthogonalColumns = /QR|正交化|正交基|正交单位化/i.test(compact) ||
     /^(?:请)?(?:求出|求|给出|写出|查看|看)?(?:矩阵)?[QR](?:矩阵)?(?:是多少|是什么|怎么算|怎么求)?呢?$/.test(compact);

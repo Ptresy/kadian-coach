@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, StringConstraints, model_validator
 
 from . import cloud_review
+from .chat_completion import InvalidReply, decode
 from .assessments import StrictBody, find
 from .curriculum import get_exercise
 from .tutor_feedback import draft_note
@@ -45,10 +46,12 @@ SYSTEM = (
     '若附有多项式核对，降幂系数已经按本题所用顺序计算。常数项直接代入变量为零核对。'
     '先用一种合适的方法讲清楚，不在结尾重复推导。检查每个等号左右相等，不能靠后文临时改符号。'
     '核对摘要已单独展示，不要复述字段名或逐字照抄。'
+    '学生只发了题目时，直接讲解解法。不要将本站算出的结果说成学生已经算对，也不要替学生虚构作答。'
     '初次求助先保留已正确的思路，点明最早需要核对的地方并给出可尝试的一步。'
     '学生明确要求详细推导或举例时，分步解释并给一种验算方法。题意不足就提出简短的澄清问题。'
     '不冒充系统核验或老师，不评分。禁止索要个人信息。'
     '回答简洁清楚，通常控制在 300 个汉字以内。用短段落，公式用 LaTeX 的 \\( \\) 或 \\[ \\] 包裹。'
+    '优先完成最关键的一步，每个公式要闭合。接续上次未讲完的答复时，从最后一个已完成的步骤往下推。'
     '不要输出 HTML、网址、JSON 或隐藏推理。'
 )
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
@@ -141,21 +144,24 @@ def _answer(settings, history, material):
     payload = {'model':settings[1], 'messages':messages, 'stream':False,
                'max_tokens':1200, 'temperature':0.25, 'thinking':{'type':'disabled'}}
     try:
-        choice = json.loads(cloud_review._completion(settings, payload))['choices'][0]
-        text = choice['message']['content']
-        if not isinstance(text, str) or not 0 < len(text.strip()) <= 2400:
-            raise ValueError('invalid response')
-        text.encode('utf-8')
-        return text.strip(), choice.get('finish_reason') == 'length'
+        return decode(cloud_review._completion(settings, payload))
     except cloud_review.ProviderFailure as exc:
         message = {
             'timeout': '这次等待云端回复超时了。',
             'capacity': '云端答疑正忙，请稍后再试。',
         }.get(exc.reason, '这次没有收到云端回复。')
         raise HTTPException(502, message+'本次已计入答疑次数。') from None
-    except (ValueError, KeyError, IndexError, TypeError, RecursionError, AttributeError, HTTPException):
-        logging.getLogger(__name__).warning('coach_cloud_failure reason=invalid_reply')
-        raise HTTPException(502, '暂时没有收到有效回复。可稍后重试，失败也可能计次。') from None
+    except (ValueError, KeyError, IndexError, TypeError, RecursionError, AttributeError, HTTPException) as exc:
+        kind = exc.reason if isinstance(exc, InvalidReply) else 'unknown'
+        chars = exc.length if isinstance(exc, InvalidReply) else 0
+        logging.getLogger(__name__).warning('coach_cloud_failure reason=invalid_reply kind=%s chars=%d', kind, chars)
+        if kind in ('empty_limit', 'no_complete_step'):
+            message = '云端没有返回完整步骤。可以改问其中一步。'
+        elif kind in ('empty','missing_text'):
+            message = '云端没有返回可显示的文字。'
+        else:
+            message = '暂时没有收到有效回复。'
+        raise HTTPException(502, message + '本次已计入答疑次数。') from None
 
 
 def install(app, current_user, db_session, slots):

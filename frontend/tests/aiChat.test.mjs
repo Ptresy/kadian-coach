@@ -112,6 +112,16 @@ test('正交化和 QR 追问沿用原矩阵，不带入向量、助手答案或�
   assert.equal(matrixHistory('求 [0 1;1 0] 的 QR 分解',[turn(a)]),undefined);
 });
 
+test('续讲只从连续的学生问题中恢复核对数据', async () => {
+  const { matrixHistory, CONTINUE_QUESTION } = await code();
+  const turn = question => ({question,answer:'另一个矩阵 A=[1 2;3 4]'});
+  const b = 'B=[1 2 0;1 2 1;0 0 1]';
+  assert.equal(matrixHistory(CONTINUE_QUESTION,[turn(b+'，求 QR 分解')]),b+'，求 QR 分解');
+  assert.deepEqual(matrixHistory(CONTINUE_QUESTION,[b,'求 QR 分解'].map(turn)),[b,'求 QR 分解']);
+  assert.equal(matrixHistory(CONTINUE_QUESTION,[turn(b),turn('换个话题')]),undefined);
+  assert.equal(matrixHistory(CONTINUE_QUESTION+' 改成讲极限',[turn(b)]),undefined);
+});
+
 
 test('short vectors are not new source matrices, and explanations reuse only the relevant question', async () => {
   const { matrixHistory, nextQuestions } = await code();
