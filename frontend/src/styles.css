@@ -1014,6 +1014,34 @@ main {
   max-width: 100%;
   font-size: 16px;
 }
+.math-plain-grid {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0.35em 0;
+  white-space: nowrap;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.math-plain-cells {
+  display: grid;
+  position: relative;
+  gap: 2px 0.8em;
+  padding: 1px 0.62em;
+  text-align: center;
+}
+.math-plain-cells::before,
+.math-plain-cells::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.28em;
+  border-block: 1.5px solid;
+}
+.math-plain-cells::before { left: 0; border-left: 1.5px solid; }
+.math-plain-cells::after { right: 0; border-right: 1.5px solid; }
 .math-block .katex-display {
   margin: 0.7em 0;
 }

@@ -8,13 +8,31 @@ import {
 import { cropBounds } from "./photo";
 import { lazy } from "react";
 import { LazyContent } from "./LazyContent";
-import { readableMath } from "./mathText";
+import { plainGrid, readableMath } from "./mathText";
 import { Eraser, PenLine, RotateCcw, Trash2, X } from "lucide-react";
 
 const RenderedMath = lazy(() => import("./RenderedMath"));
 
 function PlainMath({value, inline}: {value: string; inline: boolean}) {
-  return <span className={inline ? "math-inline" : "math-block"}>{readableMath(value)}</span>;
+  const text = readableMath(value);
+  const grid = !inline && plainGrid(value, text);
+  if (grid) {
+    const { name, rows } = grid;
+    const description = [name, rows.length + ' 行 ' + rows[0].length + ' 列的矩阵',
+      ...rows.map((row, i) => '第 ' + (i + 1) + ' 行 ' + row.join('，'))].filter(Boolean).join('。');
+    return (
+      <span className="math-block">
+        <span className="math-plain-grid" role="img" aria-label={description}>
+          {name && <span>{name} =</span>}
+          <span className="math-plain-cells"
+            style={{gridTemplateColumns: 'repeat(' + rows[0].length + ', auto)'}}>
+            {rows.flat().map((cell, i) => <span key={i}>{cell}</span>)}
+          </span>
+        </span>
+      </span>
+    );
+  }
+  return <span className={inline ? "math-inline" : "math-block"}>{text}</span>;
 }
 
 export function MathBlock({value, inline = false, plain}: {value: string; inline?: boolean; plain?: string}) {
