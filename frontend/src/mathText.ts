@@ -72,7 +72,7 @@ export function readableMath(value: string) {
     .replace(/\\[dt]?frac\{([a-zA-Z]·[a-zA-Z])\}\{(‖[a-zA-Z]‖‖[a-zA-Z]‖)\}/g, '(($1)/($2))')
     .replace(/([a-zA-Z])_\{ij\}/g, '$1[i,j]')
     .replace(/([a-zA-Zλ)])_\{(\d{1,3}),\s*(\d{1,3})\}/g, '$1[$2,$3]')
-    .replace(/([a-zA-Zλ‖])_(?:\{(\d{1,4})\}|(\d)(?!\d))/g, (_, label, group, digit) =>
+    .replace(/([a-zA-Zλ‖)])_(?:\{(\d{1,4})\}|(\d)(?!\d))/g, (_, label, group, digit) =>
       label + [...(group || digit)].map(c => '₀₁₂₃₄₅₆₇₈₉'[Number(c)]).join(''))
     .replace(/\\[dt]?frac\{([a-zA-Z][₀-₉]ᵀ\s*[a-zA-Z][₀-₉])\}\{([a-zA-Z][₀-₉]ᵀ\s*[a-zA-Z][₀-₉])\}/g, '(($1)/($2))')
     .replace(/\\left\[\\begin\{matrix\}([^{}]{1,900})\\end\{matrix\}\\right\]/g, (s, body) => matrix(s, body))

@@ -158,6 +158,8 @@ def walkthrough(question: str, previous: str | list[str] | None = None):
         extra['qr'] = result.qr
     if result.qr_trial:
         extra['qrTrial'] = result.qr_trial
+    if result.equation_trial:
+        extra['equationTrial'] = result.equation_trial
     if task.fit_pair:
         extra['fit'] = {'input': fit_input(task), 'operation': task.operation}
         option = {

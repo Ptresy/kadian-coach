@@ -11,6 +11,7 @@ export type MathWork = {
   issue?: boolean;
   vector?: TrialVector;
   qrTrial?: QRResult;
+  equationTrial?: { values: string; matches: boolean[]; unique: boolean | null; claim: string };
   geometry?: Geometry;
   fit?: { input: string; operation: string };
   eigen?: { matrix: string; values: string[] };

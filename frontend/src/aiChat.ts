@@ -160,11 +160,28 @@ function matrixTurn(text: string) {
     (!explicit && !vectors && compact.length < 60
       && /最小二乘|正规方程|法方程|投影|残差|距离|列空间|原方程组|A\*?x[=＝]b|A(?:ᵀ|\^T|\.T)A/.test(compact)));
   const needsPair = fitTrial && /最小二乘|列空间|残差|[pr]\s*[=＝]/.test(plain);
-  return { explicit, follow: follow && !changed, repeat, system, vectors, vectorGoal, fitInput, fitGoal, needsPair };
+  // A proposed x=…,y=… also contains two equal signs. Require a
+  // verification request, and keep a new system separate from a trial.
+  const point = plain.replaceAll('＝','=').replace(/\s/g,'').replace(/^[\u4e00-\u9fff:：]+/,'');
+  const trial = !changed && !fitInput && !needsPair && !/特征|向量|[AB]\s*[=＝]/.test(plain)
+    && /核对|验算|检验|验证|检查|判断|是否|对不对|吗|满足/.test(plain)
+    && /^(?:(?:x(?:_?\{?[1-4]\}?|[₁-₄])?|[yzw])=[(+−.\d\\\[\-]|\([xyzw\d₁-₄_,，{}]+\)=|[(\[][+−.\d\\\-])/.test(point)
+    && !/[+\-*][\d.]*[xyzw]|[xyzw][+\-]/.test(point);
+  return { explicit, follow: follow && !changed, repeat, system, trial, vectors, vectorGoal, fitInput, fitGoal, needsPair };
 }
 
 export function matrixHistory(question: string, history: Turn[]) {
   const current = matrixTurn(question);
+  if (current.trial || current.repeat) {
+    const questions: string[] = [];
+    for (const turn of history.slice(-4).reverse()) {
+      const scope = matrixTurn(turn.question);
+      questions.unshift(turn.question);
+      if (scope.trial || scope.repeat) continue;
+      if (scope.system || scope.fitInput) return questions.length === 1 ? turn.question : questions;
+      break;
+    }
+  }
   if (current.fitGoal || current.repeat) {
     const questions: string[] = [];
     for (const turn of history.slice(-4).reverse()) {
@@ -190,7 +207,7 @@ export function matrixHistory(question: string, history: Turn[]) {
       continue;
     }
     if (forVector && !scope.repeat) return;
-    if (scope.explicit || (repeat && scope.system)) return trail.length === 1 ? previous : trail;
+    if (scope.explicit || (repeat && scope.system && !scope.trial)) return trail.length === 1 ? previous : trail;
     if (!scope.follow) return;
     repeat = scope.repeat;
   }

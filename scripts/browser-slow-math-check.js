@@ -44,7 +44,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
       await btn('本站验算').tap();
       const result=await (await done).json();
       check(result.kind==='math','no calculation');
-      await source.locator('.math-plain-grid').waitFor();
+      await source.locator('.math-plain-grid').first().waitFor();
       check(chunks===1&&!await card.locator('.katex').count(),'typesetter must still be pending');
       check(!/[\\{}]/.test((await source.innerText())+(await work.innerText())),'unreadable TeX');
     };
@@ -59,6 +59,11 @@ async (page,base='http://127.0.0.1:18717/')=>{
     check((await work.innerText()).includes('(QR)[1,1]=-1≠1=B[1,1]'),'wrong subscript');
     check((await source.locator('[role=img]').getAttribute('aria-label')).includes('2 行 2 列'),'missing accessible information');
     await capture('grid');
+    await btn('返回修改').tap();
+    await run('x+y=3，2x+3y=8，我算 x=2，y=1 对吗？');
+    check(await source.locator('.math-plain-grid').count()===2,'missing coefficient matrix or right-hand side');
+    check((await work.innerText()).includes('(Ax)₂=7≠8=b₂'),'unreadable equation subscript');
+    await capture('equation');
     await btn('返回修改').tap();
     const q='A=[1 0;1 1;1 2]，求 QR 分解';
     await run(q);
@@ -77,7 +82,7 @@ async (page,base='http://127.0.0.1:18717/')=>{
     await capture('rendered');
     await btn('返回修改').tap();
     check(await draft.inputValue()===q&&!errors.length,'draft or rendering');
-    check(checks===2 && !submissions && !cloud,'unexpected network activity');
+    check(checks===3 && !submissions && !cloud,'unexpected network activity');
     return {checks,submissions,cloud};
   } finally {
     release();

@@ -39,11 +39,12 @@ class Work:
     qr: dict | None = field(default=None, repr=False, compare=False)
     qr_data: dict | None = field(default=None, repr=False, compare=False)
     qr_trial: dict | None = field(default=None, repr=False, compare=False)
+    equation_trial: dict | None = field(default=None, repr=False, compare=False)
 
     def note(self):
         two = self.operation in ('product', 'combination')
         context = ('沿用上一问的矩阵 A 和 B。' if two else '沿用上一问的原矩阵。') if self.carried else ''
-        if self.carried and self.operation == 'system':
+        if self.carried and self.operation in ('system','check_system'):
             context = '沿用上一问的方程组。'
         if self.carried and self.operation in FIT:
             context = '沿用上一问的 A 和 b。'
@@ -111,7 +112,15 @@ class Work:
                 '说明': '核验给出的 Q 和 R。先看维数、正交归一、上三角结构，再看乘积是否还原原矩阵。'
                         '只解释已核对的条件，指出第一处不满足的条件。不要擅自要求正对角元或唯一解。',
             }
-        if self.qr_trial or self.qr or self.vector_task or self.operation in FIT:
+        if self.equation_trial:
+            data['方程组代回'] = {
+                '代入值': self.equation_trial['values'], '逐行成立': self.equation_trial['matches'],
+                '唯一': self.equation_trial['unique'], '核对目标': self.equation_trial['claim'],
+                '说明': '逐行核对整理成 Ax=b 后的等式。false 表示这一行代入不成立。'
+                        '候选不满足方程组不能推出方程组无解。满足全部方程不能直接推出是唯一解。'
+                        '没有书写推导不算错误，不能猜测学生使用了哪一步消元。',
+            }
+        if self.equation_trial or self.qr_trial or self.qr or self.vector_task or self.operation in FIT:
             data['步骤说明'] = [caption for caption, _ in self.details]
         if self.coefficients:
             data['多项式核对'] = {

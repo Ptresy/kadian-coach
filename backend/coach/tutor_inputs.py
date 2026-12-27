@@ -26,6 +26,7 @@ class Task:
     trial: tuple[sp.Rational, ...] = ()
     sign_convention: int = 0
     qr_submission: tuple[str, str] | None = None
+    system_claim: str = ''
 
 
 _BLOCK = re.compile(r'提示|不[要给用必]|别|只需|仅|思路|判断|是否|证明|对不对|反例|能否|假设|如果|若|取值|模仿')
@@ -414,6 +415,9 @@ def read_task(question, previous=()):
             prompt = _plain(question.replace('对不对', '对吗'), numeric_tuple=True, orthogonal=True)
         if fit := read_fit(prompt, previous):
             return fit
+        from .tutor_system_trial import read_system_trial
+        if answer := read_system_trial(prompt, previous):
+            return answer
         if not text:
             return None
         if repeated := _recheck(text, previous):

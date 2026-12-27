@@ -173,7 +173,13 @@ def test_chain_uses_only_original_data_and_forgets_old_trial_on_new_goal():
     assert calculation('投影呢',prior).operation=='column_projection'
     assert not calculation(corrected,prior+['换话题'])
     assert not calculation(corrected,['A=[1 0;0 1]'])
-    assert not calculation(corrected,['x+y=1,x-y=0'])
+    # An ordinary system now accepts a point, without borrowing the fit
+    # target, A or b. An explicit least-squares trial still needs the pair.
+    system = ['x+y=1,x-y=0']
+    checked = calculation(corrected,system)
+    assert checked.operation=='check_system' and checked.issue
+    assert checked.equation_trial['matches']==[False,False]
+    assert not calculation('我的最小二乘解x='+X+'对吗？',system)
     assert not calculation(corrected,[DATA,'A=[0 0;0 0]'])
     assert not calculation(corrected,['A=[1 2;2 4],B=[1;0],求AB'])
     assert not calculation(corrected,history*3+['换一道题'])

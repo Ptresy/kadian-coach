@@ -7,6 +7,7 @@ export type { CheckBody } from './checkResult';
 
 const samples = [
   '解方程组 x+y=3，2x+3y=8', '解 (x+y)/2=3，(x-y)/2=1',
+  'x+y=3，2x+3y=8，我算 x=2，y=1 对吗？',
   'u=(3,2)，v=(1,−1)，求u在v上的投影',
   'A=[1 0;1 1;1 2]，b=(1,2,4)，求最小二乘解',
   'A=[1 0;1 1;1 2]，求 QR 分解',
@@ -46,6 +47,7 @@ function SimpleResult({result, calculate, reading}: Pick<DetailProps, 'result' |
   if (result.kind === 'math') return (
     <div className={result.issue ? 'site-answer issue' : 'site-answer'}>
       <h3>{result.title}</h3>
+      {result.equationTrial && <MathBlock value={result.equationTrial.values} />}
       <MathBlock value={result.answer} />
       <p>{result.reason}</p>
       {!!(result.frames.length || result.details.length) && (
@@ -157,7 +159,7 @@ export default function SiteCheck({ body, sample, calculate, canReselect, editor
         <div className="site-examples">
           <strong>暂时无法验算，已保留原文</strong>
           <p>{free
-            ? '一次写一个问题。可验算 2 到 4 维实向量、四阶以内的数值矩阵或 2 到 4 行线性方程。求投影请写明方向，例如 u=(3,2)，v=(1,0)，求 u 在 v 上的投影。'
+            ? '一次写一个问题。可验算 2 到 4 维实向量、四阶以内的数值矩阵或 2 到 4 行线性方程。核对一组解时，在原方程后加上“我算 x=1，y=2 对吗？”。求投影请写明方向，例如 u=(3,2)，v=(1,0)，求 u 在 v 上的投影。'
             : '这份草稿还不能按规则核对。请检查式子的符号和行列，或带上步骤向 AI 提问。'}</p>
         </div>
       )}

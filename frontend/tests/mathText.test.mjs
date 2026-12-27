@@ -4,6 +4,8 @@ import { plainGrid, readableMath } from '../src/mathText.ts';
 
 test('文字版保留列长度、余弦分母、行交换和特征多项式的次数', () => {
   for (const [source, text] of [
+    [String.raw`(Ax)_{2}=7\ne 8=b_{2}`, '(Ax)₂=7≠8=b₂'],
+    [String.raw`(Ax)_{3}=-\frac{1}{3}\ne \frac{1}{4}=b_{3}`, '(Ax)₃=-(1/3)≠(1/4)=b₃'],
     [String.raw`\lVert u\rVert=\sqrt{1^2+2^2}=\sqrt5`, '‖u‖=√(1²+2²)=√(5)'],
     [String.raw`\cos\theta=\frac{u\cdot v}{\lVert u\rVert\lVert v\rVert}`, 'cos θ=((u·v)/(‖u‖‖v‖))'],
     [String.raw`\|r\|_2^2=\frac{1}{6}`, '‖r‖₂²=(1/6)'],

@@ -118,7 +118,8 @@ function ColumnSteps({ qr, index, count, choose }: {
 }
 
 function Walk({ result, calculate, start }: { result: MathWork; calculate: Props['calculate']; start: () => void }) {
-  const [index, setIndex] = useState(0);
+  const trial = result.equationTrial;
+  const [index, setIndex] = useState(Math.max(0, trial?.matches.indexOf(false) ?? 0));
   const panel = useRef<HTMLElement>(null);
   const picker = useRevealChoices(result);
   const frames = result.frames;
@@ -130,18 +131,22 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
   const item = steps[index];
   const title = frames.length
     ? index === 0 ? '起点' : '第 ' + index + ' 步'
-    : '第 ' + (index + 1) + ' 项';
+    : '第 ' + (index + 1) + (trial ? ' 式' : ' 项');
   return (
     <>
       <div className="site-source">
         <span>{unknowns
-          ? <>未知数顺序 <MathBlock inline value={unknowns} /></>
+          ? <>{trial ? (result.carried ? '沿用原方程，按顺序代入' : '按顺序代入') : '未知数顺序'} <MathBlock inline value={unknowns} /></>
           : result.carried && result.fit ? '沿用上一问的 A 和 b'
           : result.carried && result.geometry ? '沿用上一问的向量'
           : result.carried ? isPair(result) ? '沿用上一问的矩阵 A 和 B' : '沿用上一问的原矩阵' : '按下面的数据验算'}</span>
         <div className="site-givens">
           {inputs.map((expr, i) => <MathBlock key={i} value={present(expr)} />)}
         </div>
+        {trial && <div className="trial-coordinates">
+          <span>你写的值</span>
+          {trial.values.split(',\\quad ').map(value=><MathBlock inline key={value} value={value}/>)}
+        </div>}
       </div>
       <section className={result.issue ? 'site-answer issue' : 'site-answer'}>
         <div className="site-answer-label">
@@ -161,6 +166,17 @@ function Walk({ result, calculate, start }: { result: MathWork; calculate: Props
         {result.qr?.factors.length ? <div ref={picker}><Factors qr={result.qr}/></div>
           : <MathBlock value={present(result.answer)} />}
         <p>{result.reason}</p>
+        {trial && <div className="equation-status" role="group" aria-label="逐式代回">
+          {trial.matches.map((ok,i) => <button type="button" key={i} data-match={ok} aria-pressed={i===index}
+            aria-label={'第 '+(i+1)+' 式，'+(ok?'成立':'不成立')}
+            onClick={()=>{
+              setIndex(i);
+              panel.current?.focus({preventScroll:true});
+              panel.current?.scrollIntoView({block:'center'});
+            }}>
+            <span>第 {i+1} 式</span><strong>{ok?'成立':'不成立'}</strong>
+          </button>)}
+        </div>}
         {result.qrTrial && <>
           <QRSteps trial={result.qrTrial} choose={step=>{
             setIndex(step);

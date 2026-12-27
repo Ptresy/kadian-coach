@@ -98,6 +98,9 @@ def evaluate(task: Task, record=None):
         return kernel(task, record)
     if op == 'system':
         return _solution(task, record)
+    if op == 'check_system':
+        from .tutor_system_trial import verify_system
+        return verify_system(task)
     if op in TRIALS:
         return check_trial(task)
     if op in FIT:

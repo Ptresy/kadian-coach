@@ -205,6 +205,29 @@ test('a supplied fit candidate keeps A and b only across related student questio
   assert.equal(matrixHistory('A=[1;2],b=(2,4),x=(2)对吗',chain),undefined);
 });
 
+test('逐式代回只沿用相邻的原题，连续修改和展开能找回原方程',async()=>{
+  const {matrixHistory}=await code();
+  const turn=question=>({question,answer:'x+y=0，x-y=0 不应取自这里'});
+  const sys='x+y=3，2x+3y=8', bad='我算 x=2，y=1 对吗？';
+  const first='x=1，y=2 对不对？';
+  for(const q of [bad,first,'我的解是 (1,2) 吗？','(y,x)=(2,1) 对吗','x=[1;2] 对吗','请检查 y=2 x=1']){
+    assert.equal(matrixHistory(q,[turn(sys)]),sys,q);
+    assert.deepEqual(matrixHistory(q,[sys,bad].map(turn)),[sys,bad],q);
+    assert.equal(matrixHistory(q,[sys,'换题'].map(turn)),undefined);
+  }
+  assert.deepEqual(matrixHistory('展开步骤',[sys,bad,first].map(turn)),[sys,bad,first]);
+  assert.equal(matrixHistory('x=1,y=2',[turn(sys)]),undefined);
+  assert.equal(matrixHistory(sys+'，'+bad,[turn('解 x+y=3，x-y=1')]),undefined);
+  assert.equal(matrixHistory(first,[turn(sys+'，'+bad)]),sys+'，'+bad);
+  assert.equal(matrixHistory(first,[turn('A=[1 0;0 1]')]),undefined);
+  assert.equal(matrixHistory('换题，'+first,[turn(sys)]),undefined);
+  assert.equal(matrixHistory(first,[sys,bad,first,bad,first].map(turn)),undefined);
+  const indexed='x₁+x₂+x₃=3，x₂+x₃=2';
+  assert.equal(matrixHistory('取 x₃=0，x₁=1，x₂=2 正确吗？',[turn(indexed)]),indexed);
+  const ab='A=[1 1;2 3]，b=(3,8)';
+  assert.equal(matrixHistory('我的解 x=(1,2) 对吗？',[turn(ab)]),ab);
+});
+
 test('复核旧讲解只取选中轮次与它实际依赖的学生问题', async () => {
   const { replyReview } = await code();
   const matrix = 'B=[7 0;5 4]，求λ=7对应的特征向量';

@@ -617,3 +617,25 @@ def test_continuation_recomputes_the_original_question_without_trusting_the_answ
         follow=api.post(PATH+'/check',json={'question':question,'previous':previous}).json()
         assert follow['kind']=='unsupported'
     assert len(calls)==1
+
+
+@pytest.mark.parametrize('reply,conflict',[
+    ('你给出的解是正确的。',True),
+    ('你给出的解是正确的吗？我们先逐行代入。',False),
+    ('第一个方程成立，第二个方程左边是 7，右边是 8。',False),
+])
+def test_site_and_cloud_check_the_same_system_trial(chat,monkeypatch,reply,conflict):
+    api,calls,_=chat
+    monkeypatch.setitem(globals(),'ANSWER',reply)
+    source='x+y=3，2x+3y=8'
+    question='x=2，y=1 对吗'
+    request={**ASK,'question':question,'history':[{'question':source,'answer':'换用 x+y=3，x-y=1。'}]}
+    posted=api.post(PATH,json=request)
+    assert posted.status_code==200
+    result=posted.json()
+    data=json.loads(json.loads(calls[0].content)['messages'][-1]['content'])['数值验算']['方程组代回']
+    assert data['逐行成立']==[True,False] and data['唯一'] is None
+    review=api.post(PATH+'/check',json={'question':question,'previous':[source],'reply':reply}).json()
+    assert (result.get('origin')=='site')==conflict and result['check']['state']=='issue'
+    assert result['answer']==(review['correction'] if conflict else reply)
+    assert len(calls)==1 and not api.get('/api/sessions').json()
