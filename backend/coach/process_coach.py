@@ -85,6 +85,8 @@ def _det_method(steps, matrix):
 def _cause(ex, steps, i):
     line = steps[i]
     parts = _parts(line)
+    if line.get('substitution_check'):
+        return 'substitution', '回代核对', line['reason']
     kind = ex['kind']
     if kind == 'det' and len(parts) > 1 and re.sub(r'\s+', '', parts[0]) == 'det(A)':
         matrix = ex['matrices']['A']
@@ -206,6 +208,8 @@ def explain(ex, diagnosis):
             if not equations:
                 label = '取值和答案一致'
             detail = '最终向量满足题设。选取只限定这组解，不计入原方程的独立条件。'
+        if steps[-1].get('substitution_check') and not choices and not equations:
+            label, detail = '回代结果符合题设', steps[-1]['reason']
         diagnosis['summary'] = label + '。'
     elif status == 'uncertain':
         label, detail = '需要核对', '请检查原稿或把这一步拆开。无法确定的写法不计为数学错误。'

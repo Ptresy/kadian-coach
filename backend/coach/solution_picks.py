@@ -28,6 +28,7 @@ class Pick:
     explicit: bool
     free: bool
     inline: bool
+    inferred: bool = False
 
     def row(self, width):
         return [int(i == self.j) for i in range(width)] + [self.value]
@@ -130,7 +131,9 @@ def prepare_picks(spec, steps):
             # complete submission, e.g. 取 v₂=1 on one line and v₁=-2 next.
             result[i] = symbol+'='+literal
         free = bool(m['free'] or m['verb']=='任取')
-        picks[i] = Pick(i,column,symbol,number,explicit,free,bool(m['answer']))
+        inferred = bool(m['answer'] and re.match(
+            r'^(?:所以|因此|从而|故|则|代回得|回代得|代入得|可得|于是|∴|⇒)', m['answer'].strip()))
+        picks[i] = Pick(i,column,symbol,number,explicit,free,bool(m['answer']),inferred)
     return result, picks
 
 
@@ -182,6 +185,9 @@ def select(spec, pick, trail, *, grouped=False):
     size = combined[:, :-1].rank()
     if combined.rank() != size:
         return False, f'取 {pick.label()} 后方程相互矛盾。请检查题设和前面已经选定的分量。'
+    if pick.inferred and size < a.cols:
+        return False, (f'取 {pick.label()} 后仍有自由变量。仅凭这个条件不能直接推出指定向量。'
+                       '如果只想构造一组解，请再写明其他分量是怎样选的。')
     if spec['mode'] != 'solution' and size == a.cols and not any(combined[:, -1]):
         return False, f'取 {pick.label()} 后只剩零向量，这道题要求非零向量。试着选择一个能保留非零解的值。'
     if not free:

@@ -396,7 +396,9 @@ def _make_exercise(concept, number, q=1, *, rng=None):
     elif task == 'projection_plane':
         help_text = '按顺序填 3 个分量，用逗号隔开。也可写 p=A(…，…)ᵀ 或用 a₁、a₂ 作线性组合，它们分别是 A 的前两列。'
     elif task == 'least_squares':
-        help_text = '可直接填 x=(…，…)，或写 x₁=…，x₂=…。练习时可先写 AᵀAx=Aᵀb，再把各个方程分行写出。'
+        help_text = '可直接填 x=(…，…)，也可先写 AᵀAx=Aᵀb。回代时可以在同一行先给 x₂ 的值，再写含 x₂ 的 x₁ 算式。'
+    elif task in ('system_unique','system_overdetermined'):
+        help_text = '可直接填两个数，用逗号隔开。也可写「y=…，故 x=…」，或用 x₁、x₂ 编号。回代时 x 的算式可以含已给出数值的 y。'
     elif mode in ('eigenvector', 'nonzero-null'):
         help_text += ' 带参数时可写 t(…)ᵀ，t≠0。'
     elif mode == 'basis' and check['parameters']['space'] in ('kernel','eigenspace'):
@@ -480,6 +482,9 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
             valid = select(expected, choice, Trail())
             return bool(valid and valid[0] and _matches(expected, point))
         normalized = read_label(clean(submitted, spec=expected)[0], spec=expected)
+        from .back_substitution import read as read_substitution
+        if assignment := read_substitution(expected, normalized):
+            return bool(assignment.verify(expected)[0])
         if family := parse_family(expected, normalized):
             return family.verify(expected)[0]
         if expected.get('task') == 'characteristic_coefficients':
@@ -561,6 +566,20 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
             continue
         if reading.repeated_labels:
             item.update(reason='同一项出现多次，请只保留你要核对的一项。')
+            result.append(item)
+            continue
+        if reading.substitution:
+            point = reading.substitution.point
+            ok, reason = reading.substitution.verify(check,trail.picks)
+            if ok and (conflict := discrepancy(trail.picks, point)):
+                ok, reason = False, conflict
+            item.update(status='verified' if ok else 'incorrect', reason=reason,
+                        substitution_check=True, confidence=0.99, channel='symbolic')
+            if ok:
+                reached_goal = True
+                context[check['target']] = point
+            else:
+                failed = True
             result.append(item)
             continue
         if reading.outputs:

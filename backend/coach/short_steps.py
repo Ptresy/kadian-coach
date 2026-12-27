@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from .characteristic import Polynomial
     from .parameter_answers import Family
     from .named_answers import Outputs
+    from .back_substitution import BackSubstitution
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class Reading:
     polynomial: 'Polynomial | None' = None
     format_hint: str = ''
     partial_component: bool = False
+    substitution: 'BackSubstitution | None' = None
 
 
 _DIGITS = str.maketrans('０１２３４５６７８９＋－＊／．［］', '0123456789+-*/.[]')
@@ -45,6 +47,11 @@ def clean(text: str, *, spec=None) -> tuple[str, bool]:
     from .orthogonal_answers import keep_product
     value = text.strip().translate(_DIGITS)
     value = keep_product(value, spec)
+    # A lowercase transpose marker is accepted only on a stand-alone
+    # numeric column answer. A parameter t, t-th power or product is not.
+    if (spec and spec.get('mode') in ('solution','least-squares','eigenvector','nonzero-null')
+            and re.fullmatch(r'(?:' + re.escape(spec['target']) + r'\s*=\s*)?[（(][0-9,.，+*/ \-]+[）)]\s*\^(?:t|\{t\})',value)):
+        value = value[:value.rindex('^')] + '^T'
     value = _CONCLUSION.sub('', value, count=1)
     value, caption = _ANSWER.subn('', value, count=1)
     if value.endswith('。'):
@@ -102,6 +109,7 @@ def read_steps(ex, steps):
     from .orthogonal_answers import dot_expansion
     from .variant_reading import FormatIssue
     from .component_groups import Components
+    from .back_substitution import read as read_substitution
 
     kind = ex['kind']
     goal = normalize(ex['goal'])
@@ -124,6 +132,10 @@ def read_steps(ex, steps):
         value, caption = lines[i], cleaned[i][1]
         if i in invalid:
             result.append(Reading(value, format_hint=invalid[i]))
+            continue
+        if assignment := read_substitution(spec, value):
+            view = assignment.display(spec)
+            result.append(Reading(view, target=True, display=view, substitution=assignment))
             continue
         if spec and spec.get('task') == 'characteristic_coefficients':
             carried = value.startswith('=')
@@ -260,6 +272,9 @@ def _compare_result(ex, reading, original):
     import sympy as sp
     if reading.family:
         ok, _ = reading.family.verify(ex['_check'])
+        return bool(ok), ''
+    if reading.substitution:
+        ok, _ = reading.substitution.verify(ex['_check'])
         return bool(ok), ''
     parts = reading.text.split('=')
     if not 2 <= len(parts) <= 6:

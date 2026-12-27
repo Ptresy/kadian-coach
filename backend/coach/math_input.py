@@ -266,6 +266,14 @@ def read_variant(payload, submitted):
             # must not become a valid answer merely by dropping that word.
             label = '声明自由取值 ' if choice.free else '取值 '
             return Reading(submitted, display, label + choice.label() + ' · ' + layout(point.shape))
+        from .back_substitution import read as read_substitution
+        if assignment := read_substitution(spec, raw):
+            if conflict := assignment.mismatch():
+                raise FormatIssue(conflict)
+            size_check(ex, spec, assignment.point)
+            label = '声明唯一解' if assignment.unique else '按分量回代'
+            # Grade every original clause on submission, including uniqueness.
+            return Reading(submitted, assignment.display(spec), label + ' · ' + layout(assignment.point.shape))
         # Keep all coefficients and restrictions for the actual generated
         # instance. A single representative cannot replace the submission.
         if family := parse_family(spec, raw):
