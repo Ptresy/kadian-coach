@@ -95,6 +95,18 @@ def verified_condition(exercise, diagnosis):
         return {'等价性核对':last['reason']}
     check = exercise.get('_check') or {}
     mode = check.get('mode')
+    if check.get('task') in ('inner_product', 'projection_line', 'projection_plane'):
+        from .orthogonal_feedback import evidence as orthogonal_evidence
+        if not diagnosis.get('goal_reached'):
+            return {}
+        try:
+            proof = orthogonal_evidence(check, diagnosis['steps'])
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError):
+            return {}
+        if not proof:
+            return {}
+        text, facts = proof
+        return {'等价性核对': text, '已验数值': facts} if len(text) <= 220 else {}
     evidence = {
         'eigenvector': '已检验 v 非零且 Av = λv。题设未要求归一化时，非零倍数同样成立。',
         'nonzero-null': '已检验向量非零且代回全部齐次方程成立。零空间中的其他非零解也可行。',
@@ -184,6 +196,12 @@ def _read(raw, material):
     # in prose. Withhold the response instead of attaching it to a correct line.
     prose = ' '.join(feedback.values())
     verified = material.get('规则结论') == 'clear'
+    if verified and material.get('已验数值'):
+        from .orthogonal_review import screen
+        checked = screen(material['已验数值'], '。'.join(feedback.values()))
+        if checked is None:
+            return None, 0, 'clear'
+        prose = checked
     conflict = re.search(
         r'(?:不正确|不成立|算错|解法错误|答案错误|不符合题[意设]|不满足|不是特征向量|必须改|应判错|有误|错了|无效|不对|有错误|计算错误|不等于|不合法|并非正确|不能作为)',
         prose,
@@ -402,6 +420,17 @@ def analyze(settings, material, *, before_cloud=None):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
+        if facts := material.get('已验数值'):
+            if 'uᵀv' in facts:
+                feedback.update(
+                    explanation='点积是对应分量的乘积之和。在标准欧氏内积下，和为零才正交。',
+                    next_step='交换两个向量再算一次，看看每一项的乘积是否相同。',
+                )
+            elif 'b−p' in facts:
+                feedback.update(
+                    explanation='正交投影要同时满足两个条件。投影向量在目标子空间内，残差与整个子空间正交。残差可以非零。',
+                    next_step='把 b 写成 p 与残差的和，再把残差与每个方向向量分别做点积。',
+                )
         if minimal:
             feedback = dict(
                 strength='首行用最小多项式说明了 A 可实对角化。',

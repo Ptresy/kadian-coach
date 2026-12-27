@@ -130,6 +130,13 @@ def read_result(spec, text):
         return goal
     if len(cells) >= 2 and cells[0] != goal and _alias(task, cells[-1]):
         cells[-1] = goal
+    if task == 'inner_product' and len(cells) <= 2:
+        from .math_input import compact_matrix
+        candidate = cells[0] if len(cells) == 1 or cells[-1] == goal else (
+            cells[-1] if cells[0] == goal else ''
+        )
+        if re.search(r'[,;；]', candidate) and compact_matrix(candidate, 'column'):
+            raise FormatIssue('点积是一个数。若写的是每项乘积，请把各项相加，填写最后的数值。')
     if task != 'inner_product':
         cells = [_scaled(cell) for cell in cells]
     return '='.join(cells)

@@ -118,7 +118,7 @@ def _course_mismatch(check, value):
 
 def mismatch(ex, step):
     """Describe the submitted value only when it is the failed equality."""
-    if step['status'] != 'incorrect' or '等号接续' in step['reason']:
+    if step['status'] != 'incorrect' or step.get('chain_issue') or '等号接续' in step['reason']:
         return None
     if step.get('parameter_check'):
         return '核对参数与方向',step['reason']
@@ -132,6 +132,14 @@ def mismatch(ex, step):
     if not check:
         return None
     parts = [s.strip() for s in normalize(step.get('interpreted_as') or step['text']).split('=')]
+    if check.get('task') in ('inner_product', 'projection_line', 'projection_plane', 'least_squares'):
+        from .orthogonal_feedback import explain_error
+        try:
+            detail = explain_error(check, parts)
+            if detail and len(detail[1]) <= 220:
+                return detail
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError, sp.matrices.exceptions.MatrixError):
+            return None
     if len(parts) != 2:
         return None
     if parts[-1] == check['target']:

@@ -43,7 +43,7 @@ async (page,base='http://127.0.0.1:18717/',blocked=true)=>{
     });
     const input=page.getByLabel('输入你的问题');
     await btn('打开 AI 答疑').tap();
-    await btn('刷新').waitFor();
+    await input.waitFor();
     await btn('本站验算').tap();
     await btn('解方程组 x+y=3，2x+3y=8').tap();
     const question=await input.inputValue();

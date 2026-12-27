@@ -394,3 +394,30 @@ def test_verified_explanation_is_not_a_second_verdict(setup, monkeypatch, change
     assert a['finding'] == 'clear' and a['step'] == 0 and a['withheld'] == bool(change)
     assert a['steps'][0]['text'] == '[[-3],[-3]]=v'
     assert '第1步错误' not in r.text and '<script>' not in r.text
+
+
+@pytest.mark.parametrize('qid, entry, sentence, withheld', [
+    ('orthogonality-01', 's=-2', 'uᵀv不等于零，所以两向量不正交。', False),
+    ('orthogonality-01', 's=-2', 'u与v相互垂直。', True),
+    ('orthogonality-02', 'p=(1,2)', 'uᵀ(b−p)=5。', True),
+    ('orthogonality-03', 'p=(0,1,1)', 'b−p=(0,0,0)ᵀ，所以残差为零。', True),
+    ('orthogonality-03', 'p=(0,1,1)', 'Aᵀ(b−p)=(0,0)ᵀ，残差不等于零。', False),
+])
+def test_verified_dot_and_projection_prose_cannot_override_the_check(setup, monkeypatch, qid, entry, sentence, withheld):
+    c = setup[0]
+    sent = _analysis_mock(monkeypatch, explanation=sentence, issue='复核正交性。')
+    row = c.post('/api/sessions', json={'exercise_id':qid, 'steps':[entry]}).json()
+    request = dict(source='session', id=row['id'], version=0, consent=True, question=0, analyze_steps=True)
+    ret = c.post(PATH, json=request)
+    ret.raise_for_status()
+    data = ret.json()
+    report = data['analysis']
+    assert len(sent) == 1 and sent[0]['已验数值']
+    assert report['step'] == 0 and report['finding'] == 'clear'
+    assert report['withheld'] is withheld
+    assert report['equivalence'] == sent[0]['等价性核对']
+    assert (sentence in data['feedback']['explanation']) == (not withheld)
+    if withheld:
+        assert '正交' in data['feedback']['explanation']
+        assert '已隐藏' in data['feedback']['issue']
+    assert c.get('/api/sessions/' + row['id']).json()['diagnosis'] == row['diagnosis']
