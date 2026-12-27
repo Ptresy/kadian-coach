@@ -100,6 +100,7 @@ import { AnalyzeOnSubmit, startAnalysis, type PendingAnalysis } from "./StepAnal
 import { MethodCheck, LearningEvidence, OfflineCards, FixSymbol, NetworkNotice, type CoachAction } from "./ProcessCoach";
 import { preferenceKey } from "./coachTools";
 import { MathKeys } from "./MathKeys";
+import VariantEntry from "./VariantEntry";
 import { TutorDock } from "./TutorDock";
 import { ChatSyncProvider } from "./ChatSyncProvider";
 import { exerciseTopic } from "./aiChat";
@@ -1965,27 +1966,8 @@ export default function App() {
                           <p id="variant-format" className="variant-format">
                             {independentHint(variantExercise)}
                           </p>
-                          <textarea
-                            id="variant-answer"
-                            ref={variantBox}
-                            rows={2}
-                            autoComplete="off"
-                            autoCapitalize="off"
-                            spellCheck={false}
-                            aria-describedby={"variant-format" + (answerResult?.format ? " variant-response" : "")}
-                            aria-invalid={answerResult?.format || undefined}
-                            value={answer}
-                            maxLength={800}
-                            onChange={(e) => editVariantAnswer(e.target.value)}
-                            onKeyDown={e => {
-                              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
-                                e.preventDefault();
-                                if (answer.trim()) e.currentTarget.form?.requestSubmit();
-                              }
-                            }}
-                            placeholder="填最终结果，回车可换行"
-                            disabled={activeVariant.completed || !!busy}
-                          />
+                          <VariantEntry field={variantBox} value={answer} onEdit={editVariantAnswer}
+                            invalid={answerResult?.format} disabled={activeVariant.completed || !!busy}/>
                           {!activeVariant.completed && variantExercise?.kind !== "assumption" && (
                             <MathKeys compact field={() => variantBox.current} onEdit={editVariantAnswer}
                               notation={notationKeys(variantExercise, answer)} disabled={!!busy}/>

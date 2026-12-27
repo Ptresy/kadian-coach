@@ -148,6 +148,23 @@
 .practice-paper form #variant-answer::placeholder {font-size:14px;color:#547077;}
 .practice-paper form #variant-answer+.math-keys {max-width:390px;margin-top:6px;}
 .practice-paper form #variant-answer[aria-invalid=true] {border-color:#9e571d;background:#fffaf1;}
+@media (max-width:760px) {
+  .practice-paper form #variant-answer {
+    field-sizing:content; resize:none; max-height:var(--answer-limit, 226px);
+    overflow-wrap:anywhere; scroll-margin-block:92px;
+  }
+  .variant-jump {
+    display:flex; align-items:center; gap:4px; font-size:13px; color:#4a6671;
+    font-variant-numeric:tabular-nums;
+  }
+  .variant-jump span {margin-right:auto; white-space:nowrap;}
+  .variant-jump button {
+    min-height:44px; padding:0 9px; border:0; background:transparent;
+    color:#00685e; font-size:14px; font-weight:650; border-radius:8px;
+  }
+  .variant-jump button:active {background:#e6f6f2;}
+  .practice-paper form .variant-jump+.math-keys {margin-top:0;}
+}
 .practice-paper #variant-response {margin-top:12px;padding:12px;gap:9px;color:#754008;}
 .practice-paper #variant-response.correct {color:#075748;}
 .practice-paper #variant-response strong {font-size:15px;color:inherit;}

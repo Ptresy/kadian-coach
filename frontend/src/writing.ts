@@ -1,3 +1,16 @@
+/** Bounds in layout viewport coordinates. Keep room for long-answer navigation. */
+export function answerSpace(offset: number, height: number, header: number, rail: number) {
+  const top = Math.max(offset, header) + 8;
+  const bottom = Math.min(offset + height, rail) - 8;
+  return { top, bottom, height: Math.max(76, Math.min(226, Math.floor(bottom - top) - 48)) };
+}
+
+export function answerScroll(space: ReturnType<typeof answerSpace>, rect: { top: number; bottom: number }) {
+  if (space.bottom <= space.top || (rect.top >= space.top && rect.bottom <= space.bottom)) return 0;
+  const spare = space.bottom - space.top - (rect.bottom - rect.top);
+  return rect.top - space.top - Math.max(0, spare / 2);
+}
+
 /** Use the ordinal in the server verdict but locate it in the original UTF-16 text.
  * Do not treat an inequality or an implication as a broken equality. */
 export function locateEquality(text: string, position?: number) {
