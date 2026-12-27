@@ -93,6 +93,7 @@ export type Session = {
   appeals: { reason: string; at: string; status: string }[];
 };
 export type Variant = {
+  grid_shape?: [rows:number, columns:number | null];
   teaching_example?: boolean;
   id: string;
   session_id: string;

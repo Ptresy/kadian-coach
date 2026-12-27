@@ -1,4 +1,5 @@
 import type { ExamAttempt, ExamAnswer, ExamPlan } from './exam';
+import { isGridDraft } from './variantGrid.ts';
 
 export type GuideInput = {
   first: string; entries: Record<string,string>; width: number;
@@ -143,7 +144,8 @@ export class StudyDrafts {
           if (!Number.isFinite(until) || until <= Date.now()) continue;
           const updated = until - week;
           if (key.startsWith('independent:')) {
-            if (typeof value === 'string' && value.trim())
+            if ((typeof value === 'string' && value.trim()) ||
+                (isGridDraft(value) && (value.original.trim() || value.cells.some(cell=>cell.trim()))))
               results.push({kind:'variant', key, updated, id:key.slice('independent:'.length)});
           } else if (validWork(value,key)) {
             const {exercise,session,revision,steps,guide} = value;

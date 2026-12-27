@@ -31,16 +31,20 @@ export function starter(expr: string, value: string): string | null {
 
 export function resultLine(goal: string, shape: Shape, cells: string[], width?: number): string | null {
   if (shape === 'statement') return cells[0]?.trim() || null;
+  const result = shape === 'number' ? cells.length === 1 && numberText(cells[0]) : matrixText(shape,cells,width);
+  return result ? goal + ' = ' + result : null;
+}
+
+export function matrixText(shape: [number, number|null], cells: string[], width?: number): string | null {
   const values = cells.map(numberText);
   if (values.includes(null)) return null;
-  if (shape === 'number') return values.length === 1 ? goal + ' = ' + values[0] : null;
   const [rows, fixed] = shape;
   const cols = fixed ?? width;
   if (!cols || !Number.isInteger(cols) || cols < 1 || (fixed === null && cols > rows)
       || values.length !== rows * cols) return null;
   const lines = Array.from({length: rows}, (_, i) =>
     '[' + values.slice(i * cols, (i + 1) * cols).join(',') + ']');
-  return goal + ' = [' + lines.join(',') + ']';
+  return '[' + lines.join(',') + ']';
 }
 
 type Insertion = { index: number; error: 'duplicate' | 'full' } | { index: number; steps: string[] };

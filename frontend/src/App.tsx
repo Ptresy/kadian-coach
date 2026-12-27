@@ -20,6 +20,7 @@ import {
   FileText,
   Flag,
   Focus,
+  Grid2X2,
   History,
   LayoutDashboard,
   Lightbulb,
@@ -91,6 +92,7 @@ import { CHAPTERS } from "./course";
 import { independentHint, inputCue } from "./guideSteps";
 import { choosePhoto, writingCue, notationKeys, readbackMatrix, readbackArithmetic } from "./writing";
 import VariantPreview from "./VariantPreview";
+import { isGridDraft, isGridShape, openGrid, type GridDraft, type IndependentDraft } from "./variantGrid";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
@@ -107,6 +109,7 @@ import { useWorkDraft } from "./useWorkDraft";
 import "./study-saving.css";
 import "./connection.css";
 const AiReview = lazy(() => import("./AiReview"));
+const VariantGrid = lazy(() => import("./AnswerGridEditor"));
 const ProblemGuide = lazy(() => import("./ProblemGuide"));
 const loadLibrary = () => import("./LearningLibrary");
 const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
@@ -193,8 +196,8 @@ export default function App() {
   const [learnConcept, setLearnConcept] = useState("determinant");
   const [lessonVisit, setLessonVisit] = useState(0);
   const [mathFailed, setMathFailed] = useState(false);
-  const variantDrafts = useRef(new Map<string,string>());
-  const variantEdit = useRef<DraftEdit<string> | null>(null);
+  const variantDrafts = useRef(new Map<string,IndependentDraft>());
+  const variantEdit = useRef<DraftEdit<IndependentDraft> | null>(null);
   const variantBox = useRef<HTMLTextAreaElement>(null);
   const ink = useRef<Stroke[]>([]);
   const uploadedInk = useRef<Stroke[]>([]);
@@ -244,6 +247,8 @@ export default function App() {
   const [activeVariant, setActiveVariant] = useState<Variant | null>(null);
   const variantExercise = activeVariant ? exercises.find(ex => ex.id === activeVariant.exercise_id) : undefined;
   const [answer, setAnswer] = useState("");
+  const [grid, setGrid] = useState<GridDraft>();
+  const [beforeGrid, setBeforeGrid] = useState<string>();
   const [answerResult, setAnswerResult] = useState<{
     correct: boolean;
     message: string;
@@ -681,11 +686,14 @@ export default function App() {
   const openVariant = (value: Variant) => {
     workVersion.current += 1;
     setActiveVariant(value);
-    variantEdit.current = new DraftEdit<string>(drafts, "independent:" + value.id);
+    variantEdit.current = new DraftEdit<IndependentDraft>(drafts, "independent:" + value.id);
     const raw = variantEdit.current.open();
-    const saved = typeof raw === "string" ? raw : undefined;
+    const saved = typeof raw === "string" || isGridDraft(raw) ? raw : undefined;
     const fallback = variantDrafts.current.get(value.id);
-    setAnswer(value.completed ? "" : saved ?? fallback ?? "");
+    const current = value.completed ? undefined : saved ?? fallback;
+    setGrid(value.grid_shape && isGridDraft(current,value.grid_shape) ? current : undefined);
+    setAnswer(typeof current === "string" ? current : current?.original ?? "");
+    setBeforeGrid(undefined);
     setVariantSaved(value.completed ? "" : saved ? "已恢复本机草稿" : fallback ? "草稿未保存，请勿离开" : "");
     setAnswerResult(null);
     navigate("practice");
@@ -727,9 +735,11 @@ export default function App() {
         await refresh();
       }
     });
-  function editVariantAnswer(value: string) {
+  function editVariantAnswer(value: IndependentDraft) {
     if (!activeVariant || activeVariant.completed || busy) return;
-    setAnswer(value);
+    if (typeof value === "string") setAnswer(value);
+    setGrid(typeof value === "string" ? undefined : value);
+    setBeforeGrid(undefined);
     setAnswerResult(null);
     const result = variantEdit.current?.save(value || undefined);
     if (result === "unavailable") variantDrafts.current.set(activeVariant.id,value);
@@ -739,6 +749,7 @@ export default function App() {
   }
   const submitAnswer = (event: FormEvent) => {
     event.preventDefault();
+    if (grid) return;
     void run("answer", async () => {
       if (!activeVariant || activeVariant.completed || variantLocked(activeVariant)) return;
       const version = workVersion.current;
@@ -761,6 +772,7 @@ export default function App() {
       });
       if (version !== workVersion.current || !result) return;
       variantDrafts.current.delete(activeVariant.id);
+      setBeforeGrid(undefined);
       if (variantEdit.current?.matches(drafts, "independent:" + activeVariant.id)) variantEdit.current.save(undefined);
       setVariantSaved("");
       setAnswerResult(result);
@@ -1910,13 +1922,37 @@ export default function App() {
                         </div>
                         <h2>{activeVariant.title}</h2>
                         <p>{activeVariant.instruction}</p>
-                        <MathBlock value={activeVariant.latex} />
+                        <div className="variant-givens" role="group" aria-label="题目给定条件">
+                          {activeVariant.latex.split(',\\quad ').map((part,i)=>
+                            <MathBlock key={i} value={part}/>)}
+                        </div>
                         {variantLocked(activeVariant) ? <div role="status">
                           <p>已达到 30 次作答上限。重练原题通过后，可以再生成一道独立练习。</p>
                           <button className="button primary" disabled={!!busy}
                             onClick={()=>start(activeVariant.exercise_id,examReturn)}>重练原题</button>
                         </div> : <form onSubmit={submitAnswer}>
-                          <label htmlFor="variant-answer">你的答案</label>
+                          <div className="variant-input-head">
+                            {grid ? <strong>填格作答</strong> : <label htmlFor="variant-answer">你的答案</label>}
+                            {grid ? <button type="button" disabled={!!busy} onClick={()=>{
+                              editVariantAnswer(grid.original);
+                              requestAnimationFrame(()=>variantBox.current?.focus());
+                            }}>取消填格</button>
+                              : !activeVariant.completed && isGridShape(activeVariant.grid_shape) &&
+                                <button type="button" disabled={!!busy} onClick={()=>{
+                                  if (activeVariant.grid_shape) editVariantAnswer(openGrid(activeVariant.grid_shape,answer));
+                                }}><Grid2X2 size={16} aria-hidden/>填格作答</button>}
+                          </div>
+                          {grid && activeVariant.grid_shape ? (
+                            <LazyContent>
+                              <VariantGrid key={activeVariant.id} grid={grid} shape={activeVariant.grid_shape}
+                                busy={!!busy} saved={variantSaved} update={editVariantAnswer}
+                                apply={text=>{
+                                  editVariantAnswer(text);
+                                  if (grid.original !== text) setBeforeGrid(grid.original);
+                                  requestAnimationFrame(()=>variantBox.current?.scrollIntoView({block:"center"}));
+                                }}/>
+                            </LazyContent>
+                          ) : <>
                           <p id="variant-format" className="variant-format">
                             {independentHint(variantExercise)}
                           </p>
@@ -1945,6 +1981,11 @@ export default function App() {
                             <MathKeys compact field={() => variantBox.current} onEdit={editVariantAnswer}
                               notation={notationKeys(variantExercise, answer)} disabled={!!busy}/>
                           )}
+                          {beforeGrid !== undefined && <button type="button" className="variant-restore"
+                            disabled={!!busy} onClick={()=>{
+                              editVariantAnswer(beforeGrid);
+                              requestAnimationFrame(()=>variantBox.current?.focus());
+                            }}>撤回填格</button>}
                           {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
                           {!activeVariant.completed && !answerResult && (
                             <VariantPreview key={activeVariant.id + '/' + answer}
@@ -1973,6 +2014,7 @@ export default function App() {
                               ? "已完成本题"
                               : "提交我的答案"}
                           </button>
+                          </>}
                         </form>}
                         {answerResult && !answerResult.format && !variantLocked(activeVariant) && (
                           <div

@@ -150,7 +150,10 @@ def session_json(row, full=True):
 
 
 def variant_json(row):
+    from .answer_grid import grid_shape
     public = {k: v for k, v in row.payload.items() if k != 'answer'}
+    if shape := grid_shape(public.get('exercise_id')):
+        public['grid_shape'] = shape
     return {**public, 'id': row.id, 'session_id': row.session_id, 'attempts': row.attempts, 'completed': row.completed, 'first_correct': row.first_correct, 'is_retest': row.is_retest, 'due_at': stamp(row.due_at), 'created_at': stamp(row.created_at)}
 
 

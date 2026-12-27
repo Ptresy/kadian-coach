@@ -118,7 +118,31 @@
 .practice-paper #variant-response p {margin:4px 0 0;font-size:14px;color:inherit;line-height:1.6;}
 .practice-paper #variant-response > svg {flex:none;}
 .practice-paper .practice-save {display:block;margin-top:5px;}
-.practice-paper form .button[type=submit] {font-size:16px;min-height:48px;}
+.practice-paper form .button[type=submit] {font-size:16px;min-height:48px;scroll-margin-block:88px 108px;}
+.practice-layout .practice-paper {min-width:0;}
+.practice-paper > .text-button {min-height:44px; font-size:14px; color:#096858;}
+.practice-paper .practice-meta {
+  align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 14px;
+  font-size:14px; color:#47656b;
+}
+.practice-paper .practice-meta .problem-tag {
+  font-size:13px; line-height:1.45; padding:4px 9px; color:#0a6655; background:#e8f6f1;
+}
+.variant-givens {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px 20px;
+  padding:14px 0 18px; border-bottom:1px solid var(--line); margin-bottom:16px;
+}
+.variant-givens .math-block {min-width:0; max-width:100%; overflow-x:auto; font-size:20px;}
+.variant-givens .katex-display {margin:5px 0;}
+.variant-givens .katex-display > .katex {width:max-content; margin-inline:auto;}
+@media(max-width:480px) {
+  .variant-givens {gap:6px 12px;}
+  .variant-givens .math-block {font-size:17px;}
+}
+.practice-paper form {min-width:0;max-width:100%;}
+@media(max-width:360px) {
+  .practice-layout .practice-paper {padding-inline:15px;}
+}
 .practice-layout .practice-paper > p {font-size:15px;line-height:1.7;color:#294752;}
 .math-keys {display:flex; align-items:stretch; gap:5px; flex-wrap:wrap; padding:2px 0;}
 .math-keys button {
@@ -395,3 +419,18 @@
 .variant-reading.warn {color:#853e00; border-color:#ead1a7; background:#fff7e9; margin-top:8px;}
 .variant-reading.warn p {color:inherit;}
 .variant-reading button {padding:0 8px; margin-left:-8px; border:0; font-size:14px; background:transparent;}
+.variant-input-head {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:6px; margin:0 0 6px; max-width:460px; color:#173749; font-size:16px;
+}
+.practice-paper form .variant-input-head label {margin:0;}
+.variant-input-head button, .practice-paper .variant-restore {
+  scroll-margin-block:86px 102px;
+  display:inline-flex; align-items:center; gap:6px; min-height:44px;
+  padding:7px 12px; background:#edf8f4; color:#076456; border:1px solid #b7d9d0;
+  border-radius:10px; font-size:14px; font-weight:600;
+}
+.variant-input-head button:focus-visible, .practice-paper .variant-restore:focus-visible {
+  outline:2px solid #006b5b; outline-offset:2px;
+}
+.practice-paper .variant-restore {padding:4px 0; background:none; border:none;}
