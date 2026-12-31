@@ -6,13 +6,13 @@ on:
     paths:
       - 'backend/**'
       - 'scripts/setup.ps1'
-      - 'frontend/package*.json'
+      - 'frontend/**'
       - '.github/workflows/clean-installation.yml'
   pull_request:
     paths:
       - 'backend/**'
       - 'scripts/setup.ps1'
-      - 'frontend/package*.json'
+      - 'frontend/**'
       - '.github/workflows/clean-installation.yml'
 
 permissions:
