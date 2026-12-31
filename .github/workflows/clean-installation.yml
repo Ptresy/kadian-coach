@@ -1,3 +1,4 @@
+# Register workflows in the fork for the PR branch.
 name: Clean installation
 on:
   workflow_dispatch:
