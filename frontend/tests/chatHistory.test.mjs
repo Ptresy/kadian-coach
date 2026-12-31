@@ -203,3 +203,17 @@ test('自由提问逐行不相等的验算也能恢复，不混入作答步骤�
     assert.equal(store().resume().turns[0].origin,undefined);
   }
 });
+
+test('课程资料引用随对话保存，并可带资料发送', () => {
+  const sources = [{name:'讲义.pdf', page:2, excerpt:'矩阵可逆的充要条件是 det(A) ≠ 0。'}];
+  const turn = {question:'可逆条件？', answer:'看第 2 页。', truncated:false, sources};
+  const saved = store().save({...one(), turns:[turn]});
+  assert.ok(saved.id);
+  assert.deepEqual(store().resume().turns, [turn]);
+  assert.deepEqual(
+    makeRequest('free', undefined, store().resume().turns, '再解释一下', 'a'.repeat(32)).document_id,
+    'a'.repeat(32),
+  );
+  store().save({...one(), turns:[{...turn, sources:[{name:'讲义.pdf', page:0, excerpt:'x'}]}]});
+  assert.equal(store().resume().turns[0].sources, undefined);
+});

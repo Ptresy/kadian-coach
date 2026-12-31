@@ -25,12 +25,19 @@ class ArchivedCheck(StrictBody):
     detail: str = Field(min_length=1, max_length=380)
 
 
+class ArchivedSource(StrictBody):
+    name: str = Field(min_length=1, max_length=180)
+    page: int = Field(ge=1, le=10000)
+    excerpt: str = Field(min_length=1, max_length=420)
+
+
 class Turn(StrictBody):
     question: Short
     answer: str = Field(max_length=2400)
     truncated: bool = False
     check: ArchivedCheck | None = None
     origin: Literal['site'] | None = None
+    sources: list[ArchivedSource] | None = None
 
 
 class Exercise(StrictBody):

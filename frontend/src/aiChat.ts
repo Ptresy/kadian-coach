@@ -3,7 +3,8 @@ import type { Answer, Question } from './assessment';
 
 export type Mode = 'free' | 'problem' | 'steps';
 export type DraftCheck = { state: 'issue' | 'pending' | 'ok'; line: number; title: string; detail: string };
-export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site' };
+export type Source = { name: string; page: number; excerpt: string };
+export type Turn = { question: string; answer: string; truncated?: boolean; check?: DraftCheck; origin?: 'site'; sources?: Source[] };
 
 export function nextQuestions(check: DraftCheck, free = false) {
   if (free && check.title.includes('列空间上的正交投影')) return [
@@ -101,12 +102,13 @@ export function paperTopic(id: string, index: number, q: Question, answer?: Answ
   };
 }
 
-export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[], draft: string) {
+export function makeRequest(mode: Mode, topic: Topic | undefined, turns: Turn[], draft: string, documentId?: string) {
   return {
     question: draft.trim(),
     history: turns.slice(-4).map(({ question, answer }) => ({ question, answer })),
     context:
       mode !== 'free' && topic ? { ...topic.ref, steps: mode === 'steps' ? topic.steps : [] } : undefined,
+    ...(documentId ? { document_id: documentId } : {}),
     consent: true,
   };
 }
