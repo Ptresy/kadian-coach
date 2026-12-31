@@ -29,10 +29,10 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { api, APIError } from './api';
+import { api, APIError, type Document } from './api';
 import { MathBlock } from './components';
 import SiteCheck, { type CheckBody } from './SiteCheck';
-import { CONTINUE_QUESTION, makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Topic } from './aiChat';
+import { CONTINUE_QUESTION, makeRequest, matrixHistory, questionLines, nextQuestions, replyReview, type ReplyReviewBody, type DraftCheck, type Mode, type Source, type Topic } from './aiChat';
 import ReplyReview from './ReplyReview';
 import AnswerMath from './AnswerMath';
 import ChatComposer from './ChatComposer';
@@ -61,7 +61,7 @@ type Options = {
   remaining: number;
   daily_limit: number;
 };
-type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck; origin?: 'site' };
+type Reply = Options & { answer: string; truncated: boolean; check?: DraftCheck; origin?: 'site'; sources?: Source[] };
 const tips = {
   free: ['矩阵的秩，能用直观的例子讲吗？', '求 [2 3;1 4] 的逆矩阵', '解方程组 x+y=3，2x+3y=8'],
   problem: ['这道题第一步怎么想？', '应该用哪个知识点？', '给一点提示，先别说答案'],
@@ -126,6 +126,21 @@ function ResponseText({ text, check, free, site, review, sheet }: {
         {copy || '复制回答'}
       </button>
       {review && <ReplyReview key={JSON.stringify(review)} data={review} />}
+    </div>
+  );
+}
+
+function SourceList({ sources }: { sources?: Source[] }) {
+  if (!sources?.length) return null;
+  return (
+    <div className="chat-refs" aria-label="参考课程资料">
+      <div className="chat-refs-title"><BookOpen size={14} aria-hidden /> 参考课程资料</div>
+      {sources.map((source, index) => (
+        <div className="chat-ref" key={index}>
+          <strong>《{source.name}》第 {source.page} 页</strong>
+          <p>{source.excerpt}</p>
+        </div>
+      ))}
     </div>
   );
 }
@@ -220,6 +235,10 @@ export default function TutorPanel({
   const [statusError, setStatusError] = useState('');
   const [reload, setReload] = useState(0);
   const [reading, setReading] = useState(false);
+  const [documents, setDocuments] = useState<Document[]>([]);
+  const [docId, setDocId] = useState('');
+  const [docPreview, setDocPreview] = useState<{ document: { id: string; name: string }; sources: Source[] }>();
+  const [previewing, setPreviewing] = useState(false);
   const [selected, select] = useState<Mode>();
   const archive = useMemo(() => new ChatArchive(archiveKey), [archiveKey]);
   const [initial] = useState(() => (currentTopic ? undefined : archive.resume()));
@@ -270,8 +289,10 @@ export default function TutorPanel({
     (linkProblem && mode === 'steps' && !threads.steps.turns.length
       ? { ...threads.steps, turns: threads.problem.turns }
       : threads[mode]);
-  const payload = makeRequest(mode, topic, thread.turns, thread.draft);
-  const signature = JSON.stringify(payload.context ?? null);
+  const payload = makeRequest(mode, topic, thread.turns, thread.draft, docId || undefined);
+  const signature = docId
+    ? JSON.stringify([payload.context ?? null, docId, payload.question])
+    : JSON.stringify(payload.context ?? null);
   const tooLong =
     !!payload.context &&
     (payload.context.steps.length > 30 || payload.context.steps.reduce((n, s) => n + s.length, 0) > 3000);
@@ -284,7 +305,7 @@ export default function TutorPanel({
   const latestCheck = sameInput ? thread.turns.at(-1)?.check : undefined;
   const fallback = thread.error && sameInput ? thread.fallback : undefined;
   const unavailable = reading || !options?.available || !options.remaining;
-  const disabled = !!sending || unavailable || tooLong || !payload.question;
+  const disabled = !!sending || previewing || unavailable || tooLong || !payload.question;
   const revisiting = thread.turns.length > 0;
   function put(row: Thread) {
     if (recalled) recall(row);
@@ -449,6 +470,17 @@ export default function TutorPanel({
       readingId.current++;
     };
   }, [open, reload]);
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    api<Document[]>('/documents')
+      .then((rows) => { if (current) setDocuments(rows); })
+      .catch(() => { if (current) setDocuments([]); });
+    return () => { current = false; };
+  }, [open, reload]);
+  useEffect(() => {
+    if (docId && documents.length && !documents.some((item) => item.id === docId)) setDocId('');
+  }, [documents, docId]);
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
@@ -467,10 +499,24 @@ export default function TutorPanel({
     show(undefined);
     if (unread === next) setUnread(undefined);
   }
-  function submit() {
+  async function submit() {
     if (disabled) return;
     if (needsConsent) {
       input.current?.blur();
+      if (docId) {
+        setPreviewing(true);
+        setDocPreview(undefined);
+        try {
+          const preview = await api<{ document: { id: string; name: string }; sources: Source[] }>(
+            '/ai-chat/document-preview', 'POST', { question: payload.question, document_id: docId });
+          setDocPreview(preview);
+        } catch (e) {
+          edit({ error: e instanceof Error ? e.message : '资料检索没有完成，请重试。' });
+          setPreviewing(false);
+          return;
+        }
+        setPreviewing(false);
+      } else setDocPreview(undefined);
       show('consent');
       return;
     }
@@ -508,6 +554,7 @@ export default function TutorPanel({
     try {
       const result = await api<Reply>('/ai-chat', 'POST', payload);
       const turn = { question: payload.question, answer: result.answer, truncated: result.truncated,
+        ...(result.sources?.length ? { sources: result.sources } : {}),
         ...(mode==='free' && result.origin==='site' && result.check ? {origin:result.origin} : {}),
         ...((mode === 'free' || checkable) && result.check ? {check: result.check} : {}) };
       const done = {
@@ -770,9 +817,25 @@ export default function TutorPanel({
                         ))}
                       </details>
                     )}
+                    {docId && (
+                      <>
+                        <h4>引用课程资料</h4>
+                        {docPreview ? (
+                          <>
+                            <p>{docPreview.document.name}：将附带以下 {docPreview.sources.length} 段匹配摘录。</p>
+                            {docPreview.sources.length ? docPreview.sources.map((source, index) => (
+                              <div className="chat-quote chat-ref-preview" key={index}>
+                                <strong>第 {source.page} 页</strong>
+                                <p>{source.excerpt}</p>
+                              </div>
+                            )) : <p>没有在该资料中找到与问题匹配的段落，本次不会附带资料内容。</p>}
+                          </>
+                        ) : <p>正在检索所选资料中的相关片段…</p>}
+                      </>
+                    )}
                     {checkable && <p>本次会先核对所选步骤。可核对时，附上计算摘要让 AI 解释。答疑不会提交作答或改变得分。</p>}
                     {mode === 'free' && <p>读到明确的数值矩阵或方程组时，会附上验算结果供 AI 讲解。只要提示时可以直接说明。</p>}
-                    <p>不附带原图、账号或其他题目。请先去掉姓名、学号等隐私信息。</p>
+                    <p>{docId ? '本次会附带上面的资料摘录。' : ''}不附带原图、账号或其他题目。请先去掉姓名、学号等隐私信息。</p>
                     <p>
                       {sync.enabled
                         ? '问答、输入草稿和已确认的步骤会同步到学习服务器。'
@@ -839,6 +902,7 @@ export default function TutorPanel({
                           <ResponseText text={t.answer} check={t.check} free={mode === 'free'} site={t.origin==='site'}
                             sheet={i === thread.turns.length - 1 ? latestSheet : undefined}
                             review={replyReview(mode, thread.turns, i)} />
+                          <SourceList sources={t.sources} />
                           {t.truncated && <div className="chat-partial">
                             <span>这段回答还没讲完。已保留前面的内容。</span>
                             {i===thread.turns.length-1 && !sending && !thread.error && !thread.draft.trim() &&
@@ -1008,12 +1072,34 @@ export default function TutorPanel({
                       <ChevronRight size={14} />
                     </button>
                   </div>
+                  {documents.length > 0 && (
+                    <div className="chat-doc-row">
+                      <BookOpen size={15} aria-hidden />
+                      <label>
+                        <span>引用课程资料</span>
+                        <select
+                          aria-label="引用课程资料"
+                          value={docId}
+                          disabled={!!sending || previewing}
+                          onChange={(e) => {
+                            setDocId(e.target.value);
+                            setDocPreview(undefined);
+                          }}
+                        >
+                          <option value="">不引用</option>
+                          {documents.map((doc) => (
+                            <option key={doc.id} value={doc.id}>{doc.name}（{doc.pages} 页）</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
                   <ChatComposer
                     key={thread.id}
                     input={input}
                     value={thread.draft}
                     revisiting={revisiting}
-                    busy={!!sending}
+                    busy={!!sending || previewing}
                     disabled={disabled}
                     retry={!!thread.error}
                     inspection={canInspect ? (mode === 'free' ? '本站验算' : '核对草稿') : undefined}
@@ -1024,9 +1110,11 @@ export default function TutorPanel({
                   />
                   <div className="chat-footnote">
                     {thread.draft.length > 650 && <b>{thread.draft.length}/800 · </b>}
-                    {needsConsent
-                      ? '发送前可确认内容'
-                      : '发送即同意交给 UniPortAI' + (prior ? '，含最近 ' + prior + ' 轮' : '')}{' '}
+                    {previewing
+                      ? '正在检索课程资料…'
+                      : needsConsent
+                        ? '发送前可确认内容'
+                        : '发送即同意交给 UniPortAI' + (prior ? '，含最近 ' + prior + ' 轮' : '')}{' '}
                     · AI 不计分
                   </div>
                 </div>

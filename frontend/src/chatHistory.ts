@@ -1,4 +1,4 @@
-import type { DraftCheck, Mode, Topic, Turn } from './aiChat';
+import type { DraftCheck, Mode, Source, Topic, Turn } from './aiChat';
 
 export type SavedChat = {
   id: string;
@@ -70,6 +70,19 @@ function archivedCheck(input?: unknown) {
   const {state, line, title, detail} = value;
   return {check: {state, line, title, detail}};
 }
+function archivedSources(input?: unknown): { sources?: Source[] } {
+  if (!Array.isArray(input) || !input.length || input.length > 2) return {};
+  const sources: Source[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const value = raw as Source;
+    if (typeof value.name !== 'string' || !value.name || value.name.length > 180 ||
+        !Number.isInteger(value.page) || value.page < 1 || value.page > 10000 ||
+        typeof value.excerpt !== 'string' || !value.excerpt || value.excerpt.length > 420) return {};
+    sources.push({ name: value.name, page: value.page, excerpt: value.excerpt });
+  }
+  return { sources };
+}
 
 // A server check that survives a failed explanation belongs only to this
 // in-memory draft. Keep it out of history, synchronization and later prompts.
@@ -114,12 +127,12 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
       modified: t.modified,
       mode: t.mode,
       draft: t.draft,
-      turns: t.turns.map(({ question, answer, truncated, check, origin }) => {
+      turns: t.turns.map(({ question, answer, truncated, check, origin, sources }) => {
         const verified = t.mode === 'free' && check?.line === 0 && (check.state === 'ok' || check.state === 'issue');
         const snapshot = (t.mode === 'steps' && t.topic && 'exercise_id' in t.topic.ref) || verified
           ? archivedCheck(check) : {};
         return {
-          question, answer, truncated: !!truncated, ...snapshot,
+          question, answer, truncated: !!truncated, ...snapshot, ...archivedSources(sources),
           ...(verified && 'check' in snapshot && !truncated && origin === 'site' ? { origin } : {}),
         };
       }),
